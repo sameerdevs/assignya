@@ -1,0 +1,221 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import AppLayout from "../components/AppLayout.jsx";
+import StatusBadge from "../components/StatusBadge.jsx";
+import { api } from "../api/client.js";
+
+export default function Review() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [job, setJob] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [toneValue, setToneValue] = useState(4);
+  const [sectionHeading, setSectionHeading] = useState("");
+  const [sectionInstruction, setSectionInstruction] = useState("");
+  const [applyingSection, setApplyingSection] = useState(false);
+
+  const load = async () => {
+    try {
+      const { job } = await api.getJob(id);
+      setJob(job);
+      setDraft(job.draft_content || "");
+      setToneValue(job.tone_value);
+      if (job.status !== "awaiting_review") {
+        navigate(job.status === "done" ? "/" : `/jobs/${id}`, { replace: true });
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const saveDraft = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const { job } = await api.updateDraft(id, draft);
+      setJob(job);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRegenerateWhole = async () => {
+    setRegenerating(true);
+    setError(null);
+    try {
+      await saveDraft();
+      await api.regenerateJob(id, { toneValue });
+      navigate(`/jobs/${id}`);
+    } catch (err) {
+      setError(err.message);
+      setRegenerating(false);
+    }
+  };
+
+  const handleRegenerateSection = async () => {
+    if (!sectionHeading.trim() || !sectionInstruction.trim()) return;
+    setApplyingSection(true);
+    setError(null);
+    try {
+      await saveDraft();
+      const { job } = await api.regenerateSection(id, {
+        sectionHeading,
+        instruction: sectionInstruction,
+      });
+      setJob(job);
+      setDraft(job.draft_content);
+      setSectionHeading("");
+      setSectionInstruction("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setApplyingSection(false);
+    }
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      await saveDraft();
+      const { job } = await api.exportJob(id);
+      setJob(job);
+      navigate("/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (!job) {
+    return (
+      <AppLayout>
+        <div className="page">{error ? <div className="error-banner">{error}</div> : "Loading..."}</div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout>
+      <div className="page" style={{ maxWidth: 1120 }}>
+        <div className="page-header">
+          <div>
+            <h1>Review &amp; edit your draft</h1>
+            <p>
+              Edit directly, ask for section rewrites, or adjust tone below. Nothing is exported
+              until you choose to.
+            </p>
+          </div>
+          <StatusBadge status={job.status} />
+        </div>
+
+        {error && <div className="error-banner">{error}</div>}
+
+        <div className="review-layout">
+          <div className="card card-padded">
+            <textarea
+              className="textarea review-editor"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={saveDraft}
+            />
+            <div style={{ marginTop: 12, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button className="btn btn-secondary" onClick={saveDraft} disabled={saving}>
+                {saving ? "Saving..." : "Save edits"}
+              </button>
+            </div>
+          </div>
+
+          <div className="review-sidebar">
+            <div className="card card-padded sidebar-section">
+              <h4>Export</h4>
+              <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
+                Ready to finalize? Exporting renders the reviewed draft as your chosen file
+                format and marks this project done.
+              </p>
+              <button
+                className="btn btn-primary btn-block"
+                onClick={handleExport}
+                disabled={exporting}
+              >
+                {exporting ? "Exporting..." : `Export as ${job.output_format.toUpperCase()}`}
+              </button>
+            </div>
+
+            <div className="card card-padded sidebar-section">
+              <h4>Adjust tone &amp; regenerate</h4>
+              <div className="tone-slider-wrap">
+                <input
+                  type="range"
+                  min={1}
+                  max={7}
+                  value={toneValue}
+                  onChange={(e) => setToneValue(Number(e.target.value))}
+                />
+                <div className="tone-slider-labels">
+                  <span>Casual</span>
+                  <span>Technical</span>
+                </div>
+              </div>
+              <button
+                className="btn btn-secondary btn-block"
+                style={{ marginTop: 10 }}
+                onClick={handleRegenerateWhole}
+                disabled={regenerating}
+              >
+                {regenerating ? "Regenerating..." : "Regenerate whole draft"}
+              </button>
+            </div>
+
+            <div className="card card-padded sidebar-section">
+              <h4>Rewrite a section</h4>
+              <div className="field">
+                <label>Section heading (exact text)</label>
+                <input
+                  className="input"
+                  placeholder="## Introduction"
+                  value={sectionHeading}
+                  onChange={(e) => setSectionHeading(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>Instruction</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 70 }}
+                  placeholder="Make this more concise and cut the second example."
+                  value={sectionInstruction}
+                  onChange={(e) => setSectionInstruction(e.target.value)}
+                />
+              </div>
+              <button
+                className="btn btn-secondary btn-block"
+                onClick={handleRegenerateSection}
+                disabled={applyingSection}
+              >
+                {applyingSection ? "Applying..." : "Apply to section"}
+              </button>
+            </div>
+
+            <div className="disclosure-note">
+              This document will carry an embedded AI-generation disclosure marker when
+              exported, consistent with EU AI Act Article&nbsp;50(2) transparency requirements.
+            </div>
+          </div>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

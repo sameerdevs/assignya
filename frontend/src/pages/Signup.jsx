@@ -1,0 +1,127 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+
+const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
+
+function countWords(text) {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+export default function Signup() {
+  const { signup } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    academicLevel: "",
+    aboutYou: "",
+  });
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const wordCount = countWords(form.aboutYou);
+  const wordCountValid = wordCount >= 150 && wordCount <= 400;
+
+  const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError(null);
+    if (!wordCountValid) {
+      setError(`Your "about you" paragraph must be 150-400 words (currently ${wordCount}).`);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await signup(form);
+      navigate("/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="auth-shell">
+      <div className="card auth-card">
+        <div className="auth-header">
+          <h1>Create your account</h1>
+          <p>We use your writing sample to personalize future drafts to your voice.</p>
+        </div>
+
+        {error && <div className="error-banner">{error}</div>}
+
+        <form onSubmit={handleSubmit}>
+          <div className="two-col">
+            <div className="field">
+              <label>Full name</label>
+              <input className="input" required value={form.name} onChange={update("name")} />
+            </div>
+            <div className="field">
+              <label>Academic level</label>
+              <select className="select" value={form.academicLevel} onChange={update("academicLevel")}>
+                <option value="">Select (optional)</option>
+                {ACADEMIC_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label>Email</label>
+            <input
+              className="input"
+              type="email"
+              required
+              value={form.email}
+              onChange={update("email")}
+            />
+          </div>
+
+          <div className="field">
+            <label>Password</label>
+            <input
+              className="input"
+              type="password"
+              required
+              minLength={8}
+              value={form.password}
+              onChange={update("password")}
+            />
+            <span className="hint">At least 8 characters.</span>
+          </div>
+
+          <div className="field">
+            <label>Tell us about your writing (150-400 words)</label>
+            <textarea
+              className="textarea"
+              required
+              rows={8}
+              placeholder="Describe your field of study, how you usually write, words or phrases you tend to use, and anything else that captures your voice..."
+              value={form.aboutYou}
+              onChange={update("aboutYou")}
+            />
+            <span className="hint" style={{ color: wordCountValid ? undefined : "#c53030" }}>
+              {wordCount} / 150-400 words. We'll analyze this once to build your editable style
+              profile — you can review and change it anytime in Account settings.
+            </span>
+          </div>
+
+          <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
+            {submitting ? "Creating account..." : "Create account"}
+          </button>
+        </form>
+
+        <p style={{ textAlign: "center", marginTop: 18, fontSize: "0.85rem" }}>
+          Already have an account? <Link to="/login">Sign in</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
