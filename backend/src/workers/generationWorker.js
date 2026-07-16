@@ -22,11 +22,17 @@ async function processJob(job) {
     );
     const styleProfile = profileResult.rows[0]?.extracted_attributes || null;
 
+    const userResult = await pool.query("SELECT academic_level FROM users WHERE id = $1", [
+      genJob.user_id,
+    ]);
+    const academicLevel = userResult.rows[0]?.academic_level || null;
+
     const draftMarkdown = await generateDraft({
       taskBrief: genJob.task_brief,
       formattingGuidelines: genJob.formatting_guidelines,
       toneValue: genJob.tone_value,
       styleProfile,
+      academicLevel,
       sectionInstruction,
       previousDraft,
     });

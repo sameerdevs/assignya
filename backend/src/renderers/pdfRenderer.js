@@ -5,7 +5,7 @@ import path from "node:path";
 import PDFDocument from "pdfkit";
 import { PDFDocument as PDFLibDocument } from "pdf-lib";
 import { env } from "../config/env.js";
-import { renderDocxToFile } from "./docxRenderer.js";
+import { renderDocxToFile, extractTitle } from "./docxRenderer.js";
 import { parseMarkdownBlocks, parseInlineRuns } from "./markdownParser.js";
 
 function tryLibreOfficeConvert(docxPath, outDir) {
@@ -28,17 +28,69 @@ function tryLibreOfficeConvert(docxPath, outDir) {
   });
 }
 
-/** Direct PDF rendering fallback used when LibreOffice isn't available. */
-async function renderPdfDirect({ markdown, outputPath }) {
-  const blocks = parseMarkdownBlocks(markdown);
-  const doc = new PDFDocument({ margin: 72 }); // 1" margins
+const PAGE_MARGIN = 72; // 1"
+const TOC_ENTRY_HEIGHT = 20;
+const TOC_MAX_Y = 720; // stop placing entries past this to stay on the TOC page
+
+/**
+ * Direct PDF rendering fallback used when LibreOffice isn't available (this
+ * is the path Render's free tier actually uses, since it has no LibreOffice
+ * installed). Builds a real cover page and a real table of contents with
+ * accurate page numbers — pdfkit paginates automatically as content is
+ * written, so page numbers for TOC entries aren't known until we've written
+ * the whole body. We track them with the `pageAdded` event, then go back
+ * and fill in the TOC page via `switchToPage` once rendering is complete.
+ */
+async function renderPdfDirect({ markdown, outputPath, studentName }) {
+  const allBlocks = parseMarkdownBlocks(markdown);
+  const { title, blocks } = extractTitle(allBlocks);
+
+  const doc = new PDFDocument({ margin: PAGE_MARGIN, bufferPages: true });
   const stream = doc.pipe((await import("node:fs")).createWriteStream(outputPath));
 
+  // pdfkit creates the first page synchronously in the constructor, before
+  // any listener can be attached — start the counter at 1 to account for
+  // it, then increment on every subsequent page (manual or auto-paginated).
+  let pageCount = 1;
+  doc.on("pageAdded", () => {
+    pageCount += 1;
+  });
+
+  // --- Cover page ---
+  doc.font("Times-Bold").fontSize(24);
+  doc.moveDown(6);
+  doc.text(title, { align: "center" });
+  doc.moveDown(1.5);
+  doc.font("Times-Roman").fontSize(14);
+  doc.text(studentName || "Student", { align: "center" });
+  doc.moveDown(0.5);
+  doc.text(
+    new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
+    { align: "center" }
+  );
+
+  // --- Table of contents page (filled in after body is written) ---
+  doc.addPage();
+  const tocPageIndex = pageCount - 1; // 0-based page index for switchToPage
+  doc.font("Times-Bold").fontSize(16).text("Table of Contents", PAGE_MARGIN, PAGE_MARGIN);
+
+  // --- Body ---
+  doc.addPage();
+  const tocEntries = [];
   doc.font("Times-Roman").fontSize(12);
 
   for (const block of blocks) {
     if (block.type === "heading") {
-      doc.moveDown(0.5).font("Times-Bold").fontSize(18 - block.level).text(block.text);
+      // Only H1/H2 go in the TOC — keeps it to a page and matches what a
+      // student would expect to see listed (sections, not every subheading).
+      if (block.level <= 2) {
+        tocEntries.push({ text: block.text, level: block.level, page: pageCount });
+      }
+      doc
+        .moveDown(0.5)
+        .font("Times-Bold")
+        .fontSize(18 - block.level)
+        .text(block.text);
       doc.font("Times-Roman").fontSize(12);
       continue;
     }
@@ -51,6 +103,18 @@ async function renderPdfDirect({ markdown, outputPath }) {
     }
     const plainText = parseInlineRuns(block.text).map((r) => r.text).join("");
     doc.text(plainText, { lineGap: 10, paragraphGap: 6 });
+  }
+
+  // Go back and fill in the TOC page now that real page numbers are known.
+  doc.switchToPage(tocPageIndex);
+  doc.font("Times-Roman").fontSize(12);
+  let y = PAGE_MARGIN + 40;
+  for (const entry of tocEntries) {
+    if (y > TOC_MAX_Y) break; // more sections than fit — reasonable limit for MVP
+    const indent = entry.level === 2 ? 20 : 0;
+    doc.text(entry.text, PAGE_MARGIN + indent, y, { continued: true, width: 380 });
+    doc.text(String(entry.page), PAGE_MARGIN, y, { align: "right" });
+    y += TOC_ENTRY_HEIGHT;
   }
 
   doc.end();
@@ -73,15 +137,16 @@ async function stampDisclosureMetadata(pdfPath, disclosureMetadata) {
 /**
  * Renders the Markdown intermediate representation to PDF. Preferred path
  * is docx -> LibreOffice headless conversion (matches Word formatting
- * exactly); falls back to a direct PDFKit render if LibreOffice isn't
+ * exactly, including the native TOC field); falls back to a direct PDFKit
+ * render (with its own cover page + computed TOC) if LibreOffice isn't
  * installed in the environment. Either way, the disclosure metadata is
  * stamped into the PDF's Info dictionary afterward.
  */
-export async function renderPdfToFile({ markdown, disclosureMetadata, outputPath }) {
+export async function renderPdfToFile({ markdown, disclosureMetadata, studentName, outputPath }) {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "draft-assist-"));
   try {
     const tmpDocxPath = path.join(tmpDir, "draft.docx");
-    await renderDocxToFile({ markdown, disclosureMetadata, outputPath: tmpDocxPath });
+    await renderDocxToFile({ markdown, disclosureMetadata, studentName, outputPath: tmpDocxPath });
 
     try {
       await tryLibreOfficeConvert(tmpDocxPath, tmpDir);
@@ -89,7 +154,7 @@ export async function renderPdfToFile({ markdown, disclosureMetadata, outputPath
       await fs.copyFile(convertedPath, outputPath);
     } catch (err) {
       console.warn(`LibreOffice conversion unavailable, using direct PDF fallback: ${err.message}`);
-      await renderPdfDirect({ markdown, outputPath });
+      await renderPdfDirect({ markdown, outputPath, studentName });
     }
 
     await stampDisclosureMetadata(outputPath, disclosureMetadata);

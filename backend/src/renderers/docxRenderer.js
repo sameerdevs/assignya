@@ -1,5 +1,13 @@
 import fs from "node:fs/promises";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  AlignmentType,
+  TableOfContents,
+} from "docx";
 import { parseMarkdownBlocks, parseInlineRuns } from "./markdownParser.js";
 
 const HEADING_LEVELS = [
@@ -45,38 +53,108 @@ function inlineRunsToTextRuns(text) {
 }
 
 /**
+ * Pulls the first H1 out of the block list to use as the document title on
+ * the cover page, so it isn't duplicated inside the body. Falls back to a
+ * generic title if the draft doesn't open with an H1 (the generation prompt
+ * asks the model not to write its own title page, but drafts vary).
+ */
+export function extractTitle(blocks) {
+  const idx = blocks.findIndex((b) => b.type === "heading" && b.level === 1);
+  if (idx === -1) return { title: "Academic Draft", blocks };
+  const title = blocks[idx].text;
+  const remaining = [...blocks.slice(0, idx), ...blocks.slice(idx + 1)];
+  return { title, blocks: remaining };
+}
+
+function buildCoverPage({ title, studentName }) {
+  const dateLine = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  return [
+    new Paragraph({ text: "", spacing: { before: 2400 } }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: title, bold: true, size: 40 })],
+      spacing: { after: 480 },
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: studentName || "Student", size: 28 })],
+      spacing: { after: 240 },
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: dateLine, size: 24 })],
+    }),
+  ];
+}
+
+function buildTableOfContents() {
+  return [
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      pageBreakBefore: true,
+      children: [new TextRun({ text: "Table of Contents" })],
+      spacing: DOUBLE_SPACING,
+    }),
+    // Native Word TOC field. It shows placeholder text until the reader
+    // right-clicks it and chooses "Update Field" (or presses F9) — that's
+    // standard Word behavior for any generated TOC field, not a bug here;
+    // Word computes real page numbers only when it renders the document.
+    new TableOfContents("Table of Contents", {
+      hyperlink: true,
+      headingStyleRange: "1-3",
+    }),
+  ];
+}
+
+/**
  * Renders the Markdown intermediate representation to a .docx buffer with
  * standard academic formatting (Times New Roman 12pt, double-spaced, 1"
- * margins) and attaches the AI-generation disclosure as a custom document
- * property so it travels with the file.
+ * margins), a real cover page, a native Word table-of-contents field, and
+ * the AI-generation disclosure attached as a custom document property.
  */
-export async function renderDocx({ markdown, disclosureMetadata }) {
-  const blocks = parseMarkdownBlocks(markdown);
+export async function renderDocx({ markdown, disclosureMetadata, studentName }) {
+  const allBlocks = parseMarkdownBlocks(markdown);
+  const { title, blocks } = extractTitle(allBlocks);
 
-  const children = blocks.map((block) => {
-    if (block.type === "heading") {
+  const bodyChildren = blocks
+    .map((block, idx) => {
+      if (block.type === "heading") {
+        return new Paragraph({
+          heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
+          children: inlineRunsToTextRuns(block.text),
+          spacing: DOUBLE_SPACING,
+          pageBreakBefore: idx === 0,
+        });
+      }
+      if (block.type === "list") {
+        return block.items.map(
+          (item, itemIdx) =>
+            new Paragraph({
+              children: inlineRunsToTextRuns(item),
+              bullet: block.ordered ? undefined : { level: 0 },
+              numbering: block.ordered ? { reference: "default-numbering", level: 0 } : undefined,
+              spacing: DOUBLE_SPACING,
+              pageBreakBefore: idx === 0 && itemIdx === 0,
+            })
+        );
+      }
       return new Paragraph({
-        heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
         children: inlineRunsToTextRuns(block.text),
         spacing: DOUBLE_SPACING,
+        pageBreakBefore: idx === 0,
       });
-    }
-    if (block.type === "list") {
-      return block.items.map(
-        (item, idx) =>
-          new Paragraph({
-            children: inlineRunsToTextRuns(item),
-            bullet: block.ordered ? undefined : { level: 0 },
-            numbering: block.ordered ? { reference: "default-numbering", level: 0 } : undefined,
-            spacing: DOUBLE_SPACING,
-          })
-      );
-    }
-    return new Paragraph({
-      children: inlineRunsToTextRuns(block.text),
-      spacing: DOUBLE_SPACING,
-    });
-  }).flat();
+    })
+    .flat();
+
+  const children = [
+    ...buildCoverPage({ title, studentName }),
+    ...buildTableOfContents(),
+    ...bodyChildren,
+  ];
 
   const doc = new Document({
     numbering: {
@@ -118,8 +196,8 @@ export async function renderDocx({ markdown, disclosureMetadata }) {
   return Packer.toBuffer(doc);
 }
 
-export async function renderDocxToFile({ markdown, disclosureMetadata, outputPath }) {
-  const buffer = await renderDocx({ markdown, disclosureMetadata });
+export async function renderDocxToFile({ markdown, disclosureMetadata, studentName, outputPath }) {
+  const buffer = await renderDocx({ markdown, disclosureMetadata, studentName });
   await fs.writeFile(outputPath, buffer);
   return outputPath;
 }

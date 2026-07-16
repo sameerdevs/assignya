@@ -26,6 +26,9 @@ exportRouter.post("/:id", async (req, res, next) => {
     const job = jobResult.rows[0];
     if (!job) return res.status(404).json({ error: "Job not found." });
 
+    const userResult = await pool.query("SELECT name FROM users WHERE id = $1", [req.userId]);
+    const studentName = userResult.rows[0]?.name || null;
+
     if (job.status !== "awaiting_review") {
       return res.status(400).json({
         error: `Job must be in 'awaiting_review' to export (currently '${job.status}'). The draft must be reviewed before it can be exported.`,
@@ -44,9 +47,9 @@ exportRouter.post("/:id", async (req, res, next) => {
     const outputPath = path.join(OUTPUT_DIR, filename);
 
     if (job.output_format === "docx") {
-      await renderDocxToFile({ markdown: job.draft_content, disclosureMetadata, outputPath });
+      await renderDocxToFile({ markdown: job.draft_content, disclosureMetadata, studentName, outputPath });
     } else {
-      await renderPdfToFile({ markdown: job.draft_content, disclosureMetadata, outputPath });
+      await renderPdfToFile({ markdown: job.draft_content, disclosureMetadata, studentName, outputPath });
     }
 
     const fileUrl = `/files/${filename}`;
