@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import { api } from "../api/client.js";
+import { api, resolveFileUrl } from "../api/client.js";
 import { timeAgo, briefSnippet } from "../utils/format.js";
 
 const POLL_INTERVAL_MS = 5000;
@@ -109,7 +109,7 @@ export default function Dashboard() {
                   {job.status === "done" && job.output_file_url && (
                     <a
                       className="btn btn-secondary"
-                      href={job.output_file_url}
+                      href={resolveFileUrl(job.output_file_url)}
                       onClick={(e) => e.stopPropagation()}
                       download
                     >

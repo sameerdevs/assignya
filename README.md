@@ -103,3 +103,45 @@ landing in the exported `.docx`).
 
 Deferred, per spec: PPTX/XLSX output, billing, org/team accounts,
 regenerate-from-history, and formatting chip presets beyond APA/MLA/Chicago.
+
+## Deploying (Netlify frontend + Render backend)
+
+Netlify only hosts static sites, so the split is: **frontend on Netlify**,
+**backend (API + worker + Postgres + Redis) on Render**.
+
+### 1. Backend + data stores on Render
+
+1. Push this repo to GitHub (already done if you're reading this there).
+2. In Render, choose **New > Blueprint**, point it at this repo. It reads
+   [`render.yaml`](render.yaml) and creates four resources: the API web
+   service, the generation worker, a Postgres database, and a Key Value
+   (Redis) instance, all wired together automatically.
+3. Render will prompt for the two secrets marked `sync: false`:
+   - `ANTHROPIC_API_KEY` (same value on both the API and worker services)
+   - `FRONTEND_URL` on the API service — leave blank for the first deploy,
+     you'll fill it in after step 2 below once you have the Netlify URL.
+4. `preDeployCommand: npm run migrate` runs the Postgres schema migration
+   automatically on every deploy of the API service.
+5. Note the API service's public URL, e.g. `https://draft-assistant-api.onrender.com`.
+
+Free-tier notes: the web service spins down after 15 minutes idle (first
+request after that is slow), the free Postgres expires after 90 days, and
+the backend's local filesystem (`uploads/`, `output/`) is ephemeral — files
+don't survive a redeploy. Fine for a demo; swap in persistent object storage
+(S3-compatible) before treating this as a real deployment.
+
+### 2. Frontend on Netlify
+
+1. In Netlify, **Add new site > Import an existing project**, pick this repo.
+   It reads [`netlify.toml`](netlify.toml) (base directory `frontend`, build
+   `npm run build`, publish `dist`) automatically.
+2. Set the environment variable `VITE_API_URL` to the Render API URL from
+   above (no trailing slash), then deploy.
+3. Copy the resulting Netlify URL back into the `FRONTEND_URL` env var on the
+   Render API service (step 3 above) so CORS allows it, and redeploy the API
+   service.
+
+At that point signup, generation, review, and export all work against the
+live backend — just make sure `ANTHROPIC_API_KEY` is set on both the API and
+worker services, or generation jobs will fail with a clear error (the same
+behavior verified locally without a key).

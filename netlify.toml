@@ -1,0 +1,10 @@
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+# Client-side routing (React Router) — serve index.html for any unmatched path.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

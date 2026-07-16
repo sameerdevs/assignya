@@ -1,5 +1,10 @@
 const TOKEN_KEY = "draft_assistant_token";
 
+// In local dev this is empty and Vite's proxy (see vite.config.js) forwards
+// /api and /files to the backend. In production (Netlify frontend + Render
+// backend, different origins) this points at the deployed API.
+const API_BASE = import.meta.env.VITE_API_URL || "";
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -9,13 +14,21 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+// Job.output_file_url is stored as a relative "/files/..." path; resolve it
+// against the API origin so download links work when the frontend and
+// backend are on different domains.
+export function resolveFileUrl(relativeUrl) {
+  if (!relativeUrl) return relativeUrl;
+  return `${API_BASE}${relativeUrl}`;
+}
+
 async function request(path, { method = "GET", body, isForm = false } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (!isForm && body !== undefined) headers["Content-Type"] = "application/json";
 
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),

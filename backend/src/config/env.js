@@ -10,4 +10,10 @@ export const env = {
   anthropicApiKey: process.env.ANTHROPIC_API_KEY,
   anthropicModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-5",
   libreofficePath: process.env.LIBREOFFICE_PATH || "soffice",
+  // Comma-separated list of allowed frontend origins for CORS (e.g. your
+  // Netlify URL). Falls back to reflecting any origin in local dev.
+  frontendUrls: (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
 };
