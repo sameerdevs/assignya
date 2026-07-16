@@ -113,25 +113,41 @@ Netlify only hosts static sites, so the split is: **frontend on Netlify**,
 
 1. Push this repo to GitHub (already done if you're reading this there).
 2. In Render, choose **New > Blueprint**, point it at this repo. It reads
-   [`render.yaml`](render.yaml) and creates four resources: the API web
-   service, the generation worker, a Postgres database, and a Key Value
-   (Redis) instance, all wired together automatically.
-3. Render will prompt for the two secrets marked `sync: false`:
-   - `ANTHROPIC_API_KEY` (same value on both the API and worker services)
-   - `FRONTEND_URL` on the API service — leave blank for the first deploy,
-     you'll fill it in after step 2 below once you have the Netlify URL.
+   [`render.yaml`](render.yaml) and creates three resources: the API web
+   service, a Postgres database, and a Key Value (Redis) instance, all wired
+   together automatically.
+3. Render will prompt for the secrets marked `sync: false` on the API
+   service:
+   - `ANTHROPIC_API_KEY` — **optional**. Leave it blank to try the app
+     without paying for anything; every screen works except the actual AI
+     draft generation step, which fails with a clear on-screen error instead
+     of crashing. Add a real key later if/when you want generation to work.
+   - `FRONTEND_URL` — leave blank for the first deploy, you'll fill it in
+     after step 2 below once you have the Netlify URL.
 4. The build command (`npm install && npm run migrate`) runs the Postgres
-   schema migration automatically on every deploy of the API service. (Free
-   Render services don't support `preDeployCommand`, so this runs at build
-   time instead — the migration is idempotent, so re-running it on every
-   deploy is harmless.)
+   schema migration automatically on every deploy. (Free Render services
+   don't support `preDeployCommand`, so this runs at build time instead —
+   the migration is idempotent, so re-running it on every deploy is
+   harmless.)
 5. Note the API service's public URL, e.g. `https://draft-assistant-api.onrender.com`.
 
+**Why there's no separate worker service:** Render's free tier doesn't
+support the standalone "background worker" service type at all (it's paid
+only). `RUN_WORKER_INLINE=true` on the API service makes the same process
+that serves HTTP also drain the BullMQ generation queue — see
+`startGenerationWorker()` in
+[generationWorker.js](backend/src/workers/generationWorker.js), called from
+[server.js](backend/src/server.js). Locally, or on a paid Render plan, you
+can still run `npm run worker` as a separate process instead and leave
+`RUN_WORKER_INLINE` unset/false.
+
 Free-tier notes: the web service spins down after 15 minutes idle (first
-request after that is slow), the free Postgres expires after 90 days, and
-the backend's local filesystem (`uploads/`, `output/`) is ephemeral — files
-don't survive a redeploy. Fine for a demo; swap in persistent object storage
-(S3-compatible) before treating this as a real deployment.
+request after that is slow — and since the worker lives in the same
+process, a queued job won't be picked up until that cold start finishes),
+the free Postgres expires after 30 days, and the backend's local filesystem
+(`uploads/`, `output/`) is ephemeral — files don't survive a redeploy. Fine
+for a demo; swap in persistent object storage (S3-compatible) and a paid
+plan with a real worker before treating this as a real deployment.
 
 ### 2. Frontend on Netlify
 

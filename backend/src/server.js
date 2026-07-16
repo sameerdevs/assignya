@@ -8,6 +8,7 @@ import { generationRouter } from "./routes/generation.js";
 import { reviewRouter } from "./routes/review.js";
 import { exportRouter } from "./routes/export.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { startGenerationWorker } from "./workers/generationWorker.js";
 
 const app = express();
 
@@ -32,3 +33,8 @@ app.use(errorHandler);
 app.listen(env.port, () => {
   console.log(`Draft Assistant API listening on port ${env.port}`);
 });
+
+if (env.runWorkerInline) {
+  console.log("RUN_WORKER_INLINE=true — starting the generation worker in this process.");
+  startGenerationWorker();
+}

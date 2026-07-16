@@ -16,4 +16,8 @@ export const env = {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
+  // When true, the API process also drains the generation queue in-process
+  // instead of relying on a separate worker service. Used on hosts (e.g.
+  // Render's free tier) that don't support a standalone background worker.
+  runWorkerInline: process.env.RUN_WORKER_INLINE === "true",
 };

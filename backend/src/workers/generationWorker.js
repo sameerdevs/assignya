@@ -47,9 +47,24 @@ async function processJob(job) {
   }
 }
 
-const worker = new Worker(GENERATION_QUEUE_NAME, processJob, { connection, concurrency: 3 });
+/**
+ * Starts the BullMQ worker. Callable standalone (see the bottom of this
+ * file, used by `npm run worker`) or inline from the API server process
+ * (see server.js) — the latter exists because Render's free tier doesn't
+ * support a separate "background worker" service type, so on free-tier
+ * deploys the queue is drained in-process instead of by a dedicated worker.
+ */
+export function startGenerationWorker() {
+  const worker = new Worker(GENERATION_QUEUE_NAME, processJob, { connection, concurrency: 3 });
 
-worker.on("completed", (job) => console.log(`Job ${job.id} (generation_job ${job.data.jobId}) completed.`));
-worker.on("failed", (job, err) => console.error(`Job ${job?.id} failed:`, err.message));
+  worker.on("completed", (job) => console.log(`Job ${job.id} (generation_job ${job.data.jobId}) completed.`));
+  worker.on("failed", (job, err) => console.error(`Job ${job?.id} failed:`, err.message));
 
-console.log("Generation worker started, listening for jobs...");
+  console.log("Generation worker started, listening for jobs...");
+  return worker;
+}
+
+const isMainModule = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+if (isMainModule) {
+  startGenerationWorker();
+}
