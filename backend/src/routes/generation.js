@@ -44,14 +44,28 @@ generationRouter.get("/:id", async (req, res, next) => {
   }
 });
 
+// Parses a set of uploaded files and joins them into one block of text,
+// each labeled with its original filename so the model (and a human
+// re-reading the combined text) can tell where each excerpt came from.
+async function parseAndJoinFiles(files) {
+  if (!files?.length) return "";
+  const parsed = await Promise.all(
+    files.map(async (file) => {
+      const text = await parseUploadToText(file);
+      return `--- ${file.originalname} ---\n${text}`;
+    })
+  );
+  return parsed.join("\n\n");
+}
+
 // Create + enqueue a new generation job. Both the task brief and the
-// formatting guidelines may be free text and/or an uploaded .docx/.pdf/.txt
-// file (each parsed and appended to its respective field).
+// formatting guidelines may be free text and/or multiple uploaded
+// .docx/.pdf/.txt files (each parsed and appended to its respective field).
 generationRouter.post(
   "/",
   upload.fields([
-    { name: "briefFile", maxCount: 1 },
-    { name: "guidelinesFile", maxCount: 1 },
+    { name: "briefFile", maxCount: 5 },
+    { name: "guidelinesFile", maxCount: 5 },
   ]),
   async (req, res, next) => {
     try {
@@ -62,25 +76,21 @@ generationRouter.post(
         return res.status(400).json({ error: "outputFormat must be 'docx' or 'pdf'." });
       }
 
-      const briefFile = req.files?.briefFile?.[0];
-      const guidelinesFile = req.files?.guidelinesFile?.[0];
+      const briefFiles = req.files?.briefFile || [];
+      const guidelinesFiles = req.files?.guidelinesFile || [];
 
-      let combinedBrief = taskBrief || "";
-      if (briefFile) {
-        const parsed = await parseUploadToText(briefFile);
-        combinedBrief = [combinedBrief, parsed].filter(Boolean).join("\n\n");
-      }
+      const parsedBriefFiles = await parseAndJoinFiles(briefFiles);
+      const combinedBrief = [taskBrief, parsedBriefFiles].filter(Boolean).join("\n\n");
       if (!combinedBrief.trim()) {
         return res.status(400).json({
           error: "Provide a task brief as text and/or an uploaded file.",
         });
       }
 
-      let combinedGuidelines = formattingGuidelines || "";
-      if (guidelinesFile) {
-        const parsed = await parseUploadToText(guidelinesFile);
-        combinedGuidelines = [combinedGuidelines, parsed].filter(Boolean).join("\n\n");
-      }
+      const parsedGuidelinesFiles = await parseAndJoinFiles(guidelinesFiles);
+      const combinedGuidelines = [formattingGuidelines, parsedGuidelinesFiles]
+        .filter(Boolean)
+        .join("\n\n");
 
       const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
 

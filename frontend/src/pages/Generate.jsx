@@ -6,12 +6,34 @@ import { api } from "../api/client.js";
 const GUIDELINE_CHIPS = ["APA", "MLA", "Chicago"];
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
+function FileList({ files, onRemove }) {
+  if (!files.length) return null;
+  return (
+    <ul style={{ marginTop: 8, paddingLeft: 18, fontSize: "0.85rem" }}>
+      {files.map((file, idx) => (
+        <li key={`${file.name}-${idx}`} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {file.name}
+          <button
+            type="button"
+            className="btn-ghost"
+            style={{ padding: "0 6px", fontSize: "0.8rem" }}
+            onClick={() => onRemove(idx)}
+          >
+            remove
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function Generate() {
   const navigate = useNavigate();
   const [taskBrief, setTaskBrief] = useState("");
-  const [briefFile, setBriefFile] = useState(null);
+  const [briefFiles, setBriefFiles] = useState([]);
+  const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [guidelines, setGuidelines] = useState("");
-  const [guidelinesFile, setGuidelinesFile] = useState(null);
+  const [guidelinesFiles, setGuidelinesFiles] = useState([]);
   const [selectedChip, setSelectedChip] = useState(null);
   const [outputFormat, setOutputFormat] = useState("docx");
   const [toneValue, setToneValue] = useState(4);
@@ -28,11 +50,21 @@ export default function Generate() {
     }
   };
 
+  const addFiles = (setter) => (e) => {
+    const newFiles = Array.from(e.target.files || []);
+    setter((existing) => [...existing, ...newFiles]);
+    e.target.value = "";
+  };
+
+  const removeFile = (setter) => (idx) => {
+    setter((existing) => existing.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
-    if (!taskBrief.trim() && !briefFile) {
+    if (!taskBrief.trim() && briefFiles.length === 0) {
       setError("Provide a task brief as text, an uploaded file, or both.");
       return;
     }
@@ -40,12 +72,15 @@ export default function Generate() {
     setSubmitting(true);
     try {
       const formData = new FormData();
-      formData.append("taskBrief", taskBrief);
+      const briefWithInstructions = additionalInstructions.trim()
+        ? `${taskBrief}\n\nAdditional instructions from the student: ${additionalInstructions.trim()}`
+        : taskBrief;
+      formData.append("taskBrief", briefWithInstructions);
       formData.append("formattingGuidelines", guidelines);
       formData.append("outputFormat", outputFormat);
       formData.append("toneValue", String(toneValue));
-      if (briefFile) formData.append("briefFile", briefFile);
-      if (guidelinesFile) formData.append("guidelinesFile", guidelinesFile);
+      briefFiles.forEach((file) => formData.append("briefFile", file));
+      guidelinesFiles.forEach((file) => formData.append("guidelinesFile", file));
 
       const { job } = await api.createJob(formData);
       navigate(`/jobs/${job.id}`);
@@ -83,15 +118,27 @@ export default function Generate() {
           </div>
 
           <div className="field">
-            <label>Or upload a brief (.docx, .pdf, .txt)</label>
+            <label>Or upload brief document(s) (.docx, .pdf, .txt)</label>
             <div className="upload-dropzone">
-              <input
-                type="file"
-                accept=".docx,.pdf,.txt"
-                onChange={(e) => setBriefFile(e.target.files?.[0] || null)}
-              />
-              {briefFile && <div style={{ marginTop: 8 }}>Selected: {briefFile.name}</div>}
+              <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setBriefFiles)} />
+              <FileList files={briefFiles} onRemove={removeFile(setBriefFiles)} />
             </div>
+          </div>
+
+          <div className="field">
+            <label>Additional instructions (optional)</label>
+            <textarea
+              className="textarea"
+              style={{ minHeight: 70 }}
+              placeholder="e.g. If the brief lists multiple task options, address Task 2 only. Focus on section 3. Assume I have no prior data collected..."
+              value={additionalInstructions}
+              onChange={(e) => setAdditionalInstructions(e.target.value)}
+            />
+            <span className="hint">
+              If your brief presents a choice between multiple tasks or options, use this field to
+              tell us which one to address — otherwise the draft will pick one and flag its choice
+              clearly at the top for you to confirm or change during review.
+            </span>
           </div>
 
           <div className="field">
@@ -117,14 +164,10 @@ export default function Generate() {
             />
             <div className="upload-dropzone" style={{ marginTop: 10 }}>
               <label style={{ display: "block", marginBottom: 6, fontWeight: 600, fontSize: "0.85rem" }}>
-                Or upload a guidelines document (.docx, .pdf, .txt)
+                Or upload guidelines document(s) (.docx, .pdf, .txt)
               </label>
-              <input
-                type="file"
-                accept=".docx,.pdf,.txt"
-                onChange={(e) => setGuidelinesFile(e.target.files?.[0] || null)}
-              />
-              {guidelinesFile && <div style={{ marginTop: 8 }}>Selected: {guidelinesFile.name}</div>}
+              <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setGuidelinesFiles)} />
+              <FileList files={guidelinesFiles} onRemove={removeFile(setGuidelinesFiles)} />
             </div>
           </div>
 
