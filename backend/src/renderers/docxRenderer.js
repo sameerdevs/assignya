@@ -11,6 +11,33 @@ const HEADING_LEVELS = [
   HeadingLevel.HEADING_6,
 ];
 
+// Word's built-in Heading styles default to a colored, non-bold theme font
+// that looks out of place in a plain academic paper. `docx` exposes the
+// correct override point as styles.default.heading1..6 (NOT a same-ID entry
+// under paragraphStyles — that creates a second, conflicting style
+// definition with the same styleId instead of replacing the built-in one).
+// Black, bold, same serif font as the body, descending size ladder
+// (half-points: 32=16pt, 28=14pt, 26=13pt, 24=12pt).
+function headingStyleOverride(size) {
+  return {
+    run: { font: "Times New Roman", size, bold: true, color: "000000", italics: false },
+    paragraph: { spacing: { line: 480, before: 240, after: 120 } },
+  };
+}
+
+const HEADING_DEFAULT_OVERRIDES = {
+  heading1: headingStyleOverride(32),
+  heading2: headingStyleOverride(28),
+  heading3: headingStyleOverride(26),
+  heading4: headingStyleOverride(24),
+  heading5: headingStyleOverride(24),
+  heading6: headingStyleOverride(24),
+};
+
+// Double spacing (the near-universal academic default) applies to every
+// paragraph, not just body text — headings and list items included.
+const DOUBLE_SPACING = { line: 480 };
+
 function inlineRunsToTextRuns(text) {
   return parseInlineRuns(text).map(
     (run) => new TextRun({ text: run.text, bold: run.bold, italics: run.italic })
@@ -31,6 +58,7 @@ export async function renderDocx({ markdown, disclosureMetadata }) {
       return new Paragraph({
         heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
         children: inlineRunsToTextRuns(block.text),
+        spacing: DOUBLE_SPACING,
       });
     }
     if (block.type === "list") {
@@ -40,12 +68,13 @@ export async function renderDocx({ markdown, disclosureMetadata }) {
             children: inlineRunsToTextRuns(item),
             bullet: block.ordered ? undefined : { level: 0 },
             numbering: block.ordered ? { reference: "default-numbering", level: 0 } : undefined,
+            spacing: DOUBLE_SPACING,
           })
       );
     }
     return new Paragraph({
       children: inlineRunsToTextRuns(block.text),
-      spacing: { line: 480 }, // double spacing
+      spacing: DOUBLE_SPACING,
     });
   }).flat();
 
@@ -73,6 +102,7 @@ export async function renderDocx({ markdown, disclosureMetadata }) {
         document: {
           run: { font: "Times New Roman", size: 24 }, // 12pt
         },
+        ...HEADING_DEFAULT_OVERRIDES,
       },
     },
     // Custom XML property carrying the AI-generation disclosure metadata.
