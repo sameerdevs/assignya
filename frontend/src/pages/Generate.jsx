@@ -11,6 +11,7 @@ export default function Generate() {
   const [taskBrief, setTaskBrief] = useState("");
   const [briefFile, setBriefFile] = useState(null);
   const [guidelines, setGuidelines] = useState("");
+  const [guidelinesFile, setGuidelinesFile] = useState(null);
   const [selectedChip, setSelectedChip] = useState(null);
   const [outputFormat, setOutputFormat] = useState("docx");
   const [toneValue, setToneValue] = useState(4);
@@ -44,6 +45,7 @@ export default function Generate() {
       formData.append("outputFormat", outputFormat);
       formData.append("toneValue", String(toneValue));
       if (briefFile) formData.append("briefFile", briefFile);
+      if (guidelinesFile) formData.append("guidelinesFile", guidelinesFile);
 
       const { job } = await api.createJob(formData);
       navigate(`/jobs/${job.id}`);
@@ -113,6 +115,17 @@ export default function Generate() {
               value={guidelines}
               onChange={(e) => setGuidelines(e.target.value)}
             />
+            <div className="upload-dropzone" style={{ marginTop: 10 }}>
+              <label style={{ display: "block", marginBottom: 6, fontWeight: 600, fontSize: "0.85rem" }}>
+                Or upload a guidelines document (.docx, .pdf, .txt)
+              </label>
+              <input
+                type="file"
+                accept=".docx,.pdf,.txt"
+                onChange={(e) => setGuidelinesFile(e.target.files?.[0] || null)}
+              />
+              {guidelinesFile && <div style={{ marginTop: 8 }}>Selected: {guidelinesFile.name}</div>}
+            </div>
           </div>
 
           <div className="two-col">

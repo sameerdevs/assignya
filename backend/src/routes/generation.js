@@ -44,46 +44,63 @@ generationRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-// Create + enqueue a new generation job. Task brief may be free text and/or
-// an uploaded .docx/.pdf/.txt file (parsed and appended to the brief).
-generationRouter.post("/", upload.single("briefFile"), async (req, res, next) => {
-  try {
-    const { taskBrief, formattingGuidelines, outputFormat, toneValue } = req.body;
-    const format = outputFormat || "docx";
+// Create + enqueue a new generation job. Both the task brief and the
+// formatting guidelines may be free text and/or an uploaded .docx/.pdf/.txt
+// file (each parsed and appended to its respective field).
+generationRouter.post(
+  "/",
+  upload.fields([
+    { name: "briefFile", maxCount: 1 },
+    { name: "guidelinesFile", maxCount: 1 },
+  ]),
+  async (req, res, next) => {
+    try {
+      const { taskBrief, formattingGuidelines, outputFormat, toneValue } = req.body;
+      const format = outputFormat || "docx";
 
-    if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
-      return res.status(400).json({ error: "outputFormat must be 'docx' or 'pdf'." });
+      if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
+        return res.status(400).json({ error: "outputFormat must be 'docx' or 'pdf'." });
+      }
+
+      const briefFile = req.files?.briefFile?.[0];
+      const guidelinesFile = req.files?.guidelinesFile?.[0];
+
+      let combinedBrief = taskBrief || "";
+      if (briefFile) {
+        const parsed = await parseUploadToText(briefFile);
+        combinedBrief = [combinedBrief, parsed].filter(Boolean).join("\n\n");
+      }
+      if (!combinedBrief.trim()) {
+        return res.status(400).json({
+          error: "Provide a task brief as text and/or an uploaded file.",
+        });
+      }
+
+      let combinedGuidelines = formattingGuidelines || "";
+      if (guidelinesFile) {
+        const parsed = await parseUploadToText(guidelinesFile);
+        combinedGuidelines = [combinedGuidelines, parsed].filter(Boolean).join("\n\n");
+      }
+
+      const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
+
+      const result = await pool.query(
+        `INSERT INTO generation_jobs
+           (user_id, task_brief, formatting_guidelines, output_format, tone_value, status)
+         VALUES ($1, $2, $3, $4, $5, 'queued')
+         RETURNING *`,
+        [req.userId, combinedBrief, combinedGuidelines || null, format, tone]
+      );
+      const job = result.rows[0];
+
+      await generationQueue.add("generate-draft", { jobId: job.id });
+
+      res.status(201).json({ job });
+    } catch (err) {
+      next(err);
     }
-
-    let combinedBrief = taskBrief || "";
-    if (req.file) {
-      const parsed = await parseUploadToText(req.file);
-      combinedBrief = [combinedBrief, parsed].filter(Boolean).join("\n\n");
-    }
-    if (!combinedBrief.trim()) {
-      return res.status(400).json({
-        error: "Provide a task brief as text and/or an uploaded file.",
-      });
-    }
-
-    const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
-
-    const result = await pool.query(
-      `INSERT INTO generation_jobs
-         (user_id, task_brief, formatting_guidelines, output_format, tone_value, status)
-       VALUES ($1, $2, $3, $4, $5, 'queued')
-       RETURNING *`,
-      [req.userId, combinedBrief, formattingGuidelines || null, format, tone]
-    );
-    const job = result.rows[0];
-
-    await generationQueue.add("generate-draft", { jobId: job.id });
-
-    res.status(201).json({ job });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
 // Re-run generation with an adjusted tone from the review screen. This
 // re-queues the job for a fresh draft; it does NOT skip the review step —

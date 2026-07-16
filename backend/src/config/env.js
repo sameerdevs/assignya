@@ -7,8 +7,8 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || "dev-secret-do-not-use-in-prod",
   databaseUrl: process.env.DATABASE_URL,
   redisUrl: process.env.REDIS_URL || "redis://localhost:6379",
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY,
-  anthropicModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-5",
+  openaiApiKey: process.env.OPENAI_API_KEY,
+  openaiModel: process.env.OPENAI_MODEL || "gpt-4o",
   libreofficePath: process.env.LIBREOFFICE_PATH || "soffice",
   // Comma-separated list of allowed frontend origins for CORS (e.g. your
   // Netlify URL). Falls back to reflecting any origin in local dev.

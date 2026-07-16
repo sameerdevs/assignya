@@ -21,10 +21,10 @@ services:
           type: keyvalue
           name: draft-assistant-redis
           property: connectionString
-      - key: ANTHROPIC_API_KEY
+      - key: OPENAI_API_KEY
         sync: false
-      - key: ANTHROPIC_MODEL
-        value: claude-sonnet-5
+      - key: OPENAI_MODEL
+        value: gpt-4o
       - key: FRONTEND_URL
         sync: false
       # Render's free tier doesn't support a standalone "worker" service

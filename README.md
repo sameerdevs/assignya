@@ -36,7 +36,7 @@ export is only reachable after an explicit review step.
 - **File rendering**: `docx` for Word; LibreOffice headless (`soffice`) for
   PDF, converting the same docx for exact formatting parity, with a direct
   PDFKit fallback when LibreOffice isn't installed
-- **LLM**: Anthropic API (`@anthropic-ai/sdk`)
+- **LLM**: OpenAI API (`openai`)
 
 ## Repo layout
 
@@ -71,13 +71,13 @@ redis-server
 ```bash
 cd backend
 npm install
-cp .env.example .env   # fill in DATABASE_URL, REDIS_URL, ANTHROPIC_API_KEY
+cp .env.example .env   # fill in DATABASE_URL, REDIS_URL, OPENAI_API_KEY
 npm run migrate
 npm run dev             # API server
 npm run worker          # in a second terminal: generation worker
 ```
 
-Without `ANTHROPIC_API_KEY` set, signup still succeeds (style extraction is
+Without `OPENAI_API_KEY` set, signup still succeeds (style extraction is
 best-effort) and generation jobs will fail cleanly with a clear error message
 surfaced in the UI — this was verified during development.
 
@@ -118,7 +118,7 @@ Netlify only hosts static sites, so the split is: **frontend on Netlify**,
    together automatically.
 3. Render will prompt for the secrets marked `sync: false` on the API
    service:
-   - `ANTHROPIC_API_KEY` — **optional**. Leave it blank to try the app
+   - `OPENAI_API_KEY` — **optional**. Leave it blank to try the app
      without paying for anything; every screen works except the actual AI
      draft generation step, which fails with a clear on-screen error instead
      of crashing. Add a real key later if/when you want generation to work.
@@ -161,6 +161,6 @@ plan with a real worker before treating this as a real deployment.
    service.
 
 At that point signup, generation, review, and export all work against the
-live backend — just make sure `ANTHROPIC_API_KEY` is set on both the API and
-worker services, or generation jobs will fail with a clear error (the same
-behavior verified locally without a key).
+live backend — just make sure `OPENAI_API_KEY` is set on the API service, or
+generation jobs will fail with a clear error (the same behavior verified
+locally without a key).

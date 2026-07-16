@@ -1,11 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { env } from "../config/env.js";
 
 let client = null;
 
 function getClient() {
-  if (!env.anthropicApiKey) return null;
-  if (!client) client = new Anthropic({ apiKey: env.anthropicApiKey });
+  if (!env.openaiApiKey) return null;
+  if (!client) client = new OpenAI({ apiKey: env.openaiApiKey });
   return client;
 }
 
@@ -15,22 +15,21 @@ function getClient() {
  * clear error rather than silently producing placeholder content.
  */
 export async function completeText({ system, prompt, maxTokens = 4000 }) {
-  const anthropic = getClient();
-  if (!anthropic) {
+  const openai = getClient();
+  if (!openai) {
     throw new Error(
-      "ANTHROPIC_API_KEY is not configured. Set it in backend/.env to enable style extraction and draft generation."
+      "OPENAI_API_KEY is not configured. Set it in backend/.env to enable style extraction and draft generation."
     );
   }
 
-  const response = await anthropic.messages.create({
-    model: env.anthropicModel,
+  const response = await openai.chat.completions.create({
+    model: env.openaiModel,
     max_tokens: maxTokens,
-    system,
-    messages: [{ role: "user", content: prompt }],
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: prompt },
+    ],
   });
 
-  return response.content
-    .filter((block) => block.type === "text")
-    .map((block) => block.text)
-    .join("\n");
+  return response.choices[0]?.message?.content || "";
 }

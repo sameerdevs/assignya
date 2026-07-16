@@ -37,7 +37,7 @@ exportRouter.post("/:id", async (req, res, next) => {
 
     const disclosureMetadata = buildDisclosureMetadata({
       jobId: job.id,
-      model: env.anthropicModel,
+      model: env.openaiModel,
     });
 
     const filename = `${job.id}.${job.output_format}`;
