@@ -29,11 +29,13 @@ function FileList({ files, onRemove }) {
 
 export default function Generate() {
   const navigate = useNavigate();
+  const [title, setTitle] = useState("");
   const [taskBrief, setTaskBrief] = useState("");
   const [briefFiles, setBriefFiles] = useState([]);
   const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [guidelines, setGuidelines] = useState("");
   const [guidelinesFiles, setGuidelinesFiles] = useState([]);
+  const [sampleFiles, setSampleFiles] = useState([]);
   const [selectedChip, setSelectedChip] = useState(null);
   const [outputFormat, setOutputFormat] = useState("docx");
   const [toneValue, setToneValue] = useState(4);
@@ -75,12 +77,14 @@ export default function Generate() {
       const briefWithInstructions = additionalInstructions.trim()
         ? `${taskBrief}\n\nAdditional instructions from the student: ${additionalInstructions.trim()}`
         : taskBrief;
+      formData.append("title", title);
       formData.append("taskBrief", briefWithInstructions);
       formData.append("formattingGuidelines", guidelines);
       formData.append("outputFormat", outputFormat);
       formData.append("toneValue", String(toneValue));
       briefFiles.forEach((file) => formData.append("briefFile", file));
       guidelinesFiles.forEach((file) => formData.append("guidelinesFile", file));
+      sampleFiles.forEach((file) => formData.append("sampleFile", file));
 
       const { job } = await api.createJob(formData);
       navigate(`/jobs/${job.id}`);
@@ -107,6 +111,20 @@ export default function Generate() {
         {error && <div className="error-banner">{error}</div>}
 
         <form className="card card-padded" onSubmit={handleSubmit}>
+          <div className="field">
+            <label>Project name (optional)</label>
+            <input
+              className="input"
+              placeholder="e.g. ITIL Service Management Report"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <span className="hint">
+              Shown on your dashboard and used as the document title on the cover page. If left
+              blank, we'll use a snippet of your brief instead.
+            </span>
+          </div>
+
           <div className="field">
             <label>Assignment brief</label>
             <textarea
@@ -169,6 +187,19 @@ export default function Generate() {
               <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setGuidelinesFiles)} />
               <FileList files={guidelinesFiles} onRemove={removeFile(setGuidelinesFiles)} />
             </div>
+          </div>
+
+          <div className="field">
+            <label>Reference sample (optional)</label>
+            <div className="upload-dropzone">
+              <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setSampleFiles)} />
+              <FileList files={sampleFiles} onRemove={removeFile(setSampleFiles)} />
+            </div>
+            <span className="hint">
+              A past report, essay, or example in the style/structure you want — the draft will
+              borrow its formatting patterns (heading style, paragraph density, citation
+              formatting) only. It will never copy content from it.
+            </span>
           </div>
 
           <div className="two-col">

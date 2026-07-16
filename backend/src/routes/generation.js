@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import path from "node:path";
+import fs from "node:fs/promises";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
@@ -20,7 +21,7 @@ const ALLOWED_OUTPUT_FORMATS = new Set(["docx", "pdf"]);
 generationRouter.get("/", async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT id, task_brief, formatting_guidelines, output_format, tone_value,
+      `SELECT id, title, task_brief, formatting_guidelines, output_format, tone_value,
               status, reviewed_at, output_file_url, created_at, completed_at
        FROM generation_jobs WHERE user_id = $1 ORDER BY created_at DESC`,
       [req.userId]
@@ -47,12 +48,19 @@ generationRouter.get("/:id", async (req, res, next) => {
 // Parses a set of uploaded files and joins them into one block of text,
 // each labeled with its original filename so the model (and a human
 // re-reading the combined text) can tell where each excerpt came from.
+// multer writes uploads to disk regardless of outcome, so this also deletes
+// each temp file once it's been parsed — otherwise they'd accumulate on
+// every generation request indefinitely.
 async function parseAndJoinFiles(files) {
   if (!files?.length) return "";
   const parsed = await Promise.all(
     files.map(async (file) => {
-      const text = await parseUploadToText(file);
-      return `--- ${file.originalname} ---\n${text}`;
+      try {
+        const text = await parseUploadToText(file);
+        return `--- ${file.originalname} ---\n${text}`;
+      } finally {
+        await fs.unlink(file.path).catch(() => {});
+      }
     })
   );
   return parsed.join("\n\n");
@@ -66,10 +74,11 @@ generationRouter.post(
   upload.fields([
     { name: "briefFile", maxCount: 5 },
     { name: "guidelinesFile", maxCount: 5 },
+    { name: "sampleFile", maxCount: 3 },
   ]),
   async (req, res, next) => {
     try {
-      const { taskBrief, formattingGuidelines, outputFormat, toneValue } = req.body;
+      const { title, taskBrief, formattingGuidelines, outputFormat, toneValue } = req.body;
       const format = outputFormat || "docx";
 
       if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
@@ -78,6 +87,7 @@ generationRouter.post(
 
       const briefFiles = req.files?.briefFile || [];
       const guidelinesFiles = req.files?.guidelinesFile || [];
+      const sampleFiles = req.files?.sampleFile || [];
 
       const parsedBriefFiles = await parseAndJoinFiles(briefFiles);
       const combinedBrief = [taskBrief, parsedBriefFiles].filter(Boolean).join("\n\n");
@@ -92,14 +102,26 @@ generationRouter.post(
         .filter(Boolean)
         .join("\n\n");
 
+      // Optional reference sample — used by the model purely as a
+      // structural/formatting inspiration, never as content to copy.
+      const referenceSample = await parseAndJoinFiles(sampleFiles);
+
       const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
 
       const result = await pool.query(
         `INSERT INTO generation_jobs
-           (user_id, task_brief, formatting_guidelines, output_format, tone_value, status)
-         VALUES ($1, $2, $3, $4, $5, 'queued')
+           (user_id, title, task_brief, formatting_guidelines, reference_sample, output_format, tone_value, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued')
          RETURNING *`,
-        [req.userId, combinedBrief, combinedGuidelines || null, format, tone]
+        [
+          req.userId,
+          title?.trim() || null,
+          combinedBrief,
+          combinedGuidelines || null,
+          referenceSample || null,
+          format,
+          tone,
+        ]
       );
       const job = result.rows[0];
 

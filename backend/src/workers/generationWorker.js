@@ -30,6 +30,7 @@ async function processJob(job) {
     const draftMarkdown = await generateDraft({
       taskBrief: genJob.task_brief,
       formattingGuidelines: genJob.formatting_guidelines,
+      referenceSample: genJob.reference_sample,
       toneValue: genJob.tone_value,
       styleProfile,
       academicLevel,

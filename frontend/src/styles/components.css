@@ -264,6 +264,96 @@
   color: var(--color-status-failed-text);
 }
 
+/* Dashboard stat summary */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.stat-tile {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.stat-tile:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.stat-tile-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1.1;
+}
+
+.stat-tile-label {
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.stat-tile-review .stat-tile-value {
+  color: var(--color-status-review-text);
+}
+
+.stat-tile-done .stat-tile-value {
+  color: var(--color-status-done-text);
+}
+
+.stat-tile-active .stat-tile-value {
+  color: var(--color-primary);
+}
+
+/* Dashboard filter tabs */
+.filter-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.filter-tab {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-tab:hover {
+  background: var(--color-surface-secondary);
+  color: var(--color-ink);
+}
+
+.filter-tab.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.filter-tab-count {
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
 /* Dashboard job list */
 .job-toolbar {
   display: flex;
@@ -285,18 +375,33 @@
   padding: 18px 22px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border);
   border-radius: var(--radius-md);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
 
 .job-row:hover {
   border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
 .job-row.actionable {
-  border-color: #f2d9a3;
+  border-left-color: var(--color-status-review-text);
   background: linear-gradient(0deg, var(--color-surface), #fffdf7);
+}
+
+.job-row.status-queued,
+.job-row.status-running {
+  border-left-color: var(--color-primary);
+}
+
+.job-row.status-done {
+  border-left-color: var(--color-status-done-text);
+}
+
+.job-row.status-failed {
+  border-left-color: var(--color-status-failed-text);
 }
 
 .job-format-icon {
@@ -304,14 +409,22 @@
   height: 42px;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  background: var(--color-surface-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 0.7rem;
-  color: var(--color-ink-muted);
   letter-spacing: 0.02em;
+}
+
+.job-format-icon-docx {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.job-format-icon-pdf {
+  background: #fdecec;
+  color: #c0392b;
 }
 
 .job-main {

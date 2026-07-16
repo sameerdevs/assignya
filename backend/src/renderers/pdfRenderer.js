@@ -41,9 +41,10 @@ const TOC_MAX_Y = 720; // stop placing entries past this to stay on the TOC page
  * the whole body. We track them with the `pageAdded` event, then go back
  * and fill in the TOC page via `switchToPage` once rendering is complete.
  */
-async function renderPdfDirect({ markdown, outputPath, studentName }) {
+async function renderPdfDirect({ markdown, outputPath, studentName, documentTitle }) {
   const allBlocks = parseMarkdownBlocks(markdown);
-  const { title, blocks } = extractTitle(allBlocks);
+  const { title: extractedTitle, blocks } = extractTitle(allBlocks);
+  const title = documentTitle?.trim() || extractedTitle;
 
   const doc = new PDFDocument({ margin: PAGE_MARGIN, bufferPages: true });
   const stream = doc.pipe((await import("node:fs")).createWriteStream(outputPath));
@@ -142,11 +143,23 @@ async function stampDisclosureMetadata(pdfPath, disclosureMetadata) {
  * installed in the environment. Either way, the disclosure metadata is
  * stamped into the PDF's Info dictionary afterward.
  */
-export async function renderPdfToFile({ markdown, disclosureMetadata, studentName, outputPath }) {
+export async function renderPdfToFile({
+  markdown,
+  disclosureMetadata,
+  studentName,
+  documentTitle,
+  outputPath,
+}) {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "draft-assist-"));
   try {
     const tmpDocxPath = path.join(tmpDir, "draft.docx");
-    await renderDocxToFile({ markdown, disclosureMetadata, studentName, outputPath: tmpDocxPath });
+    await renderDocxToFile({
+      markdown,
+      disclosureMetadata,
+      studentName,
+      documentTitle,
+      outputPath: tmpDocxPath,
+    });
 
     try {
       await tryLibreOfficeConvert(tmpDocxPath, tmpDir);
@@ -154,7 +167,7 @@ export async function renderPdfToFile({ markdown, disclosureMetadata, studentNam
       await fs.copyFile(convertedPath, outputPath);
     } catch (err) {
       console.warn(`LibreOffice conversion unavailable, using direct PDF fallback: ${err.message}`);
-      await renderPdfDirect({ markdown, outputPath, studentName });
+      await renderPdfDirect({ markdown, outputPath, studentName, documentTitle });
     }
 
     await stampDisclosureMetadata(outputPath, disclosureMetadata);

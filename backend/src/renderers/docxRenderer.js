@@ -116,9 +116,10 @@ function buildTableOfContents() {
  * margins), a real cover page, a native Word table-of-contents field, and
  * the AI-generation disclosure attached as a custom document property.
  */
-export async function renderDocx({ markdown, disclosureMetadata, studentName }) {
+export async function renderDocx({ markdown, disclosureMetadata, studentName, documentTitle }) {
   const allBlocks = parseMarkdownBlocks(markdown);
-  const { title, blocks } = extractTitle(allBlocks);
+  const { title: extractedTitle, blocks } = extractTitle(allBlocks);
+  const title = documentTitle?.trim() || extractedTitle;
 
   const bodyChildren = blocks
     .map((block, idx) => {
@@ -196,8 +197,14 @@ export async function renderDocx({ markdown, disclosureMetadata, studentName }) 
   return Packer.toBuffer(doc);
 }
 
-export async function renderDocxToFile({ markdown, disclosureMetadata, studentName, outputPath }) {
-  const buffer = await renderDocx({ markdown, disclosureMetadata, studentName });
+export async function renderDocxToFile({
+  markdown,
+  disclosureMetadata,
+  studentName,
+  documentTitle,
+  outputPath,
+}) {
+  const buffer = await renderDocx({ markdown, disclosureMetadata, studentName, documentTitle });
   await fs.writeFile(outputPath, buffer);
   return outputPath;
 }

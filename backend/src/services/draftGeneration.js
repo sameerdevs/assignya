@@ -55,6 +55,15 @@ meeting every point on that checklist. Do not include any meta-commentary
 about being an AI, and do not mention this checklist in the output — just
 apply it.
 
+If a REFERENCE SAMPLE is provided below, it is STRUCTURAL/FORMATTING
+INSPIRATION ONLY: study its heading patterns, paragraph density, how it
+formats in-text citations and the reference list, and its general level of
+formality — then apply those same conventions to the new draft. Do not copy
+any sentences, facts, data, or content from the reference sample; it is a
+different assignment on a different topic. If the reference sample conflicts
+with an explicit rule stated in the formatting guidelines, the formatting
+guidelines win.
+
 If the task brief presents a CHOICE between multiple alternative
 tasks/options (e.g. "select one of the following"), and no specific option
 was indicated in the student's brief or additional instructions, select ONE
@@ -73,6 +82,7 @@ be able to see and correct the choice during their mandatory review step.`;
 export async function generateDraft({
   taskBrief,
   formattingGuidelines,
+  referenceSample,
   toneValue,
   styleProfile,
   academicLevel,
@@ -98,7 +108,7 @@ Student's academic level: ${academicLevel || "not specified — if the guideline
 Formatting / citation guidelines (MANDATORY — work through the checklist in
 your system instructions against this text before writing):
 ${formattingGuidelines || "None specified — use a sensible default academic structure and aim for a substantial, fully-developed draft."}
-
+${referenceSample ? `\nReference sample (structural/formatting inspiration ONLY — do not copy its content, see system instructions):\n${referenceSample}\n` : ""}
 Requested tone: ${toneLabel(toneValue)} (tone level ${toneValue}/7) — apply this
 only where it doesn't conflict with an explicit style/voice requirement in
 the formatting guidelines above.

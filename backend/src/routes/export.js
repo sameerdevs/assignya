@@ -47,9 +47,21 @@ exportRouter.post("/:id", async (req, res, next) => {
     const outputPath = path.join(OUTPUT_DIR, filename);
 
     if (job.output_format === "docx") {
-      await renderDocxToFile({ markdown: job.draft_content, disclosureMetadata, studentName, outputPath });
+      await renderDocxToFile({
+        markdown: job.draft_content,
+        disclosureMetadata,
+        studentName,
+        documentTitle: job.title,
+        outputPath,
+      });
     } else {
-      await renderPdfToFile({ markdown: job.draft_content, disclosureMetadata, studentName, outputPath });
+      await renderPdfToFile({
+        markdown: job.draft_content,
+        disclosureMetadata,
+        studentName,
+        documentTitle: job.title,
+        outputPath,
+      });
     }
 
     const fileUrl = `/files/${filename}`;
