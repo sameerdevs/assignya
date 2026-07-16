@@ -120,8 +120,11 @@ Netlify only hosts static sites, so the split is: **frontend on Netlify**,
    - `ANTHROPIC_API_KEY` (same value on both the API and worker services)
    - `FRONTEND_URL` on the API service — leave blank for the first deploy,
      you'll fill it in after step 2 below once you have the Netlify URL.
-4. `preDeployCommand: npm run migrate` runs the Postgres schema migration
-   automatically on every deploy of the API service.
+4. The build command (`npm install && npm run migrate`) runs the Postgres
+   schema migration automatically on every deploy of the API service. (Free
+   Render services don't support `preDeployCommand`, so this runs at build
+   time instead — the migration is idempotent, so re-running it on every
+   deploy is harmless.)
 5. Note the API service's public URL, e.g. `https://draft-assistant-api.onrender.com`.
 
 Free-tier notes: the web service spins down after 15 minutes idle (first
