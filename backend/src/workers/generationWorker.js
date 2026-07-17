@@ -2,6 +2,7 @@ import { Worker } from "bullmq";
 import { connection, GENERATION_QUEUE_NAME } from "../services/queue.js";
 import { pool } from "../db/pool.js";
 import { generateDraft } from "../services/draftGeneration.js";
+import { extractFormattingSpec } from "../services/formattingSpecExtraction.js";
 
 async function processJob(job) {
   const { jobId, sectionInstruction, previousDraft } = job.data;
@@ -27,6 +28,20 @@ async function processJob(job) {
     ]);
     const academicLevel = userResult.rows[0]?.academic_level || null;
 
+    // Extract once per job and cache — this is what turns "the guidelines
+    // say 7-10 pages, Times New Roman 12pt" from prose the renderer can't
+    // see into a concrete word-count target and font/size the renderer
+    // actually applies. Reused across regenerations of the same job so we
+    // don't re-run this extraction (and its cost) on every tone tweak.
+    const formattingSpec =
+      genJob.formatting_spec || (await extractFormattingSpec(genJob.formatting_guidelines, academicLevel));
+    if (!genJob.formatting_spec) {
+      await pool.query("UPDATE generation_jobs SET formatting_spec = $1 WHERE id = $2", [
+        JSON.stringify(formattingSpec),
+        jobId,
+      ]);
+    }
+
     const draftMarkdown = await generateDraft({
       taskBrief: genJob.task_brief,
       formattingGuidelines: genJob.formatting_guidelines,
@@ -34,6 +49,7 @@ async function processJob(job) {
       toneValue: genJob.tone_value,
       styleProfile,
       academicLevel,
+      formattingSpec,
       sectionInstruction,
       previousDraft,
     });

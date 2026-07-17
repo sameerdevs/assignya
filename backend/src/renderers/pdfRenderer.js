@@ -28,9 +28,34 @@ function tryLibreOfficeConvert(docxPath, outDir) {
   });
 }
 
-const PAGE_MARGIN = 72; // 1"
 const TOC_ENTRY_HEIGHT = 20;
-const TOC_MAX_Y = 720; // stop placing entries past this to stay on the TOC page
+
+// PDFKit can only draw its 14 built-in fonts without embedding an actual
+// font file — unlike docx, which just stores a font-family NAME and lets
+// Word render it with whatever's installed. So the PDF fallback path (used
+// when LibreOffice isn't installed, which is the case on Render's free
+// tier) maps the requested font family to the closest built-in equivalent
+// rather than pretending to render arbitrary fonts.
+function resolvePdfFont(fontFamily) {
+  const name = (fontFamily || "").toLowerCase();
+  if (/courier|mono|consolas/.test(name)) {
+    return { regular: "Courier", bold: "Courier-Bold" };
+  }
+  if (/arial|helvetica|calibri|verdana|tahoma|sans/.test(name)) {
+    return { regular: "Helvetica", bold: "Helvetica-Bold" };
+  }
+  return { regular: "Times-Roman", bold: "Times-Bold" };
+}
+
+const LINE_GAP_MULTIPLIER = { single: 0.3, "1.5": 0.6, double: 0.9 };
+
+function resolvePdfFormatting(spec) {
+  const { regular, bold } = resolvePdfFont(spec?.font_family);
+  const fontSize = spec?.font_size_pt || 12;
+  const lineGap = Math.round(fontSize * (LINE_GAP_MULTIPLIER[spec?.line_spacing] || LINE_GAP_MULTIPLIER.double));
+  const margin = Math.round((spec?.margin_inches || 1) * 72);
+  return { regularFont: regular, boldFont: bold, fontSize, lineGap, margin };
+}
 
 /**
  * Direct PDF rendering fallback used when LibreOffice isn't available (this
@@ -41,12 +66,13 @@ const TOC_MAX_Y = 720; // stop placing entries past this to stay on the TOC page
  * the whole body. We track them with the `pageAdded` event, then go back
  * and fill in the TOC page via `switchToPage` once rendering is complete.
  */
-async function renderPdfDirect({ markdown, outputPath, studentName, documentTitle }) {
+async function renderPdfDirect({ markdown, outputPath, studentName, documentTitle, formattingSpec }) {
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
+  const { regularFont, boldFont, fontSize, lineGap, margin } = resolvePdfFormatting(formattingSpec);
 
-  const doc = new PDFDocument({ margin: PAGE_MARGIN, bufferPages: true });
+  const doc = new PDFDocument({ margin, bufferPages: true });
   const stream = doc.pipe((await import("node:fs")).createWriteStream(outputPath));
 
   // pdfkit creates the first page synchronously in the constructor, before
@@ -58,11 +84,11 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
   });
 
   // --- Cover page ---
-  doc.font("Times-Bold").fontSize(24);
+  doc.font(boldFont).fontSize(fontSize + 12);
   doc.moveDown(6);
   doc.text(title, { align: "center" });
   doc.moveDown(1.5);
-  doc.font("Times-Roman").fontSize(14);
+  doc.font(regularFont).fontSize(fontSize + 2);
   doc.text(studentName || "Student", { align: "center" });
   doc.moveDown(0.5);
   doc.text(
@@ -73,12 +99,13 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
   // --- Table of contents page (filled in after body is written) ---
   doc.addPage();
   const tocPageIndex = pageCount - 1; // 0-based page index for switchToPage
-  doc.font("Times-Bold").fontSize(16).text("Table of Contents", PAGE_MARGIN, PAGE_MARGIN);
+  doc.font(boldFont).fontSize(fontSize + 4).text("Table of Contents", margin, margin);
 
   // --- Body ---
   doc.addPage();
   const tocEntries = [];
-  doc.font("Times-Roman").fontSize(12);
+  doc.font(regularFont).fontSize(fontSize);
+  const tocMaxY = doc.page.height - margin - TOC_ENTRY_HEIGHT;
 
   for (const block of blocks) {
     if (block.type === "heading") {
@@ -89,32 +116,32 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
       }
       doc
         .moveDown(0.5)
-        .font("Times-Bold")
-        .fontSize(18 - block.level)
+        .font(boldFont)
+        .fontSize(Math.max(fontSize + 6 - block.level, fontSize))
         .text(block.text);
-      doc.font("Times-Roman").fontSize(12);
+      doc.font(regularFont).fontSize(fontSize);
       continue;
     }
     if (block.type === "list") {
       block.items.forEach((item, idx) => {
         const prefix = block.ordered ? `${idx + 1}. ` : "• ";
-        doc.text(prefix + item, { lineGap: 6 });
+        doc.text(prefix + item, { lineGap });
       });
       continue;
     }
     const plainText = parseInlineRuns(block.text).map((r) => r.text).join("");
-    doc.text(plainText, { lineGap: 10, paragraphGap: 6 });
+    doc.text(plainText, { lineGap, paragraphGap: 6 });
   }
 
   // Go back and fill in the TOC page now that real page numbers are known.
   doc.switchToPage(tocPageIndex);
-  doc.font("Times-Roman").fontSize(12);
-  let y = PAGE_MARGIN + 40;
+  doc.font(regularFont).fontSize(fontSize);
+  let y = margin + 40;
   for (const entry of tocEntries) {
-    if (y > TOC_MAX_Y) break; // more sections than fit — reasonable limit for MVP
+    if (y > tocMaxY) break; // more sections than fit — reasonable limit for MVP
     const indent = entry.level === 2 ? 20 : 0;
-    doc.text(entry.text, PAGE_MARGIN + indent, y, { continued: true, width: 380 });
-    doc.text(String(entry.page), PAGE_MARGIN, y, { align: "right" });
+    doc.text(entry.text, margin + indent, y, { continued: true, width: 380 });
+    doc.text(String(entry.page), margin, y, { align: "right" });
     y += TOC_ENTRY_HEIGHT;
   }
 
@@ -138,16 +165,17 @@ async function stampDisclosureMetadata(pdfPath, disclosureMetadata) {
 /**
  * Renders the Markdown intermediate representation to PDF. Preferred path
  * is docx -> LibreOffice headless conversion (matches Word formatting
- * exactly, including the native TOC field); falls back to a direct PDFKit
- * render (with its own cover page + computed TOC) if LibreOffice isn't
- * installed in the environment. Either way, the disclosure metadata is
- * stamped into the PDF's Info dictionary afterward.
+ * exactly, including arbitrary font names and the native TOC field); falls
+ * back to a direct PDFKit render (nearest built-in font, computed TOC) if
+ * LibreOffice isn't installed in the environment. Either way, the
+ * disclosure metadata is stamped into the PDF's Info dictionary afterward.
  */
 export async function renderPdfToFile({
   markdown,
   disclosureMetadata,
   studentName,
   documentTitle,
+  formattingSpec,
   outputPath,
 }) {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "draft-assist-"));
@@ -158,6 +186,7 @@ export async function renderPdfToFile({
       disclosureMetadata,
       studentName,
       documentTitle,
+      formattingSpec,
       outputPath: tmpDocxPath,
     });
 
@@ -167,7 +196,7 @@ export async function renderPdfToFile({
       await fs.copyFile(convertedPath, outputPath);
     } catch (err) {
       console.warn(`LibreOffice conversion unavailable, using direct PDF fallback: ${err.message}`);
-      await renderPdfDirect({ markdown, outputPath, studentName, documentTitle });
+      await renderPdfDirect({ markdown, outputPath, studentName, documentTitle, formattingSpec });
     }
 
     await stampDisclosureMetadata(outputPath, disclosureMetadata);

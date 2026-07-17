@@ -52,6 +52,7 @@ exportRouter.post("/:id", async (req, res, next) => {
         disclosureMetadata,
         studentName,
         documentTitle: job.title,
+        formattingSpec: job.formatting_spec,
         outputPath,
       });
     } else {
@@ -60,6 +61,7 @@ exportRouter.post("/:id", async (req, res, next) => {
         disclosureMetadata,
         studentName,
         documentTitle: job.title,
+        formattingSpec: job.formatting_spec,
         outputPath,
       });
     }

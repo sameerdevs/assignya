@@ -107,6 +107,9 @@ export default function Review() {
     );
   }
 
+  const currentWordCount = draft.trim() ? draft.trim().split(/\s+/).filter(Boolean).length : 0;
+  const spec = job.formatting_spec;
+
   return (
     <AppLayout>
       <div className="page" style={{ maxWidth: 1120 }}>
@@ -139,6 +142,39 @@ export default function Review() {
           </div>
 
           <div className="review-sidebar">
+            {spec && (
+              <div className="card card-padded sidebar-section">
+                <h4>Detected formatting</h4>
+                <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>
+                  Extracted from your guidelines and applied automatically on export.
+                </p>
+                <div style={{ fontSize: "0.85rem", lineHeight: 1.9 }}>
+                  <div>
+                    <strong>Font:</strong> {spec.font_family}, {spec.font_size_pt}pt
+                  </div>
+                  <div>
+                    <strong>Spacing:</strong> {spec.line_spacing}
+                  </div>
+                  <div>
+                    <strong>Margins:</strong> {spec.margin_inches}"
+                  </div>
+                  <div>
+                    <strong>Citation style:</strong> {spec.citation_style}
+                  </div>
+                  <div>
+                    <strong>Word count:</strong> {currentWordCount} / {spec.target_word_count} min
+                    {currentWordCount < spec.target_word_count && (
+                      <span style={{ color: "var(--color-status-review-text)" }}> (under target)</span>
+                    )}
+                  </div>
+                </div>
+                <p className="hint" style={{ marginTop: 10 }}>
+                  Looks wrong? Edit the formatting guidelines on a new project, or adjust the
+                  draft directly — this panel doesn't feed back into detection automatically.
+                </p>
+              </div>
+            )}
+
             <div className="card card-padded sidebar-section">
               <h4>Export</h4>
               <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
