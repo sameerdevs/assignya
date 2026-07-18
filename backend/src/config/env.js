@@ -8,7 +8,7 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL,
   redisUrl: process.env.REDIS_URL || "redis://localhost:6379",
   openaiApiKey: process.env.OPENAI_API_KEY,
-  openaiModel: process.env.OPENAI_MODEL || "gpt-4o",
+  openaiModel: process.env.OPENAI_MODEL || "gpt-5.5",
   // Cheaper/faster model for planning steps (outline, formatting-spec
   // extraction) where prose quality doesn't matter — the main model is
   // reserved for actual section drafting, where it does.
