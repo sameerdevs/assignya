@@ -1,5 +1,4 @@
 import { completeText } from "./llmClient.js";
-import { env } from "../config/env.js";
 
 const SYSTEM_PROMPT = `You are an academic writing planner. You produce a section-by-section
 OUTLINE ONLY — no prose — for a student's draft, which a separate step will
@@ -80,7 +79,7 @@ ${referenceSample ? `\nReference sample (structural inspiration only, for sectio
     system: SYSTEM_PROMPT,
     prompt,
     maxTokens: 2000,
-    model: env.openaiPlanningModel,
+    tier: "planning",
   });
 
   const jsonStart = raw.indexOf("{");

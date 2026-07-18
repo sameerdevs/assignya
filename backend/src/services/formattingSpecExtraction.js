@@ -1,5 +1,4 @@
 import { completeText } from "./llmClient.js";
-import { env } from "../config/env.js";
 
 const SYSTEM_PROMPT = `You analyze a student's formatting/citation guidelines document and extract
 the concrete, machine-usable formatting rules from it. This output is used
@@ -76,7 +75,7 @@ export async function extractFormattingSpec(guidelinesText, academicLevel) {
       system: SYSTEM_PROMPT,
       prompt: `Student's academic level: ${academicLevel || "not specified"}\n\nFormatting guidelines:\n${guidelinesText}`,
       maxTokens: 600,
-      model: env.openaiPlanningModel,
+      tier: "planning",
     });
 
     const jsonStart = raw.indexOf("{");
