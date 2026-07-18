@@ -24,7 +24,7 @@ export async function completeText({ system, prompt, maxTokens = 4000, model }) 
 
   const response = await openai.chat.completions.create({
     model: model || env.openaiModel,
-    max_tokens: maxTokens,
+    max_completion_tokens: maxTokens,
     messages: [
       { role: "system", content: system },
       { role: "user", content: prompt },
