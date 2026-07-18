@@ -9,6 +9,10 @@ export const env = {
   redisUrl: process.env.REDIS_URL || "redis://localhost:6379",
   openaiApiKey: process.env.OPENAI_API_KEY,
   openaiModel: process.env.OPENAI_MODEL || "gpt-4o",
+  // Cheaper/faster model for planning steps (outline, formatting-spec
+  // extraction) where prose quality doesn't matter — the main model is
+  // reserved for actual section drafting, where it does.
+  openaiPlanningModel: process.env.OPENAI_PLANNING_MODEL || "gpt-4o-mini",
   libreofficePath: process.env.LIBREOFFICE_PATH || "soffice",
   // Comma-separated list of allowed frontend origins for CORS (e.g. your
   // Netlify URL). Falls back to reflecting any origin in local dev.

@@ -14,7 +14,7 @@ function getClient() {
  * key is configured, so callers (jobs) can mark themselves `failed` with a
  * clear error rather than silently producing placeholder content.
  */
-export async function completeText({ system, prompt, maxTokens = 4000 }) {
+export async function completeText({ system, prompt, maxTokens = 4000, model }) {
   const openai = getClient();
   if (!openai) {
     throw new Error(
@@ -23,7 +23,7 @@ export async function completeText({ system, prompt, maxTokens = 4000 }) {
   }
 
   const response = await openai.chat.completions.create({
-    model: env.openaiModel,
+    model: model || env.openaiModel,
     max_tokens: maxTokens,
     messages: [
       { role: "system", content: system },
