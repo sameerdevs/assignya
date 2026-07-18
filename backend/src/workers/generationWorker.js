@@ -26,16 +26,26 @@ async function processJob(job) {
     const userResult = await pool.query("SELECT academic_level FROM users WHERE id = $1", [
       genJob.user_id,
     ]);
-    const academicLevel = userResult.rows[0]?.academic_level || null;
+    // A per-project override from the Generate form's structured fields
+    // wins over the account-level default — the student may generate at a
+    // different level than their profile default for a specific project.
+    const overrides = genJob.manual_overrides || {};
+    const academicLevel = overrides.academic_level || userResult.rows[0]?.academic_level || null;
 
     // Extract once per job and cache — this is what turns "the guidelines
     // say 7-10 pages, Times New Roman 12pt" from prose the renderer can't
     // see into a concrete word-count target and font/size the renderer
     // actually applies. Reused across regenerations of the same job so we
     // don't re-run this extraction (and its cost) on every tone tweak.
-    const formattingSpec =
-      genJob.formatting_spec || (await extractFormattingSpec(genJob.formatting_guidelines, academicLevel));
-    if (!genJob.formatting_spec) {
+    //
+    // Explicit overrides from the Generate form's structured dropdowns win
+    // over whatever extraction inferred from prose guidelines — a dropdown
+    // selection is authoritative, an LLM's reading of a PDF is a guess.
+    let formattingSpec = genJob.formatting_spec;
+    if (!formattingSpec) {
+      const extracted = await extractFormattingSpec(genJob.formatting_guidelines, academicLevel);
+      formattingSpec = { ...extracted, ...overrides };
+      delete formattingSpec.academic_level; // not a formattingSpec field, handled separately above
       await pool.query("UPDATE generation_jobs SET formatting_spec = $1 WHERE id = $2", [
         JSON.stringify(formattingSpec),
         jobId,

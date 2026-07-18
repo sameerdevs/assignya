@@ -78,7 +78,20 @@ generationRouter.post(
   ]),
   async (req, res, next) => {
     try {
-      const { title, taskBrief, formattingGuidelines, outputFormat, toneValue } = req.body;
+      const {
+        title,
+        taskBrief,
+        formattingGuidelines,
+        outputFormat,
+        toneValue,
+        targetWordCount,
+        citationStyle,
+        academicLevel,
+        fontFamily,
+        fontSizePt,
+        lineSpacing,
+        marginInches,
+      } = req.body;
       const format = outputFormat || "docx";
 
       if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
@@ -108,10 +121,33 @@ generationRouter.post(
 
       const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
 
+      // Explicit, authoritative overrides from the Generate form's structured
+      // fields (as opposed to values the LLM has to infer from prose
+      // guidelines). These win over whatever formattingSpecExtraction.js
+      // would otherwise guess — see generationWorker.js, where they're
+      // merged in after extraction.
+      const manualOverrides = {};
+      if (Number.isFinite(Number(targetWordCount)) && Number(targetWordCount) > 0) {
+        manualOverrides.target_word_count = Number(targetWordCount);
+      }
+      if (citationStyle?.trim()) manualOverrides.citation_style = citationStyle.trim();
+      if (fontFamily?.trim()) manualOverrides.font_family = fontFamily.trim();
+      if (Number.isFinite(Number(fontSizePt)) && Number(fontSizePt) > 0) {
+        manualOverrides.font_size_pt = Number(fontSizePt);
+      }
+      if (["single", "1.5", "double"].includes(lineSpacing)) manualOverrides.line_spacing = lineSpacing;
+      if (Number.isFinite(Number(marginInches)) && Number(marginInches) > 0) {
+        manualOverrides.margin_inches = Number(marginInches);
+      }
+      // Not a formattingSpec field — a per-project override of the
+      // account-level academic_level, used directly by the outline/draft
+      // steps (see generationWorker.js).
+      if (academicLevel?.trim()) manualOverrides.academic_level = academicLevel.trim();
+
       const result = await pool.query(
         `INSERT INTO generation_jobs
-           (user_id, title, task_brief, formatting_guidelines, reference_sample, output_format, tone_value, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued')
+           (user_id, title, task_brief, formatting_guidelines, reference_sample, output_format, tone_value, manual_overrides, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued')
          RETURNING *`,
         [
           req.userId,
@@ -121,6 +157,7 @@ generationRouter.post(
           referenceSample || null,
           format,
           tone,
+          JSON.stringify(manualOverrides),
         ]
       );
       const job = result.rows[0];

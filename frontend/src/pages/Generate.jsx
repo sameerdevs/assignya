@@ -6,6 +6,33 @@ import { api } from "../api/client.js";
 const GUIDELINE_CHIPS = ["APA", "MLA", "Chicago"];
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
+// ~400 words/page is the standard estimate for double-spaced 12pt academic
+// text — the same conversion the backend's formatting-spec extraction uses.
+const WORDS_PER_PAGE = 400;
+const PAGE_LENGTH_OPTIONS = [
+  { key: "", label: "Let AI determine from guidelines", words: null },
+  { key: "1-2", label: "1-2 pages", words: 1.5 * WORDS_PER_PAGE },
+  { key: "3-5", label: "3-5 pages", words: 4 * WORDS_PER_PAGE },
+  { key: "5-7", label: "5-7 pages", words: 6 * WORDS_PER_PAGE },
+  { key: "7-10", label: "7-10 pages", words: 8.5 * WORDS_PER_PAGE },
+  { key: "10-12", label: "10-12 pages", words: 11 * WORDS_PER_PAGE },
+  { key: "12-15", label: "12-15 pages", words: 13.5 * WORDS_PER_PAGE },
+  { key: "15-20", label: "15-20 pages", words: 17.5 * WORDS_PER_PAGE },
+  { key: "20-25", label: "20-25 pages", words: 22.5 * WORDS_PER_PAGE },
+  { key: "custom", label: "Custom page count...", words: null },
+];
+const CITATION_STYLE_OPTIONS = ["", "APA", "MLA", "Chicago", "Harvard", "IEEE"];
+const ACADEMIC_LEVEL_OPTIONS = ["", "High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
+const FONT_FAMILY_OPTIONS = ["", "Times New Roman", "Arial", "Calibri", "Georgia", "Cambria"];
+const FONT_SIZE_OPTIONS = ["", "10", "11", "12", "13", "14"];
+const LINE_SPACING_OPTIONS = [
+  { value: "", label: "Let AI determine" },
+  { value: "single", label: "Single" },
+  { value: "1.5", label: "1.5 lines" },
+  { value: "double", label: "Double" },
+];
+const MARGIN_OPTIONS = ["", "0.5", "0.75", "1", "1.5"];
+
 function FileList({ files, onRemove }) {
   if (!files.length) return null;
   return (
@@ -41,6 +68,18 @@ export default function Generate() {
   const [toneValue, setToneValue] = useState(4);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Structured overrides: explicit, authoritative values that bypass the
+  // AI having to infer them from prose guidelines — a dropdown selection
+  // can't be misread the way a PDF can.
+  const [pageLength, setPageLength] = useState("");
+  const [customPageCount, setCustomPageCount] = useState("");
+  const [citationStyle, setCitationStyle] = useState("");
+  const [academicLevel, setAcademicLevel] = useState("");
+  const [fontFamily, setFontFamily] = useState("");
+  const [fontSizePt, setFontSizePt] = useState("");
+  const [lineSpacing, setLineSpacing] = useState("");
+  const [marginInches, setMarginInches] = useState("");
 
   const toggleChip = (chip) => {
     if (selectedChip === chip) {
@@ -85,6 +124,24 @@ export default function Generate() {
       briefFiles.forEach((file) => formData.append("briefFile", file));
       guidelinesFiles.forEach((file) => formData.append("guidelinesFile", file));
       sampleFiles.forEach((file) => formData.append("sampleFile", file));
+
+      // Structured overrides — only sent when the student actually picked
+      // something, so leaving everything on "Let AI determine" behaves
+      // exactly like before.
+      let targetWordCount = null;
+      if (pageLength === "custom" && Number(customPageCount) > 0) {
+        targetWordCount = Math.round(Number(customPageCount) * WORDS_PER_PAGE);
+      } else {
+        const preset = PAGE_LENGTH_OPTIONS.find((o) => o.key === pageLength);
+        if (preset?.words) targetWordCount = Math.round(preset.words);
+      }
+      if (targetWordCount) formData.append("targetWordCount", String(targetWordCount));
+      if (citationStyle) formData.append("citationStyle", citationStyle);
+      if (academicLevel) formData.append("academicLevel", academicLevel);
+      if (fontFamily) formData.append("fontFamily", fontFamily);
+      if (fontSizePt) formData.append("fontSizePt", fontSizePt);
+      if (lineSpacing) formData.append("lineSpacing", lineSpacing);
+      if (marginInches) formData.append("marginInches", marginInches);
 
       const { job } = await api.createJob(formData);
       navigate(`/jobs/${job.id}`);
@@ -186,6 +243,106 @@ export default function Generate() {
               </label>
               <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setGuidelinesFiles)} />
               <FileList files={guidelinesFiles} onRemove={removeFile(setGuidelinesFiles)} />
+            </div>
+          </div>
+
+          <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
+            <h4 style={{ marginBottom: 4 }}>Precise formatting (recommended)</h4>
+            <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
+              These override anything the AI would otherwise have to guess from your guidelines
+              text — set what you know, leave the rest on "Let AI determine."
+            </p>
+
+            <div className="field">
+              <label>Target length</label>
+              <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
+                {PAGE_LENGTH_OPTIONS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {pageLength === "custom" && (
+                <input
+                  className="input"
+                  style={{ marginTop: 8 }}
+                  type="number"
+                  min="1"
+                  placeholder="Exact page count, e.g. 9"
+                  value={customPageCount}
+                  onChange={(e) => setCustomPageCount(e.target.value)}
+                />
+              )}
+              <span className="hint">Estimated at ~400 words/page.</span>
+            </div>
+
+            <div className="two-col">
+              <div className="field">
+                <label>Citation style</label>
+                <select className="select" value={citationStyle} onChange={(e) => setCitationStyle(e.target.value)}>
+                  {CITATION_STYLE_OPTIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {v || "Let AI determine"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Academic level</label>
+                <select className="select" value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)}>
+                  {ACADEMIC_LEVEL_OPTIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {v || "Use account default"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="two-col">
+              <div className="field">
+                <label>Font family</label>
+                <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
+                  {FONT_FAMILY_OPTIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {v || "Let AI determine"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Font size</label>
+                <select className="select" value={fontSizePt} onChange={(e) => setFontSizePt(e.target.value)}>
+                  {FONT_SIZE_OPTIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {v ? `${v}pt` : "Let AI determine"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="two-col">
+              <div className="field">
+                <label>Line spacing</label>
+                <select className="select" value={lineSpacing} onChange={(e) => setLineSpacing(e.target.value)}>
+                  {LINE_SPACING_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Margins</label>
+                <select className="select" value={marginInches} onChange={(e) => setMarginInches(e.target.value)}>
+                  {MARGIN_OPTIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {v ? `${v}"` : "Let AI determine"}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 

@@ -31,9 +31,13 @@ outline or other sections. Match the citation style, tone, and formality
 given below throughout. Write genuinely thorough, detailed content — real
 depth, examples, and elaboration, not topic sentences — to actually reach
 the target word count for this section; a short section is a failure to
-follow instructions. Follow the formatting guidelines' content/structure
-requirements exactly, but do not describe or mention font, margins, or
-spacing — those are applied automatically by the renderer.`;
+follow instructions. Equally, do not dramatically overshoot the target
+(more than ~50% over) — the target was calculated to keep the whole
+document within the guidelines' stated length, and one bloated section
+throws that off for the entire document. Follow the formatting guidelines'
+content/structure requirements exactly, but do not describe or mention
+font, margins, or spacing — those are applied automatically by the
+renderer.`;
 
 /**
  * Drafts one section, given the full outline for context (so it knows what
