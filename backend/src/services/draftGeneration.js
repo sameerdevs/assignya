@@ -41,6 +41,16 @@ spacing — those are applied automatically by the renderer.`;
  * written (so transitions stay coherent without re-sending full prior
  * sections on every call, which would balloon prompt size on long
  * documents).
+ *
+ * GPT-5.5 (and other reasoning-capable models) spend part of maxTokens on
+ * hidden reasoning tokens before producing visible output — a tight budget
+ * can be entirely consumed by reasoning, returning EMPTY text with no
+ * error. reasoningEffort: "low" minimizes that for what is a
+ * straightforward drafting task, not a reasoning-heavy one, and the token
+ * budget here is generous specifically to leave headroom for it. If a
+ * section still comes back empty, retry once with an even lower effort
+ * level and a bigger budget rather than silently leaving a gap in the
+ * document.
  */
 async function draftSection({
   section,
@@ -68,11 +78,28 @@ Tone: ${toneLabel(toneValue)} (tone level ${toneValue}/7) — apply only where i
 Student's writing style profile (inform phrasing, never fabricate facts): ${styleDescription}
 ${referenceSample ? `\nReference sample (structural/formatting inspiration ONLY, do not copy content):\n${referenceSample}\n` : ""}`;
 
-  return completeText({
+  const baseMaxTokens = Math.min(Math.max(Math.ceil(section.targetWords * 4), 1500), 8000);
+
+  let content = await completeText({
     system: SECTION_SYSTEM_PROMPT,
     prompt,
-    maxTokens: Math.min(Math.max(Math.ceil(section.targetWords * 2.2), 500), 6000),
+    maxTokens: baseMaxTokens,
+    reasoningEffort: "low",
   });
+
+  if (!content.trim()) {
+    console.warn(
+      `Section "${section.heading}" came back empty (likely reasoning tokens consumed the budget) — retrying with minimal reasoning effort and a larger budget.`
+    );
+    content = await completeText({
+      system: SECTION_SYSTEM_PROMPT,
+      prompt,
+      maxTokens: Math.min(baseMaxTokens * 2, 12000),
+      reasoningEffort: "minimal",
+    });
+  }
+
+  return content;
 }
 
 const CONTINUATION_SYSTEM_PROMPT = `You are continuing an academic draft that came in short of its required
@@ -161,7 +188,8 @@ export async function generateDraft({
     const continuation = await completeText({
       system: CONTINUATION_SYSTEM_PROMPT,
       prompt: `The draft needs at least ${wordsNeeded} more words to reach its ${targetWordCount}-word minimum.\n\nDraft so far:\n${draft}`,
-      maxTokens: 4000,
+      maxTokens: Math.min(Math.max(wordsNeeded * 4, 2000), 8000),
+      reasoningEffort: "low",
     });
 
     if (!continuation.trim()) break;
