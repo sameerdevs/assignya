@@ -2,7 +2,11 @@ import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
 
-const REQUEST_TIMEOUT_MS = 30000;
+// Draft generation asks for up to ~8-12k output tokens (see
+// draftGeneration.js) — a preview-tier model genuinely takes well over 30s
+// to produce that much prose, so the timeout has to cover the largest
+// legitimate call, not just the small style-extraction one (~500 tokens).
+const REQUEST_TIMEOUT_MS = 120000;
 
 // Neither SDK call below is guaranteed to reject on a stalled connection
 // (bad key, rate limiting, network flakiness) — without this, a stuck
