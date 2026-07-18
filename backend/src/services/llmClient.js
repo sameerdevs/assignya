@@ -2,10 +2,27 @@ import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
 
+const REQUEST_TIMEOUT_MS = 30000;
+
+// Neither SDK call below is guaranteed to reject on a stalled connection
+// (bad key, rate limiting, network flakiness) — without this, a stuck
+// request hangs the caller (e.g. signup) forever instead of surfacing an
+// error the UI can show.
+function withTimeout(promise, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${label} timed out after ${REQUEST_TIMEOUT_MS / 1000}s`)),
+      REQUEST_TIMEOUT_MS
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 let openaiClient = null;
 function getOpenAIClient() {
   if (!env.openaiApiKey) return null;
-  if (!openaiClient) openaiClient = new OpenAI({ apiKey: env.openaiApiKey });
+  if (!openaiClient) openaiClient = new OpenAI({ apiKey: env.openaiApiKey, timeout: REQUEST_TIMEOUT_MS });
   return openaiClient;
 }
 
@@ -65,15 +82,18 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
   // reasoning — same intent as reasoning_effort on the OpenAI side.
   const lowEffort = reasoningEffort === "low" || reasoningEffort === "minimal";
 
-  const response = await gemini.models.generateContent({
-    model,
-    contents: prompt,
-    config: {
-      systemInstruction: system,
-      maxOutputTokens: maxTokens,
-      ...(lowEffort ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-    },
-  });
+  const response = await withTimeout(
+    gemini.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        systemInstruction: system,
+        maxOutputTokens: maxTokens,
+        ...(lowEffort ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
+    }),
+    "Gemini request"
+  );
 
   return response.text || "";
 }
