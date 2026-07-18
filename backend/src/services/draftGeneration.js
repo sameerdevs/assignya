@@ -99,6 +99,30 @@ ${referenceSample ? `\nReference sample (structural/formatting inspiration ONLY,
     });
   }
 
+  // Verify-and-repair rather than trust the first pass: LLMs are unreliable
+  // at hitting an exact word count from instruction alone even when nothing
+  // is broken. If this section came in well under its budget (but wasn't
+  // empty — that case is handled above), regenerate it once with the exact
+  // shortfall called out explicitly, which is a much stronger signal than
+  // the original "~N words" target.
+  const actualWords = wordCount(content);
+  if (actualWords > 0 && actualWords < section.targetWords * 0.7) {
+    const shortfall = section.targetWords - actualWords;
+    console.warn(
+      `Section "${section.heading}" is ${actualWords} words, ${shortfall} short of its ~${section.targetWords}-word target — regenerating with the shortfall called out explicitly.`
+    );
+    const repairPrompt = `${prompt}\n\nA previous attempt at this section only produced ${actualWords} words:\n"""${content.trim()}"""\nThat is ${shortfall} words short of the ~${section.targetWords}-word target. Write a full replacement for this section — not a continuation — that is substantially longer, with real additional depth and detail, reaching the target.`;
+    const repaired = await completeText({
+      system: SECTION_SYSTEM_PROMPT,
+      prompt: repairPrompt,
+      maxTokens: Math.min(baseMaxTokens * 2, 12000),
+      reasoningEffort: "low",
+    });
+    if (repaired.trim() && wordCount(repaired) > actualWords) {
+      content = repaired;
+    }
+  }
+
   return content;
 }
 
