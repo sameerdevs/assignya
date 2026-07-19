@@ -56,6 +56,7 @@ export const api = {
 
   listJobs: () => request("/jobs"),
   getJob: (id) => request(`/jobs/${id}`),
+  getOutlineOptions: (payload) => request("/jobs/outline-options", { method: "POST", body: payload }),
   createJob: (payload) => request("/jobs", { method: "POST", body: payload }),
   regenerateJob: (id, payload) => request(`/jobs/${id}/regenerate`, { method: "POST", body: payload }),
 

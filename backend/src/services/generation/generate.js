@@ -31,6 +31,23 @@ function styleDescription(styleProfile) {
   return `Sentence length preference: ${styleProfile.sentence_length || "varied"}. Vocabulary register: ${styleProfile.vocabulary_register || "moderate"}. Favored connector words: ${(styleProfile.connector_words || []).join(", ") || "none specified"}.`;
 }
 
+function formatOutline(selectedOutline) {
+  return selectedOutline.sections
+    .map((s) => {
+      const sub = (s.subsections || []).map((sub) => `   ${sub.number} ${sub.heading}`).join("\n");
+      return `${s.number} ${s.heading}${s.description ? ` — ${s.description}` : ""}${sub ? `\n${sub}` : ""}`;
+    })
+    .join("\n");
+}
+
+function outlineInstruction(selectedOutline) {
+  if (!selectedOutline) return null;
+  return `The student already approved this exact outline — follow its section headings and order precisely (do not add, remove, merge, or reorder the numbered top-level sections):
+${formatOutline(selectedOutline)}
+
+For any section listed above that has numbered subsections, you MUST write each one as a literal markdown sub-heading on its own line, in the exact form "### <number> <heading>" (e.g. "### 3.1 Quantitative Approaches"), immediately before that subsection's own content, within that section's content field. Do not skip this — every subsection listed in the outline must appear as its own numbered "###" sub-heading in the output, not just referenced in prose.`;
+}
+
 function sourcePoolText(sourcePool) {
   if (!sourcePool?.length) {
     return "No source material was provided. Do not include any citations or fabricate any — leave the citations array empty.";
@@ -63,10 +80,16 @@ Student's writing style profile (inform phrasing, never fabricate facts): ${styl
 }
 
 function buildSingleCallPrompt(context) {
-  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft } = context;
+  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline } = context;
   const revisionNote = sectionInstruction
     ? `\n\nThe student has feedback on a previous draft that this new draft should address:\n"${sectionInstruction}"\n\nPrevious draft (for context only, this is a fresh draft):\n${previousDraft || "(none)"}`
     : "";
+
+  const structureBlock = selectedOutline
+    ? outlineInstruction(selectedOutline)
+    : `Structure guidance for this assignment type: ${template.promptFragment}
+Suggested section scaffold (adapt as needed, doesn't have to match exactly): ${template.sectionScaffold.join(" -> ")}
+This document should have roughly ${template.expectedSections.min}-${template.expectedSections.max} sections.`;
 
   return `${sharedContextBlock(context)}
 
@@ -74,9 +97,7 @@ Target total length: ${wordMin}-${wordMax} words. Plan section lengths to sum wi
 range — do not dramatically overshoot (a document twice the requested length
 is as wrong as one half the requested length).
 
-Structure guidance for this assignment type: ${template.promptFragment}
-Suggested section scaffold (adapt as needed, doesn't have to match exactly): ${template.sectionScaffold.join(" -> ")}
-This document should have roughly ${template.expectedSections.min}-${template.expectedSections.max} sections.
+${structureBlock}
 
 ${sourcePoolText(sourcePool)}${revisionNote}`;
 }
@@ -147,9 +168,18 @@ final document. Write genuinely thorough, real content — not an outline —
 reaching the target word count for this section, not stopping short.`;
 
 async function generatePerSection(context) {
-  const { wordMin, wordMax, sourcePool, template } = context;
+  const { wordMin, wordMax, sourcePool, template, selectedOutline } = context;
   const targetWordCount = Math.round((wordMin + wordMax) / 2);
-  const sectionCount = Math.min(Math.max(template.expectedSections.min, 4), template.expectedSections.max);
+
+  // When the student picked an outline, its exact top-level sections are
+  // the plan — no re-deriving a generic scaffold count. Otherwise fall back
+  // to the assignment-type template the way this always worked.
+  const headings = selectedOutline
+    ? selectedOutline.sections.map((s) => `${s.number} ${s.heading}${s.description ? ` — ${s.description}` : ""}`)
+    : null;
+  const sectionCount = headings
+    ? headings.length
+    : Math.min(Math.max(template.expectedSections.min, 4), template.expectedSections.max);
   const perSectionWords = Math.round(targetWordCount / sectionCount);
 
   const sections = [];
@@ -157,11 +187,21 @@ async function generatePerSection(context) {
   let runningSummary = "";
 
   for (let i = 0; i < sectionCount; i++) {
-    const scaffoldHeading = template.sectionScaffold[Math.min(i, template.sectionScaffold.length - 1)];
+    const outlineSection = selectedOutline?.sections[i];
+    const subsectionInstruction =
+      outlineSection?.subsections?.length > 0
+        ? `\nThis section has these numbered subsections — write each one as a literal markdown sub-heading on its own line, in the exact form "### <number> <heading>" (e.g. "### 3.1 Quantitative Approaches"), immediately before that subsection's content:\n${outlineSection.subsections.map((sub) => `${sub.number} ${sub.heading}`).join("\n")}`
+        : "";
+
+    const sectionDirective = headings
+      ? `This is section ${i + 1} of ${sectionCount}, from the student's approved outline: "${headings[i]}".
+Write this exact section (use its heading, or a close natural variant — return exactly one entry in the sections array).${subsectionInstruction}`
+      : `This is section ${i + 1} of ${sectionCount} in a document structured as: ${template.sectionScaffold.join(" -> ")}.
+Write the section that corresponds to "${template.sectionScaffold[Math.min(i, template.sectionScaffold.length - 1)]}" (choose an appropriate specific heading for it — return exactly one entry in the sections array).`;
+
     const prompt = `${sharedContextBlock(context)}
 
-This is section ${i + 1} of ${sectionCount} in a document structured as: ${template.sectionScaffold.join(" -> ")}.
-Write the section that corresponds to "${scaffoldHeading}" (choose an appropriate specific heading for it — return exactly one entry in the sections array).
+${sectionDirective}
 Target length for this section: ~${perSectionWords} words (write at or past it, do not stop short).
 What's already been written so far: ${runningSummary || "(nothing yet — this is the opening section)"}
 
@@ -172,7 +212,7 @@ Only include a citation in this call's citations array if this specific section 
     const parsed = await requestStructured({ system: SECTION_SYSTEM_PROMPT, prompt, maxTokens });
     const [section] = normalizeSections(parsed.sections);
     if (section) {
-      sections.push({ heading: section.heading || scaffoldHeading, content: section.content });
+      sections.push({ heading: section.heading, content: section.content });
       runningSummary += `\n${section.heading}: ${section.content.slice(0, 250)}...`;
     }
     citations.push(...normalizeCitations(parsed.citations));

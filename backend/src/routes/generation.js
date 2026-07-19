@@ -2,6 +2,7 @@ import { Router } from "express";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
+import { generateOutlineOptions } from "../services/generation/outlineOptions.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
@@ -40,6 +41,51 @@ generationRouter.get("/:id", async (req, res, next) => {
   }
 });
 
+// Generates 3 outline options for the student to pick between before any
+// full prose is written — no job is created here, this is a cheap planning
+// call the Generate page calls directly from the form.
+generationRouter.post("/outline-options", async (req, res, next) => {
+  try {
+    const {
+      taskBrief,
+      subject,
+      assignmentType,
+      thesisAngle,
+      academicLevel,
+      targetWordCountMin,
+      targetWordCountMax,
+    } = req.body;
+
+    const trimmedBrief = (taskBrief || "").trim();
+    if (trimmedBrief.length < TASK_BRIEF_MIN || trimmedBrief.length > TASK_BRIEF_MAX) {
+      return res.status(400).json({
+        error: `Task description must be between ${TASK_BRIEF_MIN} and ${TASK_BRIEF_MAX} characters.`,
+      });
+    }
+
+    const wordMin = Number.isFinite(Number(targetWordCountMin)) && Number(targetWordCountMin) > 0
+      ? Number(targetWordCountMin)
+      : 1500;
+    const wordMax = Number.isFinite(Number(targetWordCountMax)) && Number(targetWordCountMax) >= wordMin
+      ? Number(targetWordCountMax)
+      : Math.round(wordMin * 1.3);
+
+    const outlines = await generateOutlineOptions({
+      taskBrief: trimmedBrief,
+      subject: subject?.trim() || null,
+      assignmentType: assignmentType?.trim() || null,
+      thesisAngle: thesisAngle?.trim() || null,
+      academicLevel: academicLevel?.trim() || null,
+      wordMin,
+      wordMax,
+    });
+
+    res.json({ outlines });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Create + enqueue a new generation job. The task description is a bounded
 // free-text field (100-1500 chars) — structure (subject, assignment type,
 // length, formatting) comes from dropdowns instead of a PDF/docx upload, so
@@ -58,6 +104,7 @@ generationRouter.post("/", async (req, res, next) => {
       thesisAngle,
       numberOfSources,
       knownSources,
+      selectedOutline,
       targetWordCount,
       targetWordCountMin,
       targetWordCountMax,
@@ -133,6 +180,12 @@ generationRouter.post("/", async (req, res, next) => {
     // sources (the form surfaces that caveat directly to the student).
     if (NUMBER_OF_SOURCES_OPTIONS.has(numberOfSources)) {
       manualOverrides.number_of_sources = numberOfSources;
+    }
+    // The outline the student picked on the Generate page, if any — locks
+    // generate.js's structure to it instead of a generic assignment-type
+    // scaffold (see generation/generate.js's outlineInstruction()).
+    if (selectedOutline && Array.isArray(selectedOutline.sections) && selectedOutline.sections.length > 0) {
+      manualOverrides.selected_outline = selectedOutline;
     }
 
     const result = await pool.query(

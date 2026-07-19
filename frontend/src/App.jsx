@@ -4,6 +4,7 @@ import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Generate from "./pages/Generate.jsx";
+import OutlineSelect from "./pages/OutlineSelect.jsx";
 import JobStatus from "./pages/JobStatus.jsx";
 import Review from "./pages/Review.jsx";
 import Account from "./pages/Account.jsx";
@@ -33,6 +34,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <Generate />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/generate/outline"
+        element={
+          <ProtectedRoute>
+            <OutlineSelect />
           </ProtectedRoute>
         }
       />

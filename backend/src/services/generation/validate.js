@@ -28,7 +28,7 @@ function sourceIdentifiers(sourcePool) {
  * short-section flags) are surfaced but don't by themselves force a retry
  * once no error-level failures remain — see pipeline.js.
  */
-export function validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool }) {
+export function validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline }) {
   const failures = [];
 
   const minAllowed = Math.round(wordMin * (1 - WORD_BAND_TOLERANCE));
@@ -43,8 +43,13 @@ export function validate(draft, { wordMin, wordMax, assignmentTemplate, citation
     });
   }
 
+  // A selected outline is an exact plan (student-approved) — check against
+  // its actual section count, not the generic assignment-type range that
+  // guided the outline options in the first place.
   const sectionCount = draft.sections.length;
-  const { min: minSections, max: maxSections } = assignmentTemplate.expectedSections;
+  const { min: minSections, max: maxSections } = selectedOutline
+    ? { min: selectedOutline.sections.length, max: selectedOutline.sections.length }
+    : assignmentTemplate.expectedSections;
   if (sectionCount < minSections || sectionCount > maxSections) {
     failures.push({
       code: "SECTION_COUNT_MISMATCH",

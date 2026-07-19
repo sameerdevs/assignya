@@ -59,12 +59,12 @@ function toStrictOpenAINode(node) {
   return node;
 }
 
-export function toOpenAISchema(name = "draft") {
+export function toOpenAISchema(name = "draft", schema = DRAFT_SCHEMA) {
   return {
     type: "json_schema",
     json_schema: {
       name,
-      schema: toStrictOpenAINode(DRAFT_SCHEMA),
+      schema: toStrictOpenAINode(schema),
       strict: true,
     },
   };
@@ -95,6 +95,61 @@ function toGeminiNode(node) {
   return converted;
 }
 
-export function toGeminiSchema() {
-  return toGeminiNode(DRAFT_SCHEMA);
+export function toGeminiSchema(schema = DRAFT_SCHEMA) {
+  return toGeminiNode(schema);
 }
+
+// Structural shape of a single outline option, reused 3 times below.
+const OUTLINE_SHAPE = {
+  type: "object",
+  properties: {
+    summary: { type: "string", description: "One sentence describing this outline's overall approach/angle." },
+    sections: {
+      type: "array",
+      description: "Top-level numbered sections, e.g. number '1', '2', '3'.",
+      items: {
+        type: "object",
+        properties: {
+          number: { type: "string", description: "e.g. '1', '2'." },
+          heading: { type: "string" },
+          description: { type: "string", description: "One sentence on what this section covers." },
+          subsections: {
+            type: "array",
+            description: "Numbered subsections, e.g. '1.1', '1.2'. May be empty for a short section.",
+            items: {
+              type: "object",
+              properties: {
+                number: { type: "string", description: "e.g. '1.1'." },
+                heading: { type: "string" },
+              },
+              required: ["number", "heading"],
+            },
+          },
+        },
+        required: ["number", "heading", "description", "subsections"],
+      },
+    },
+  },
+  required: ["summary", "sections"],
+};
+
+// Three numbered outline options for the student to choose between before
+// any full prose gets written — catches a bad structure while it's still
+// cheap to redo, instead of after paying for a full draft.
+//
+// Deliberately 3 separate required object keys, not one array with an
+// "exactly 3" instruction — OpenAI's strict structured-output mode doesn't
+// reliably enforce array-length constraints (minItems/maxItems aren't in
+// its supported keyword subset), which is exactly why a prompt-only "return
+// exactly 3" instruction was silently getting ignored down to 1. Required
+// object keys, on the other hand, are a real strict-mode guarantee — the
+// model literally cannot omit one and still produce valid output.
+export const OUTLINE_OPTIONS_SCHEMA = {
+  type: "object",
+  properties: {
+    outline_1: { ...OUTLINE_SHAPE, description: "First distinct outline option." },
+    outline_2: { ...OUTLINE_SHAPE, description: "Second outline option — a genuinely different structural approach from the first, not a reworded variant." },
+    outline_3: { ...OUTLINE_SHAPE, description: "Third outline option — genuinely different from both the first and second." },
+  },
+  required: ["outline_1", "outline_2", "outline_3"],
+};

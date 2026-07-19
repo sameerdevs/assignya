@@ -42,6 +42,7 @@ export async function runGenerationPipeline({
   citationStyle,
   numberOfSources,
   knownSources,
+  selectedOutline,
   sectionInstruction,
   previousDraft,
 }) {
@@ -66,13 +67,14 @@ export async function runGenerationPipeline({
     wordMin,
     wordMax,
     sourcePool,
+    selectedOutline,
     sectionInstruction,
     previousDraft,
   };
 
   const attempts = [];
   let draft = await generate(context);
-  let result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool });
+  let result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
   attempts.push({ attemptNumber: 1, failures: result.failures, timestamp: new Date().toISOString() });
 
   let best = { draft, failures: result.failures, score: scoreAttempt(result.failures) };
@@ -92,8 +94,9 @@ export async function runGenerationPipeline({
       wordMin,
       wordMax,
       citationStyle,
+      selectedOutline,
     });
-    result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool });
+    result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
     attempts.push({ attemptNumber, failures: result.failures, timestamp: new Date().toISOString() });
 
     const score = scoreAttempt(result.failures);

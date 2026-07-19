@@ -18,7 +18,7 @@ function describeFailure(f) {
   return `- ${f.code}: ${f.message}`;
 }
 
-function buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle }) {
+function buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline }) {
   const currentDraftSummary = draft.sections
     .map((s) => `## ${s.heading}\n${s.content}`)
     .join("\n\n");
@@ -29,6 +29,7 @@ ${failures.map(describeFailure).join("\n")}
 Target word band: ${wordMin}-${wordMax} words. Current total: ${draft.total_word_count}.
 Citation style: ${citationStyle || "None"}.
 ${sourcePool?.length ? `Allowed sources (cite ONLY from this list, using the exact url/title as source_url):\n${sourcePool.map((s, i) => `${i + 1}. ${s.title}${s.url ? ` (${s.url})` : ""}`).join("\n")}` : "No source material was provided — the citations array must be empty."}
+${selectedOutline ? `\nThe student approved this exact outline — keep the corrected draft's sections matching it (same headings/order), don't restructure while fixing the issues above:\n${selectedOutline.sections.map((s) => `${s.number} ${s.heading}`).join("\n")}\nAny section with numbered subsections must keep them as literal "### <number> <heading>" markdown sub-headings within its content (e.g. "### 3.1 Quantitative Approaches") — don't drop these while fixing other issues.` : ""}
 
 Previous draft:
 ${currentDraftSummary}
@@ -41,8 +42,8 @@ Return the corrected full document.`;
  * rather than asking the model to "try again" blind. Only called for
  * error-severity failures — pipeline.js decides when to stop retrying.
  */
-export async function repair({ draft, failures, sourcePool, wordMin, wordMax, citationStyle }) {
-  const prompt = buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle });
+export async function repair({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline }) {
+  const prompt = buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline });
   const maxTokens = Math.min(Math.max(Math.ceil(draft.total_word_count * 4.5), 2000), 14000);
 
   const raw = await completeText({

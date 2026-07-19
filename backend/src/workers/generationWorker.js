@@ -48,6 +48,7 @@ async function processJob(job) {
     const assignmentType = overrides.assignment_type || null;
     const thesisAngle = overrides.thesis_angle || null;
     const numberOfSources = overrides.number_of_sources || null;
+    const selectedOutline = overrides.selected_outline || null;
 
     // Extract once per job and cache — this is what turns "the guidelines
     // say Times New Roman 12pt" from prose the renderer can't see into
@@ -62,6 +63,7 @@ async function processJob(job) {
       const extracted = await extractFormattingSpec(genJob.formatting_guidelines, academicLevel);
       formattingSpec = { ...extracted, ...overrides };
       delete formattingSpec.academic_level; // not a formattingSpec field, handled separately above
+      delete formattingSpec.selected_outline; // not a formattingSpec field, handled separately above
       await pool.query("UPDATE generation_jobs SET formatting_spec = $1 WHERE id = $2", [
         JSON.stringify(formattingSpec),
         jobId,
@@ -84,6 +86,7 @@ async function processJob(job) {
       citationStyle: formattingSpec?.citation_style,
       numberOfSources,
       knownSources: genJob.known_sources,
+      selectedOutline,
       sectionInstruction,
       previousDraft,
     });

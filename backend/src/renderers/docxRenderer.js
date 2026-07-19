@@ -6,7 +6,6 @@ import {
   TextRun,
   HeadingLevel,
   AlignmentType,
-  TableOfContents,
 } from "docx";
 import { parseMarkdownBlocks, parseInlineRuns } from "./markdownParser.js";
 
@@ -47,26 +46,30 @@ function resolveFormatting(spec) {
 // correct override point as styles.default.heading1..6 (NOT a same-ID entry
 // under paragraphStyles — that creates a second, conflicting style
 // definition with the same styleId instead of replacing the built-in one).
-// Black, bold, same font/size family as the body, descending size ladder
-// scaled off the guidelines' base font size.
+// Bold-at-body-size alone reads as barely-distinguishable-from-body-text —
+// a real size jump plus extra spacing is what makes a heading register at a
+// glance. Kept black (not a color accent) to match standard academic
+// formatting expectations.
 function headingStyleOverride(fontFamily, size, lineSpacing) {
   return {
     run: { font: fontFamily, size, bold: true, color: "000000", italics: false },
-    paragraph: { spacing: { line: lineSpacing, before: 240, after: 120 } },
+    paragraph: { spacing: { line: lineSpacing, before: 360, after: 160 } },
   };
 }
 
 // Anchored on headingBaseSize (the student's chosen heading font size, or
 // body size + 4pt if unset) rather than the body size directly — this is
 // what lets heading size be configured independently of body text size.
+// The minimum floors are set well above a typical 20-24 (10-12pt) body size
+// so even heading6 reads as clearly larger than body text, not just bold.
 function buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing) {
   return {
-    heading1: headingStyleOverride(fontFamily, headingBaseSize + 4, lineSpacing),
-    heading2: headingStyleOverride(fontFamily, headingBaseSize, lineSpacing),
-    heading3: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 2, 20), lineSpacing),
-    heading4: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 20), lineSpacing),
-    heading5: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 20), lineSpacing),
-    heading6: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 20), lineSpacing),
+    heading1: headingStyleOverride(fontFamily, headingBaseSize + 8, lineSpacing),
+    heading2: headingStyleOverride(fontFamily, headingBaseSize + 2, lineSpacing),
+    heading3: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 2, 26), lineSpacing),
+    heading4: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 26), lineSpacing),
+    heading5: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 26), lineSpacing),
+    heading6: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 26), lineSpacing),
   };
 }
 
@@ -115,7 +118,33 @@ function buildCoverPage({ title, studentName, fontFamily, baseSize }) {
   ];
 }
 
-function buildTableOfContents(lineSpacing) {
+// A native Word TOC field would need Word's own layout engine to compute
+// page numbers, and stays genuinely empty in any other viewer (Preview,
+// LibreOffice, Google Docs, Word without the reader manually updating
+// fields) — that's what "no table of contents" turned out to mean in
+// practice. This builds a static list of the document's actual headings
+// directly (no page numbers, since only a real layout engine can compute
+// those) so it always shows real content regardless of what opens the file.
+function buildTableOfContents(blocks, fontFamily, baseSize, lineSpacing) {
+  const entries = blocks.filter((b) => b.type === "heading" && b.level <= 3);
+  const entryParagraphs =
+    entries.length > 0
+      ? entries.map(
+          (b) =>
+            new Paragraph({
+              indent: { left: b.level === 3 ? 360 : 0 },
+              spacing: { after: 80, line: lineSpacing },
+              children: [
+                new TextRun({ text: b.text, font: fontFamily, size: baseSize, bold: b.level === 2 }),
+              ],
+            })
+        )
+      : [
+          new Paragraph({
+            children: [new TextRun({ text: "(No sections found.)", italics: true, font: fontFamily, size: baseSize })],
+          }),
+        ];
+
   return [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
@@ -123,14 +152,7 @@ function buildTableOfContents(lineSpacing) {
       children: [new TextRun({ text: "Table of Contents" })],
       spacing: { line: lineSpacing },
     }),
-    // Native Word TOC field. It shows placeholder text until the reader
-    // right-clicks it and chooses "Update Field" (or presses F9) — that's
-    // standard Word behavior for any generated TOC field, not a bug here;
-    // Word computes real page numbers only when it renders the document.
-    new TableOfContents("Table of Contents", {
-      hyperlink: true,
-      headingStyleRange: "1-3",
-    }),
+    ...entryParagraphs,
   ];
 }
 
@@ -138,7 +160,7 @@ function buildTableOfContents(lineSpacing) {
  * Renders the Markdown intermediate representation to a .docx buffer using
  * the font/size/spacing/margins from the extracted formatting spec (falls
  * back to Times New Roman 12pt double-spaced 1" margins if none given), a
- * real cover page, a native Word table-of-contents field, and the
+ * real cover page, a static table of contents, and the
  * AI-generation disclosure attached as a custom document property.
  */
 export async function renderDocx({
@@ -187,7 +209,7 @@ export async function renderDocx({
 
   const children = [
     ...buildCoverPage({ title, studentName, fontFamily, baseSize }),
-    ...buildTableOfContents(lineSpacing),
+    ...buildTableOfContents(blocks, fontFamily, baseSize, lineSpacing),
     ...bodyChildren,
   ];
 

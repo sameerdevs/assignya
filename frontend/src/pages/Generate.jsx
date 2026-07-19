@@ -80,7 +80,7 @@ const LINE_SPACING_OPTIONS = [
 ];
 const MARGIN_MIN = 0.5;
 const MARGIN_MAX = 2;
-const MARGIN_STEP = 0.25;
+const MARGIN_STEP = 0.01;
 const MARGIN_DEFAULT = "1";
 
 export default function Generate() {
@@ -94,7 +94,13 @@ export default function Generate() {
   const [outputFormat, setOutputFormat] = useState("docx");
   const [toneValue, setToneValue] = useState(4);
   const [error, setError] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+
+  // Outline-selection step: the AI proposes 3 structural options before any
+  // full prose is written, the student picks (or adjusts) one on a separate
+  // screen, and only then is the full draft generated against that
+  // locked-in structure — catches a bad structure while it's still cheap
+  // to redo.
+  const [loadingOutlines, setLoadingOutlines] = useState(false);
 
   // Structured overrides: explicit, authoritative values that bypass the
   // AI having to infer them from prose guidelines — a dropdown selection
@@ -122,55 +128,79 @@ export default function Generate() {
     if (!stillValid) setPageLength("");
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError(null);
-
+  const validateBrief = () => {
     const trimmedBrief = taskBrief.trim();
     if (trimmedBrief.length < TASK_BRIEF_MIN) {
       setError(`Task description must be at least ${TASK_BRIEF_MIN} characters.`);
-      return;
+      return null;
     }
     if (trimmedBrief.length > TASK_BRIEF_MAX) {
       setError(`Task description must be under ${TASK_BRIEF_MAX} characters.`);
-      return;
+      return null;
     }
+    return trimmedBrief;
+  };
 
-    setSubmitting(true);
+  const briefWithInstructions = (trimmedBrief) =>
+    additionalInstructions.trim()
+      ? `${trimmedBrief}\n\nAdditional instructions from the student: ${additionalInstructions.trim()}`
+      : trimmedBrief;
+
+  const buildJobPayload = (trimmedBrief, selectedOutline) => {
+    const selectedLength = lengthOptions.find((o) => o.key === pageLength);
+    return {
+      title,
+      taskBrief: briefWithInstructions(trimmedBrief),
+      outputFormat,
+      toneValue: String(toneValue),
+      subject: subject || undefined,
+      assignmentType: assignmentType || undefined,
+      thesisAngle: thesisAngle.trim() || undefined,
+      numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
+      knownSources: citationStyle && knownSources.trim() ? knownSources.trim() : undefined,
+      targetWordCountMin: selectedLength?.wordMin || undefined,
+      targetWordCountMax: selectedLength?.wordMax || undefined,
+      citationStyle: citationStyle || undefined,
+      academicLevel: academicLevel || undefined,
+      fontFamily: fontFamily || undefined,
+      fontSizePt: fontSizePt || undefined,
+      headingFontSizePt: headingFontSizePt || undefined,
+      lineSpacing: lineSpacing || undefined,
+      marginInches: marginInches || undefined,
+      selectedOutline: selectedOutline || undefined,
+    };
+  };
+
+  // Propose 3 structural outlines instead of jumping straight to a full
+  // draft — cheap to generate, cheap to redo if the student doesn't like
+  // any of them, and it's a checkpoint before the expensive part. Navigates
+  // to a dedicated screen for picking one, carrying the outlines plus
+  // everything needed to build the eventual job payload via router state.
+  const handleGenerateOutlines = async (e) => {
+    e.preventDefault();
+    setError(null);
+    const trimmedBrief = validateBrief();
+    if (!trimmedBrief) return;
+
+    const selectedLength = lengthOptions.find((o) => o.key === pageLength);
+    setLoadingOutlines(true);
     try {
-      const briefWithInstructions = additionalInstructions.trim()
-        ? `${trimmedBrief}\n\nAdditional instructions from the student: ${additionalInstructions.trim()}`
-        : trimmedBrief;
-
-      const selectedLength = lengthOptions.find((o) => o.key === pageLength);
-
-      const payload = {
-        title,
-        taskBrief: briefWithInstructions,
-        outputFormat,
-        toneValue: String(toneValue),
+      const { outlines } = await api.getOutlineOptions({
+        taskBrief: briefWithInstructions(trimmedBrief),
         subject: subject || undefined,
         assignmentType: assignmentType || undefined,
         thesisAngle: thesisAngle.trim() || undefined,
-        numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
-        knownSources: citationStyle && knownSources.trim() ? knownSources.trim() : undefined,
+        academicLevel: academicLevel || undefined,
         targetWordCountMin: selectedLength?.wordMin || undefined,
         targetWordCountMax: selectedLength?.wordMax || undefined,
-        citationStyle: citationStyle || undefined,
-        academicLevel: academicLevel || undefined,
-        fontFamily: fontFamily || undefined,
-        fontSizePt: fontSizePt || undefined,
-        headingFontSizePt: headingFontSizePt || undefined,
-        lineSpacing: lineSpacing || undefined,
-        marginInches: marginInches || undefined,
-      };
-
-      const { job } = await api.createJob(payload);
-      navigate(`/jobs/${job.id}`);
+      });
+      navigate("/generate/outline", {
+        state: { outlines, jobPayload: buildJobPayload(trimmedBrief, null) },
+      });
     } catch (err) {
       setError(err.message);
     } finally {
-      setSubmitting(false);
+      setLoadingOutlines(false);
     }
   };
 
@@ -189,7 +219,7 @@ export default function Generate() {
 
         {error && <div className="error-banner">{error}</div>}
 
-        <form className="card card-padded" onSubmit={handleSubmit}>
+        <form className="card card-padded" onSubmit={handleGenerateOutlines}>
           <div className="field">
             <label>Project name (optional)</label>
             <input
@@ -412,14 +442,14 @@ export default function Generate() {
                   max={MARGIN_MAX}
                   step={MARGIN_STEP}
                   value={marginInches || MARGIN_DEFAULT}
-                  onChange={(e) => setMarginInches(e.target.value)}
+                  onChange={(e) => setMarginInches(Number(e.target.value).toFixed(2))}
                 />
                 <div className="tone-slider-labels">
-                  <span>{MARGIN_MIN}"</span>
+                  <span>{MARGIN_MIN.toFixed(2)}"</span>
                   <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
-                    {marginInches ? `${marginInches}"` : `Let AI determine (${MARGIN_DEFAULT}" shown)`}
+                    {marginInches ? `${Number(marginInches).toFixed(2)}"` : `Let AI determine (${MARGIN_DEFAULT}" shown)`}
                   </span>
-                  <span>{MARGIN_MAX}"</span>
+                  <span>{MARGIN_MAX.toFixed(2)}"</span>
                 </div>
               </div>
               {marginInches && (
@@ -469,8 +499,8 @@ export default function Generate() {
             </div>
           </div>
 
-          <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
-            {submitting ? "Starting generation..." : "Generate draft"}
+          <button className="btn btn-primary btn-block" disabled={loadingOutlines} type="submit">
+            {loadingOutlines ? "Planning outline options..." : "See outline options"}
           </button>
         </form>
       </div>
