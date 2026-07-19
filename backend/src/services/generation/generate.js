@@ -1,0 +1,202 @@
+import { completeText } from "../llmClient.js";
+import { toOpenAISchema, toGeminiSchema } from "./schema.js";
+import { getAssignmentTemplate } from "./assignmentTemplates.js";
+import { env } from "../../config/env.js";
+
+const TONE_LABELS = [
+  "very casual and conversational",
+  "casual",
+  "neutral, approachable academic",
+  "standard academic",
+  "formal academic",
+  "highly formal and technical",
+  "highly formal, technical, and dense",
+];
+
+function toneLabel(toneValue) {
+  const idx = Math.min(Math.max(Number(toneValue) - 1, 0), TONE_LABELS.length - 1);
+  return TONE_LABELS[idx];
+}
+
+export function wordCount(text) {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function providerSchema() {
+  return env.llmProvider === "gemini" ? toGeminiSchema() : toOpenAISchema();
+}
+
+function styleDescription(styleProfile) {
+  if (!styleProfile) return "No style profile available; use standard academic style.";
+  return `Sentence length preference: ${styleProfile.sentence_length || "varied"}. Vocabulary register: ${styleProfile.vocabulary_register || "moderate"}. Favored connector words: ${(styleProfile.connector_words || []).join(", ") || "none specified"}.`;
+}
+
+function sourcePoolText(sourcePool) {
+  if (!sourcePool?.length) {
+    return "No source material was provided. Do not include any citations or fabricate any — leave the citations array empty.";
+  }
+  return `You may ONLY cite from this list of real sources — never invent a citation not on this list, and never cite anything not listed here:\n${sourcePool
+    .map((s, i) => `${i + 1}. ${s.title}${s.url ? ` (${s.url})` : ""}`)
+    .join("\n")}`;
+}
+
+const SYSTEM_PROMPT = `You write a complete academic/assignment draft as a single structured response
+matching the given schema exactly. The student will review and edit this
+before anything is exported — this is a first draft, not submission-ready
+text, but it should be genuinely thorough and well-developed, not an
+outline. Write real depth in every section — examples, reasoning,
+elaboration — not topic sentences. Do not mention that you are an AI, do not
+describe the document's own formatting (font/margins/spacing are applied
+separately), and do not add a title-page or table-of-contents section —
+those are generated separately by the export system, not part of the body.`;
+
+function sharedContextBlock({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, toneValue, styleProfile }) {
+  return `Task description:
+${taskBrief}
+
+Subject / field: ${subject || "not specified"}
+Assignment type: ${assignmentType || "not specified"}
+Thesis / angle: ${thesisAngle || "not specified — choose a reasonable angle yourself"}
+Student's academic level: ${academicLevel || "not specified"}
+Tone: ${toneLabel(toneValue)}
+Student's writing style profile (inform phrasing, never fabricate facts): ${styleDescription(styleProfile)}`;
+}
+
+function buildSingleCallPrompt(context) {
+  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft } = context;
+  const revisionNote = sectionInstruction
+    ? `\n\nThe student has feedback on a previous draft that this new draft should address:\n"${sectionInstruction}"\n\nPrevious draft (for context only, this is a fresh draft):\n${previousDraft || "(none)"}`
+    : "";
+
+  return `${sharedContextBlock(context)}
+
+Target total length: ${wordMin}-${wordMax} words. Plan section lengths to sum within this
+range — do not dramatically overshoot (a document twice the requested length
+is as wrong as one half the requested length).
+
+Structure guidance for this assignment type: ${template.promptFragment}
+Suggested section scaffold (adapt as needed, doesn't have to match exactly): ${template.sectionScaffold.join(" -> ")}
+This document should have roughly ${template.expectedSections.min}-${template.expectedSections.max} sections.
+
+${sourcePoolText(sourcePool)}${revisionNote}`;
+}
+
+async function requestStructured({ system, prompt, maxTokens }) {
+  const raw = await completeText({
+    system,
+    prompt,
+    maxTokens,
+    tier: "main",
+    schema: providerSchema(),
+    reasoningEffort: "low",
+  });
+  const cleaned = raw.replace(/```json|```/g, "");
+  const jsonStart = cleaned.indexOf("{");
+  const jsonEnd = cleaned.lastIndexOf("}");
+  if (jsonStart === -1 || jsonEnd === -1) {
+    throw new Error("Structured generation did not return parseable JSON.");
+  }
+  return JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
+}
+
+function normalizeSections(rawSections) {
+  return (Array.isArray(rawSections) ? rawSections : [])
+    .map((s) => ({
+      heading: String(s?.heading || "").trim() || "Untitled section",
+      content: String(s?.content || "").trim(),
+    }))
+    .filter((s) => s.content);
+}
+
+function normalizeCitations(rawCitations) {
+  return (Array.isArray(rawCitations) ? rawCitations : [])
+    .filter((c) => c && typeof c.text === "string" && c.text.trim())
+    .map((c) => ({ text: c.text.trim(), source_url: c.source_url || null }));
+}
+
+// Word count is always recomputed from the actual content, never trusted
+// from the model's self-reported `word_count`/`total_word_count` fields —
+// those are informational-only in the schema (see schema.js).
+function assemble(sections, citations) {
+  return {
+    sections,
+    total_word_count: sections.reduce((sum, s) => sum + wordCount(s.content || ""), 0),
+    citations,
+  };
+}
+
+// Beyond this target, a single completion asking for the whole document at
+// once risks running out of maxTokens mid-generation and truncating (even
+// under schema-constrained decoding, a token budget cutoff still cuts off
+// content) — bound each call's output the same way the old per-section
+// drafting pipeline did, just with every call now schema-constrained.
+const SINGLE_CALL_WORD_CEILING = 2000;
+
+async function generateSingleCall(context) {
+  const prompt = buildSingleCallPrompt(context);
+  const targetWordCount = Math.round((context.wordMin + context.wordMax) / 2);
+  const maxTokens = Math.min(Math.max(Math.ceil(targetWordCount * 4), 2000), 12000);
+  const parsed = await requestStructured({ system: SYSTEM_PROMPT, prompt, maxTokens });
+  return assemble(normalizeSections(parsed.sections), normalizeCitations(parsed.citations));
+}
+
+const SECTION_SYSTEM_PROMPT = `You write ONE section of an academic/assignment draft, returned as a single
+structured entry matching the given schema — a separate step already planned
+the section list, and a separate step will assemble everything into the
+final document. Write genuinely thorough, real content — not an outline —
+reaching the target word count for this section, not stopping short.`;
+
+async function generatePerSection(context) {
+  const { wordMin, wordMax, sourcePool, template } = context;
+  const targetWordCount = Math.round((wordMin + wordMax) / 2);
+  const sectionCount = Math.min(Math.max(template.expectedSections.min, 4), template.expectedSections.max);
+  const perSectionWords = Math.round(targetWordCount / sectionCount);
+
+  const sections = [];
+  const citations = [];
+  let runningSummary = "";
+
+  for (let i = 0; i < sectionCount; i++) {
+    const scaffoldHeading = template.sectionScaffold[Math.min(i, template.sectionScaffold.length - 1)];
+    const prompt = `${sharedContextBlock(context)}
+
+This is section ${i + 1} of ${sectionCount} in a document structured as: ${template.sectionScaffold.join(" -> ")}.
+Write the section that corresponds to "${scaffoldHeading}" (choose an appropriate specific heading for it — return exactly one entry in the sections array).
+Target length for this section: ~${perSectionWords} words (write at or past it, do not stop short).
+What's already been written so far: ${runningSummary || "(nothing yet — this is the opening section)"}
+
+${sourcePoolText(sourcePool)}
+Only include a citation in this call's citations array if this specific section actually cites something.`;
+
+    const maxTokens = Math.min(Math.max(Math.ceil(perSectionWords * 4), 1200), 8000);
+    const parsed = await requestStructured({ system: SECTION_SYSTEM_PROMPT, prompt, maxTokens });
+    const [section] = normalizeSections(parsed.sections);
+    if (section) {
+      sections.push({ heading: section.heading || scaffoldHeading, content: section.content });
+      runningSummary += `\n${section.heading}: ${section.content.slice(0, 250)}...`;
+    }
+    citations.push(...normalizeCitations(parsed.citations));
+  }
+
+  return assemble(sections, citations);
+}
+
+/**
+ * Generates a structured draft: { sections: [{heading, content}],
+ * total_word_count, citations: [{text, source_url}] }. Chooses a single
+ * schema-constrained call for shorter targets, or several assembled
+ * per-section schema-constrained calls for longer ones. `context.sourcePool`
+ * (from sourceCitations.js) is the only thing the model is allowed to cite
+ * — enforced by prompt instruction here and checked for real by
+ * validate.js, which doesn't trust the model to have actually complied.
+ */
+export async function generate(context) {
+  const template = getAssignmentTemplate(context.assignmentType);
+  const targetWordCount = Math.round((context.wordMin + context.wordMax) / 2);
+  const fullContext = { ...context, template };
+
+  if (targetWordCount <= SINGLE_CALL_WORD_CEILING) {
+    return generateSingleCall(fullContext);
+  }
+  return generatePerSection(fullContext);
+}

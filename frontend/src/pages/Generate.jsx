@@ -3,67 +3,94 @@ import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import { api } from "../api/client.js";
 
-const GUIDELINE_CHIPS = ["APA", "MLA", "Chicago"];
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
-// ~400 words/page is the standard estimate for double-spaced 12pt academic
-// text — the same conversion the backend's formatting-spec extraction uses.
-const WORDS_PER_PAGE = 400;
-const PAGE_LENGTH_OPTIONS = [
-  { key: "", label: "Let AI determine from guidelines", words: null },
-  { key: "1-2", label: "1-2 pages", words: 1.5 * WORDS_PER_PAGE },
-  { key: "3-5", label: "3-5 pages", words: 4 * WORDS_PER_PAGE },
-  { key: "5-7", label: "5-7 pages", words: 6 * WORDS_PER_PAGE },
-  { key: "7-10", label: "7-10 pages", words: 8.5 * WORDS_PER_PAGE },
-  { key: "10-12", label: "10-12 pages", words: 11 * WORDS_PER_PAGE },
-  { key: "12-15", label: "12-15 pages", words: 13.5 * WORDS_PER_PAGE },
-  { key: "15-20", label: "15-20 pages", words: 17.5 * WORDS_PER_PAGE },
-  { key: "20-25", label: "20-25 pages", words: 22.5 * WORDS_PER_PAGE },
-  { key: "custom", label: "Custom page count...", words: null },
+const TASK_BRIEF_MIN = 100;
+const TASK_BRIEF_MAX = 1500;
+
+const SUBJECT_OPTIONS = [
+  "",
+  "Business",
+  "Computer Science",
+  "Literature",
+  "History",
+  "Law",
+  "Psychology",
+  "Engineering",
+  "Other",
 ];
+
+const ASSIGNMENT_TYPE_OPTIONS = [
+  "",
+  "Essay",
+  "Report",
+  "Case Study",
+  "Literature Review",
+  "Reflection Paper",
+  "Lab Report",
+  "Research Proposal",
+  "Presentation Outline",
+  "Other",
+];
+
+// Length bands are fixed, dropdown-only page ranges (no free-text/custom
+// entry) — this is the actual abuse control against someone requesting a
+// 50-page document, and different assignment types genuinely call for
+// different bands (a Reflection Paper at 10 pages or a Case Study at 1 page
+// are both incoherent outputs, not just unusual requests). Word counts are
+// derived from the range midpoint at this conversion so the backend still
+// gets a concrete target.
+const WORDS_PER_PAGE = 400;
+const DEFAULT_LENGTH_PAGES = [[1, 2], [3, 5], [5, 7], [7, 10], [10, 12], [12, 15]];
+const LENGTH_PAGES_BY_TYPE = {
+  Essay: [[1, 2], [3, 5], [5, 7]],
+  Report: [[3, 5], [5, 7], [7, 10], [10, 12]],
+  "Case Study": [[3, 5], [5, 7], [7, 10]],
+  "Literature Review": [[5, 7], [7, 10], [10, 12]],
+  "Reflection Paper": [[1, 2], [2, 3]],
+  "Lab Report": [[1, 2], [3, 5], [5, 7]],
+  "Research Proposal": [[3, 5], [7, 10], [10, 12]],
+  "Presentation Outline": [[1, 2], [2, 3]],
+};
+
+function lengthOptionsFor(assignmentType) {
+  const ranges = LENGTH_PAGES_BY_TYPE[assignmentType] || DEFAULT_LENGTH_PAGES;
+  return [
+    { key: "", label: "Let AI determine", wordMin: null, wordMax: null },
+    ...ranges.map(([min, max]) => ({
+      key: `${min}-${max}`,
+      label: `${min}-${max} pages`,
+      wordMin: Math.round(min * WORDS_PER_PAGE),
+      wordMax: Math.round(max * WORDS_PER_PAGE),
+    })),
+  ];
+}
+
+const NUMBER_OF_SOURCES_OPTIONS = ["", "0", "3", "5", "8+"];
 const CITATION_STYLE_OPTIONS = ["", "APA", "MLA", "Chicago", "Harvard", "IEEE"];
 const ACADEMIC_LEVEL_OPTIONS = ["", "High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 const FONT_FAMILY_OPTIONS = ["", "Times New Roman", "Arial", "Calibri", "Georgia", "Cambria"];
 const FONT_SIZE_OPTIONS = ["", "10", "11", "12", "13", "14"];
+const HEADING_FONT_SIZE_OPTIONS = ["", "12", "14", "16", "18", "20", "24"];
 const LINE_SPACING_OPTIONS = [
   { value: "", label: "Let AI determine" },
   { value: "single", label: "Single" },
   { value: "1.5", label: "1.5 lines" },
   { value: "double", label: "Double" },
 ];
-const MARGIN_OPTIONS = ["", "0.5", "0.75", "1", "1.5"];
-
-function FileList({ files, onRemove }) {
-  if (!files.length) return null;
-  return (
-    <ul style={{ marginTop: 8, paddingLeft: 18, fontSize: "0.85rem" }}>
-      {files.map((file, idx) => (
-        <li key={`${file.name}-${idx}`} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {file.name}
-          <button
-            type="button"
-            className="btn-ghost"
-            style={{ padding: "0 6px", fontSize: "0.8rem" }}
-            onClick={() => onRemove(idx)}
-          >
-            remove
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const MARGIN_MIN = 0.5;
+const MARGIN_MAX = 2;
+const MARGIN_STEP = 0.25;
+const MARGIN_DEFAULT = "1";
 
 export default function Generate() {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
   const [taskBrief, setTaskBrief] = useState("");
-  const [briefFiles, setBriefFiles] = useState([]);
+  const [subject, setSubject] = useState("");
+  const [assignmentType, setAssignmentType] = useState("");
+  const [thesisAngle, setThesisAngle] = useState("");
   const [additionalInstructions, setAdditionalInstructions] = useState("");
-  const [guidelines, setGuidelines] = useState("");
-  const [guidelinesFiles, setGuidelinesFiles] = useState([]);
-  const [sampleFiles, setSampleFiles] = useState([]);
-  const [selectedChip, setSelectedChip] = useState(null);
   const [outputFormat, setOutputFormat] = useState("docx");
   const [toneValue, setToneValue] = useState(4);
   const [error, setError] = useState(null);
@@ -73,77 +100,72 @@ export default function Generate() {
   // AI having to infer them from prose guidelines — a dropdown selection
   // can't be misread the way a PDF can.
   const [pageLength, setPageLength] = useState("");
-  const [customPageCount, setCustomPageCount] = useState("");
   const [citationStyle, setCitationStyle] = useState("");
+  const [numberOfSources, setNumberOfSources] = useState("");
+  const [knownSources, setKnownSources] = useState("");
   const [academicLevel, setAcademicLevel] = useState("");
   const [fontFamily, setFontFamily] = useState("");
   const [fontSizePt, setFontSizePt] = useState("");
+  const [headingFontSizePt, setHeadingFontSizePt] = useState("");
   const [lineSpacing, setLineSpacing] = useState("");
   const [marginInches, setMarginInches] = useState("");
 
-  const toggleChip = (chip) => {
-    if (selectedChip === chip) {
-      setSelectedChip(null);
-      setGuidelines((g) => g.replace(new RegExp(`\\b${chip}\\b\\.?\\s*`, "i"), "").trim());
-    } else {
-      setSelectedChip(chip);
-      setGuidelines((g) => (g.trim() ? `${chip} style. ${g}` : `${chip} style.`));
-    }
-  };
+  const lengthOptions = lengthOptionsFor(assignmentType);
 
-  const addFiles = (setter) => (e) => {
-    const newFiles = Array.from(e.target.files || []);
-    setter((existing) => [...existing, ...newFiles]);
-    e.target.value = "";
-  };
-
-  const removeFile = (setter) => (idx) => {
-    setter((existing) => existing.filter((_, i) => i !== idx));
+  const handleAssignmentTypeChange = (value) => {
+    setAssignmentType(value);
+    // The previously selected length band may not exist for the new type
+    // (e.g. switching from Research Proposal's 5000 to Reflection Paper,
+    // which tops out at 750) — reset rather than silently keep an invalid
+    // selection.
+    const stillValid = lengthOptionsFor(value).some((o) => o.key === pageLength);
+    if (!stillValid) setPageLength("");
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
-    if (!taskBrief.trim() && briefFiles.length === 0) {
-      setError("Provide a task brief as text, an uploaded file, or both.");
+    const trimmedBrief = taskBrief.trim();
+    if (trimmedBrief.length < TASK_BRIEF_MIN) {
+      setError(`Task description must be at least ${TASK_BRIEF_MIN} characters.`);
+      return;
+    }
+    if (trimmedBrief.length > TASK_BRIEF_MAX) {
+      setError(`Task description must be under ${TASK_BRIEF_MAX} characters.`);
       return;
     }
 
     setSubmitting(true);
     try {
-      const formData = new FormData();
       const briefWithInstructions = additionalInstructions.trim()
-        ? `${taskBrief}\n\nAdditional instructions from the student: ${additionalInstructions.trim()}`
-        : taskBrief;
-      formData.append("title", title);
-      formData.append("taskBrief", briefWithInstructions);
-      formData.append("formattingGuidelines", guidelines);
-      formData.append("outputFormat", outputFormat);
-      formData.append("toneValue", String(toneValue));
-      briefFiles.forEach((file) => formData.append("briefFile", file));
-      guidelinesFiles.forEach((file) => formData.append("guidelinesFile", file));
-      sampleFiles.forEach((file) => formData.append("sampleFile", file));
+        ? `${trimmedBrief}\n\nAdditional instructions from the student: ${additionalInstructions.trim()}`
+        : trimmedBrief;
 
-      // Structured overrides — only sent when the student actually picked
-      // something, so leaving everything on "Let AI determine" behaves
-      // exactly like before.
-      let targetWordCount = null;
-      if (pageLength === "custom" && Number(customPageCount) > 0) {
-        targetWordCount = Math.round(Number(customPageCount) * WORDS_PER_PAGE);
-      } else {
-        const preset = PAGE_LENGTH_OPTIONS.find((o) => o.key === pageLength);
-        if (preset?.words) targetWordCount = Math.round(preset.words);
-      }
-      if (targetWordCount) formData.append("targetWordCount", String(targetWordCount));
-      if (citationStyle) formData.append("citationStyle", citationStyle);
-      if (academicLevel) formData.append("academicLevel", academicLevel);
-      if (fontFamily) formData.append("fontFamily", fontFamily);
-      if (fontSizePt) formData.append("fontSizePt", fontSizePt);
-      if (lineSpacing) formData.append("lineSpacing", lineSpacing);
-      if (marginInches) formData.append("marginInches", marginInches);
+      const selectedLength = lengthOptions.find((o) => o.key === pageLength);
 
-      const { job } = await api.createJob(formData);
+      const payload = {
+        title,
+        taskBrief: briefWithInstructions,
+        outputFormat,
+        toneValue: String(toneValue),
+        subject: subject || undefined,
+        assignmentType: assignmentType || undefined,
+        thesisAngle: thesisAngle.trim() || undefined,
+        numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
+        knownSources: citationStyle && knownSources.trim() ? knownSources.trim() : undefined,
+        targetWordCountMin: selectedLength?.wordMin || undefined,
+        targetWordCountMax: selectedLength?.wordMax || undefined,
+        citationStyle: citationStyle || undefined,
+        academicLevel: academicLevel || undefined,
+        fontFamily: fontFamily || undefined,
+        fontSizePt: fontSizePt || undefined,
+        headingFontSizePt: headingFontSizePt || undefined,
+        lineSpacing: lineSpacing || undefined,
+        marginInches: marginInches || undefined,
+      };
+
+      const { job } = await api.createJob(payload);
       navigate(`/jobs/${job.id}`);
     } catch (err) {
       setError(err.message);
@@ -159,8 +181,8 @@ export default function Generate() {
           <div>
             <h1>New project</h1>
             <p>
-              We'll generate a first draft from your brief and formatting guidelines. You'll
-              review and edit it before anything is exported.
+              We'll generate a first draft from your task details. You'll review and edit it
+              before anything is exported.
             </p>
           </div>
         </div>
@@ -178,26 +200,61 @@ export default function Generate() {
             />
             <span className="hint">
               Shown on your dashboard and used as the document title on the cover page. If left
-              blank, we'll use a snippet of your brief instead.
+              blank, we'll use a snippet of your task description instead.
+            </span>
+          </div>
+
+          <div className="two-col">
+            <div className="field">
+              <label>Subject / field</label>
+              <select className="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
+                {SUBJECT_OPTIONS.map((v) => (
+                  <option key={v} value={v}>
+                    {v || "Let AI determine"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label>Assignment type</label>
+              <select
+                className="select"
+                value={assignmentType}
+                onChange={(e) => handleAssignmentTypeChange(e.target.value)}
+              >
+                {ASSIGNMENT_TYPE_OPTIONS.map((v) => (
+                  <option key={v} value={v}>
+                    {v || "Let AI determine"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label>Task description / question</label>
+            <textarea
+              className="textarea"
+              placeholder="Describe what you need — the assignment prompt, the question to answer, the scenario to analyze..."
+              value={taskBrief}
+              maxLength={TASK_BRIEF_MAX}
+              onChange={(e) => setTaskBrief(e.target.value)}
+            />
+            <span className="hint">
+              {taskBrief.trim().length}/{TASK_BRIEF_MAX} characters (minimum {TASK_BRIEF_MIN})
             </span>
           </div>
 
           <div className="field">
-            <label>Assignment brief</label>
-            <textarea
-              className="textarea"
-              placeholder="Paste your assignment prompt, or describe what you need..."
-              value={taskBrief}
-              onChange={(e) => setTaskBrief(e.target.value)}
+            <label>Thesis / angle (optional)</label>
+            <input
+              className="input"
+              placeholder="e.g. Argue that remote work increases long-term productivity despite short-term costs"
+              value={thesisAngle}
+              maxLength={150}
+              onChange={(e) => setThesisAngle(e.target.value)}
             />
-          </div>
-
-          <div className="field">
-            <label>Or upload brief document(s) (.docx, .pdf, .txt)</label>
-            <div className="upload-dropzone">
-              <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setBriefFiles)} />
-              <FileList files={briefFiles} onRemove={removeFile(setBriefFiles)} />
-            </div>
+            <span className="hint">Leave blank and we'll pick a reasonable angle for you.</span>
           </div>
 
           <div className="field">
@@ -210,40 +267,10 @@ export default function Generate() {
               onChange={(e) => setAdditionalInstructions(e.target.value)}
             />
             <span className="hint">
-              If your brief presents a choice between multiple tasks or options, use this field to
-              tell us which one to address — otherwise the draft will pick one and flag its choice
+              If your task presents a choice between multiple options, use this field to tell us
+              which one to address — otherwise the draft will pick one and flag its choice
               clearly at the top for you to confirm or change during review.
             </span>
-          </div>
-
-          <div className="field">
-            <label>Formatting &amp; citation guidelines</label>
-            <div className="chip-group" style={{ marginBottom: 10 }}>
-              {GUIDELINE_CHIPS.map((chip) => (
-                <button
-                  type="button"
-                  key={chip}
-                  className={`chip${selectedChip === chip ? " selected" : ""}`}
-                  onClick={() => toggleChip(chip)}
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-            <textarea
-              className="textarea"
-              style={{ minHeight: 90 }}
-              placeholder="e.g. APA 7th edition, 1-inch margins, Times New Roman 12pt, double spaced..."
-              value={guidelines}
-              onChange={(e) => setGuidelines(e.target.value)}
-            />
-            <div className="upload-dropzone" style={{ marginTop: 10 }}>
-              <label style={{ display: "block", marginBottom: 6, fontWeight: 600, fontSize: "0.85rem" }}>
-                Or upload guidelines document(s) (.docx, .pdf, .txt)
-              </label>
-              <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setGuidelinesFiles)} />
-              <FileList files={guidelinesFiles} onRemove={removeFile(setGuidelinesFiles)} />
-            </div>
           </div>
 
           <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
@@ -256,24 +283,13 @@ export default function Generate() {
             <div className="field">
               <label>Target length</label>
               <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
-                {PAGE_LENGTH_OPTIONS.map((o) => (
+                {lengthOptions.map((o) => (
                   <option key={o.key} value={o.key}>
                     {o.label}
                   </option>
                 ))}
               </select>
-              {pageLength === "custom" && (
-                <input
-                  className="input"
-                  style={{ marginTop: 8 }}
-                  type="number"
-                  min="1"
-                  placeholder="Exact page count, e.g. 9"
-                  value={customPageCount}
-                  onChange={(e) => setCustomPageCount(e.target.value)}
-                />
-              )}
-              <span className="hint">Estimated at ~400 words/page.</span>
+              <span className="hint">Options depend on the assignment type selected above.</span>
             </div>
 
             <div className="two-col">
@@ -299,19 +315,59 @@ export default function Generate() {
               </div>
             </div>
 
+            {citationStyle && (
+              <>
+                <div className="field">
+                  <label>Known sources (optional)</label>
+                  <textarea
+                    className="textarea"
+                    style={{ minHeight: 70 }}
+                    placeholder={"Paste specific sources you want used, one per line — e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
+                    value={knownSources}
+                    onChange={(e) => setKnownSources(e.target.value)}
+                  />
+                  <span className="hint">
+                    Real sources you already have and want cited. If you don't have enough to hit
+                    the number below, we'll search for real, currently-accessible sources to fill
+                    the gap — we never invent a citation.
+                  </span>
+                </div>
+
+                <div className="field">
+                  <label>Number of sources to reference</label>
+                  <select
+                    className="select"
+                    value={numberOfSources}
+                    onChange={(e) => setNumberOfSources(e.target.value)}
+                  >
+                    {NUMBER_OF_SOURCES_OPTIONS.map((v) => (
+                      <option key={v} value={v}>
+                        {v || "Let AI determine"}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="hint">
+                    Citations will be formatted correctly, but always double-check the search-found
+                    sources are still accurate and relevant before submitting.
+                  </span>
+                </div>
+              </>
+            )}
+
+            <div className="field">
+              <label>Font family</label>
+              <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
+                {FONT_FAMILY_OPTIONS.map((v) => (
+                  <option key={v} value={v}>
+                    {v || "Let AI determine"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="two-col">
               <div className="field">
-                <label>Font family</label>
-                <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
-                  {FONT_FAMILY_OPTIONS.map((v) => (
-                    <option key={v} value={v}>
-                      {v || "Let AI determine"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Font size</label>
+                <label>Font size (body text)</label>
                 <select className="select" value={fontSizePt} onChange={(e) => setFontSizePt(e.target.value)}>
                   {FONT_SIZE_OPTIONS.map((v) => (
                     <option key={v} value={v}>
@@ -320,43 +376,63 @@ export default function Generate() {
                   ))}
                 </select>
               </div>
-            </div>
-
-            <div className="two-col">
               <div className="field">
-                <label>Line spacing</label>
-                <select className="select" value={lineSpacing} onChange={(e) => setLineSpacing(e.target.value)}>
-                  {LINE_SPACING_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Margins</label>
-                <select className="select" value={marginInches} onChange={(e) => setMarginInches(e.target.value)}>
-                  {MARGIN_OPTIONS.map((v) => (
+                <label>Font size (headings)</label>
+                <select
+                  className="select"
+                  value={headingFontSizePt}
+                  onChange={(e) => setHeadingFontSizePt(e.target.value)}
+                >
+                  {HEADING_FONT_SIZE_OPTIONS.map((v) => (
                     <option key={v} value={v}>
-                      {v ? `${v}"` : "Let AI determine"}
+                      {v ? `${v}pt` : "Let AI determine"}
                     </option>
                   ))}
                 </select>
               </div>
             </div>
-          </div>
 
-          <div className="field">
-            <label>Reference sample (optional)</label>
-            <div className="upload-dropzone">
-              <input type="file" accept=".docx,.pdf,.txt" multiple onChange={addFiles(setSampleFiles)} />
-              <FileList files={sampleFiles} onRemove={removeFile(setSampleFiles)} />
+            <div className="field">
+              <label>Line spacing</label>
+              <select className="select" value={lineSpacing} onChange={(e) => setLineSpacing(e.target.value)}>
+                {LINE_SPACING_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
             </div>
-            <span className="hint">
-              A past report, essay, or example in the style/structure you want — the draft will
-              borrow its formatting patterns (heading style, paragraph density, citation
-              formatting) only. It will never copy content from it.
-            </span>
+
+            <div className="field">
+              <label>Margins</label>
+              <div className="tone-slider-wrap">
+                <input
+                  type="range"
+                  min={MARGIN_MIN}
+                  max={MARGIN_MAX}
+                  step={MARGIN_STEP}
+                  value={marginInches || MARGIN_DEFAULT}
+                  onChange={(e) => setMarginInches(e.target.value)}
+                />
+                <div className="tone-slider-labels">
+                  <span>{MARGIN_MIN}"</span>
+                  <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
+                    {marginInches ? `${marginInches}"` : `Let AI determine (${MARGIN_DEFAULT}" shown)`}
+                  </span>
+                  <span>{MARGIN_MAX}"</span>
+                </div>
+              </div>
+              {marginInches && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ padding: "2px 8px", fontSize: "0.8rem", marginTop: 6 }}
+                  onClick={() => setMarginInches("")}
+                >
+                  Reset to "Let AI determine"
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="two-col">

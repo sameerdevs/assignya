@@ -19,6 +19,10 @@ export const env = {
   // extraction) where prose quality doesn't matter — the main model is
   // reserved for actual section drafting, where it does.
   openaiPlanningModel: process.env.OPENAI_PLANNING_MODEL || "gpt-4o-mini",
+  // web_search_options is only accepted by OpenAI's dedicated search-preview
+  // models — general chat models (including the ones above) reject it with
+  // a 400. Only used for generation/sourceCitations.js's webSearch calls.
+  openaiSearchModel: process.env.OPENAI_SEARCH_MODEL || "gpt-4o-mini-search-preview",
 
   geminiApiKey: process.env.GEMINI_API_KEY,
   // "preview" models can have tighter rate limits than stable releases —

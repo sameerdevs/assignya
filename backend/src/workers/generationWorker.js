@@ -1,8 +1,19 @@
 import { Worker } from "bullmq";
 import { connection, GENERATION_QUEUE_NAME } from "../services/queue.js";
 import { pool } from "../db/pool.js";
-import { generateDraft } from "../services/draftGeneration.js";
+import { runGenerationPipeline } from "../services/generation/pipeline.js";
 import { extractFormattingSpec } from "../services/formattingSpecExtraction.js";
+
+// Fallback when a job predates the min/max word-band override (or a caller
+// only ever sent a single target) — spreads a ±15% band around whatever
+// single target is available, or the extraction default if none is.
+function resolveWordBand(overrides, formattingSpec) {
+  if (Number.isFinite(overrides.target_word_count_min) && Number.isFinite(overrides.target_word_count_max)) {
+    return { wordMin: overrides.target_word_count_min, wordMax: overrides.target_word_count_max };
+  }
+  const target = overrides.target_word_count || formattingSpec?.target_word_count || 1800;
+  return { wordMin: Math.round(target * 0.85), wordMax: Math.round(target * 1.15) };
+}
 
 async function processJob(job) {
   const { jobId, sectionInstruction, previousDraft } = job.data;
@@ -31,16 +42,21 @@ async function processJob(job) {
     // different level than their profile default for a specific project.
     const overrides = genJob.manual_overrides || {};
     const academicLevel = overrides.academic_level || userResult.rows[0]?.academic_level || null;
+    // Structural fields from the Generate form's dropdowns — these steer
+    // the assignment-type template and prompt (see generation/generate.js).
+    const subject = overrides.subject || null;
+    const assignmentType = overrides.assignment_type || null;
+    const thesisAngle = overrides.thesis_angle || null;
+    const numberOfSources = overrides.number_of_sources || null;
 
     // Extract once per job and cache — this is what turns "the guidelines
-    // say 7-10 pages, Times New Roman 12pt" from prose the renderer can't
-    // see into a concrete word-count target and font/size the renderer
-    // actually applies. Reused across regenerations of the same job so we
-    // don't re-run this extraction (and its cost) on every tone tweak.
-    //
-    // Explicit overrides from the Generate form's structured dropdowns win
-    // over whatever extraction inferred from prose guidelines — a dropdown
-    // selection is authoritative, an LLM's reading of a PDF is a guess.
+    // say Times New Roman 12pt" from prose the renderer can't see into
+    // concrete font/size the renderer actually applies. Reused across
+    // regenerations of the same job so we don't re-run this extraction (and
+    // its cost) on every tone tweak. Explicit overrides from the Generate
+    // form's structured dropdowns win over whatever extraction inferred
+    // from prose guidelines — a dropdown selection is authoritative, an
+    // LLM's reading of free text is a guess.
     let formattingSpec = genJob.formatting_spec;
     if (!formattingSpec) {
       const extracted = await extractFormattingSpec(genJob.formatting_guidelines, academicLevel);
@@ -52,23 +68,33 @@ async function processJob(job) {
       ]);
     }
 
-    const draftMarkdown = await generateDraft({
+    const { wordMin, wordMax } = resolveWordBand(overrides, formattingSpec);
+
+    const { markdown, meta } = await runGenerationPipeline({
+      jobId,
       taskBrief: genJob.task_brief,
-      formattingGuidelines: genJob.formatting_guidelines,
-      referenceSample: genJob.reference_sample,
+      subject,
+      assignmentType,
+      thesisAngle,
+      academicLevel,
       toneValue: genJob.tone_value,
       styleProfile,
-      academicLevel,
-      formattingSpec,
+      wordMin,
+      wordMax,
+      citationStyle: formattingSpec?.citation_style,
+      numberOfSources,
+      knownSources: genJob.known_sources,
       sectionInstruction,
       previousDraft,
     });
 
     // Lands in awaiting_review — never auto-advances to done. The user must
     // land on the Review/Edit screen and take an explicit export action.
+    // generation_meta persists validation/repair history (see pipeline.js)
+    // for later tuning and to drive the Review page's manual-review banner.
     await pool.query(
-      `UPDATE generation_jobs SET status = 'awaiting_review', draft_content = $1 WHERE id = $2`,
-      [draftMarkdown, jobId]
+      `UPDATE generation_jobs SET status = 'awaiting_review', draft_content = $1, generation_meta = $2 WHERE id = $3`,
+      [markdown, JSON.stringify(meta), jobId]
     );
   } catch (err) {
     console.error(`Generation failed for job ${jobId}:`, err);

@@ -52,9 +52,10 @@ const LINE_GAP_MULTIPLIER = { single: 0.3, "1.5": 0.6, double: 0.9 };
 function resolvePdfFormatting(spec) {
   const { regular, bold } = resolvePdfFont(spec?.font_family);
   const fontSize = spec?.font_size_pt || 12;
+  const headingFontSize = spec?.heading_font_size_pt || fontSize + 4;
   const lineGap = Math.round(fontSize * (LINE_GAP_MULTIPLIER[spec?.line_spacing] || LINE_GAP_MULTIPLIER.double));
   const margin = Math.round((spec?.margin_inches || 1) * 72);
-  return { regularFont: regular, boldFont: bold, fontSize, lineGap, margin };
+  return { regularFont: regular, boldFont: bold, fontSize, headingFontSize, lineGap, margin };
 }
 
 /**
@@ -70,7 +71,7 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
-  const { regularFont, boldFont, fontSize, lineGap, margin } = resolvePdfFormatting(formattingSpec);
+  const { regularFont, boldFont, fontSize, headingFontSize, lineGap, margin } = resolvePdfFormatting(formattingSpec);
 
   const doc = new PDFDocument({ margin, bufferPages: true });
   const stream = doc.pipe((await import("node:fs")).createWriteStream(outputPath));
@@ -117,7 +118,7 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
       doc
         .moveDown(0.5)
         .font(boldFont)
-        .fontSize(Math.max(fontSize + 6 - block.level, fontSize))
+        .fontSize(Math.max(headingFontSize + 2 - block.level, fontSize))
         .text(block.text);
       doc.font(regularFont).fontSize(fontSize);
       continue;

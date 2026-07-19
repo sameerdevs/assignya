@@ -32,9 +32,14 @@ function resolveFormatting(spec) {
   const fontFamily = spec?.font_family || "Times New Roman";
   const fontSizePt = spec?.font_size_pt || 12;
   const baseSize = Math.round(fontSizePt * 2); // half-points
+  // Headings default to 4pt above body size (the old fixed offset) when no
+  // heading size was explicitly chosen, so unset stays visually consistent
+  // with the pre-split behavior.
+  const headingSizePt = spec?.heading_font_size_pt || fontSizePt + 4;
+  const headingBaseSize = Math.round(headingSizePt * 2); // half-points
   const lineSpacing = LINE_SPACING_VALUES[spec?.line_spacing] || LINE_SPACING_VALUES.double;
   const marginTwips = Math.round((spec?.margin_inches || 1) * 1440);
-  return { fontFamily, baseSize, lineSpacing, marginTwips };
+  return { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips };
 }
 
 // Word's built-in Heading styles default to a colored, non-bold theme font
@@ -51,14 +56,17 @@ function headingStyleOverride(fontFamily, size, lineSpacing) {
   };
 }
 
-function buildHeadingOverrides(fontFamily, baseSize, lineSpacing) {
+// Anchored on headingBaseSize (the student's chosen heading font size, or
+// body size + 4pt if unset) rather than the body size directly — this is
+// what lets heading size be configured independently of body text size.
+function buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing) {
   return {
-    heading1: headingStyleOverride(fontFamily, baseSize + 8, lineSpacing),
-    heading2: headingStyleOverride(fontFamily, baseSize + 4, lineSpacing),
-    heading3: headingStyleOverride(fontFamily, baseSize + 2, lineSpacing),
-    heading4: headingStyleOverride(fontFamily, baseSize, lineSpacing),
-    heading5: headingStyleOverride(fontFamily, baseSize, lineSpacing),
-    heading6: headingStyleOverride(fontFamily, baseSize, lineSpacing),
+    heading1: headingStyleOverride(fontFamily, headingBaseSize + 4, lineSpacing),
+    heading2: headingStyleOverride(fontFamily, headingBaseSize, lineSpacing),
+    heading3: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 2, 20), lineSpacing),
+    heading4: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 20), lineSpacing),
+    heading5: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 20), lineSpacing),
+    heading6: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 20), lineSpacing),
   };
 }
 
@@ -140,8 +148,8 @@ export async function renderDocx({
   documentTitle,
   formattingSpec,
 }) {
-  const { fontFamily, baseSize, lineSpacing, marginTwips } = resolveFormatting(formattingSpec);
-  const headingOverrides = buildHeadingOverrides(fontFamily, baseSize, lineSpacing);
+  const { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips } = resolveFormatting(formattingSpec);
+  const headingOverrides = buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing);
 
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks } = extractTitle(allBlocks);

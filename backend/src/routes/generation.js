@@ -1,21 +1,16 @@
 import { Router } from "express";
-import multer from "multer";
-import path from "node:path";
-import fs from "node:fs/promises";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
-import { parseUploadToText } from "../utils/parseUpload.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
 
-const upload = multer({
-  dest: path.resolve("uploads"),
-  limits: { fileSize: 10 * 1024 * 1024 },
-});
-
 const ALLOWED_OUTPUT_FORMATS = new Set(["docx", "pdf"]);
+const TASK_BRIEF_MIN = 100;
+const TASK_BRIEF_MAX = 1500;
+const NUMBER_OF_SOURCES_OPTIONS = new Set(["0", "3", "5", "8+"]);
+const KNOWN_SOURCES_MAX = 5000;
 
 // List jobs for the dashboard.
 generationRouter.get("/", async (req, res, next) => {
@@ -45,131 +40,126 @@ generationRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-// Parses a set of uploaded files and joins them into one block of text,
-// each labeled with its original filename so the model (and a human
-// re-reading the combined text) can tell where each excerpt came from.
-// multer writes uploads to disk regardless of outcome, so this also deletes
-// each temp file once it's been parsed — otherwise they'd accumulate on
-// every generation request indefinitely.
-async function parseAndJoinFiles(files) {
-  if (!files?.length) return "";
-  const parsed = await Promise.all(
-    files.map(async (file) => {
-      try {
-        const text = await parseUploadToText(file);
-        return `--- ${file.originalname} ---\n${text}`;
-      } finally {
-        await fs.unlink(file.path).catch(() => {});
-      }
-    })
-  );
-  return parsed.join("\n\n");
-}
+// Create + enqueue a new generation job. The task description is a bounded
+// free-text field (100-1500 chars) — structure (subject, assignment type,
+// length, formatting) comes from dropdowns instead of a PDF/docx upload, so
+// the model isn't left to reconcile unstructured document text against
+// prose guidelines.
+generationRouter.post("/", async (req, res, next) => {
+  try {
+    const {
+      title,
+      taskBrief,
+      formattingGuidelines,
+      outputFormat,
+      toneValue,
+      subject,
+      assignmentType,
+      thesisAngle,
+      numberOfSources,
+      knownSources,
+      targetWordCount,
+      targetWordCountMin,
+      targetWordCountMax,
+      citationStyle,
+      academicLevel,
+      fontFamily,
+      fontSizePt,
+      headingFontSizePt,
+      lineSpacing,
+      marginInches,
+    } = req.body;
+    const format = outputFormat || "docx";
 
-// Create + enqueue a new generation job. Both the task brief and the
-// formatting guidelines may be free text and/or multiple uploaded
-// .docx/.pdf/.txt files (each parsed and appended to its respective field).
-generationRouter.post(
-  "/",
-  upload.fields([
-    { name: "briefFile", maxCount: 5 },
-    { name: "guidelinesFile", maxCount: 5 },
-    { name: "sampleFile", maxCount: 3 },
-  ]),
-  async (req, res, next) => {
-    try {
-      const {
-        title,
-        taskBrief,
-        formattingGuidelines,
-        outputFormat,
-        toneValue,
-        targetWordCount,
-        citationStyle,
-        academicLevel,
-        fontFamily,
-        fontSizePt,
-        lineSpacing,
-        marginInches,
-      } = req.body;
-      const format = outputFormat || "docx";
-
-      if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
-        return res.status(400).json({ error: "outputFormat must be 'docx' or 'pdf'." });
-      }
-
-      const briefFiles = req.files?.briefFile || [];
-      const guidelinesFiles = req.files?.guidelinesFile || [];
-      const sampleFiles = req.files?.sampleFile || [];
-
-      const parsedBriefFiles = await parseAndJoinFiles(briefFiles);
-      const combinedBrief = [taskBrief, parsedBriefFiles].filter(Boolean).join("\n\n");
-      if (!combinedBrief.trim()) {
-        return res.status(400).json({
-          error: "Provide a task brief as text and/or an uploaded file.",
-        });
-      }
-
-      const parsedGuidelinesFiles = await parseAndJoinFiles(guidelinesFiles);
-      const combinedGuidelines = [formattingGuidelines, parsedGuidelinesFiles]
-        .filter(Boolean)
-        .join("\n\n");
-
-      // Optional reference sample — used by the model purely as a
-      // structural/formatting inspiration, never as content to copy.
-      const referenceSample = await parseAndJoinFiles(sampleFiles);
-
-      const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
-
-      // Explicit, authoritative overrides from the Generate form's structured
-      // fields (as opposed to values the LLM has to infer from prose
-      // guidelines). These win over whatever formattingSpecExtraction.js
-      // would otherwise guess — see generationWorker.js, where they're
-      // merged in after extraction.
-      const manualOverrides = {};
-      if (Number.isFinite(Number(targetWordCount)) && Number(targetWordCount) > 0) {
-        manualOverrides.target_word_count = Number(targetWordCount);
-      }
-      if (citationStyle?.trim()) manualOverrides.citation_style = citationStyle.trim();
-      if (fontFamily?.trim()) manualOverrides.font_family = fontFamily.trim();
-      if (Number.isFinite(Number(fontSizePt)) && Number(fontSizePt) > 0) {
-        manualOverrides.font_size_pt = Number(fontSizePt);
-      }
-      if (["single", "1.5", "double"].includes(lineSpacing)) manualOverrides.line_spacing = lineSpacing;
-      if (Number.isFinite(Number(marginInches)) && Number(marginInches) > 0) {
-        manualOverrides.margin_inches = Number(marginInches);
-      }
-      // Not a formattingSpec field — a per-project override of the
-      // account-level academic_level, used directly by the outline/draft
-      // steps (see generationWorker.js).
-      if (academicLevel?.trim()) manualOverrides.academic_level = academicLevel.trim();
-
-      const result = await pool.query(
-        `INSERT INTO generation_jobs
-           (user_id, title, task_brief, formatting_guidelines, reference_sample, output_format, tone_value, manual_overrides, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued')
-         RETURNING *`,
-        [
-          req.userId,
-          title?.trim() || null,
-          combinedBrief,
-          combinedGuidelines || null,
-          referenceSample || null,
-          format,
-          tone,
-          JSON.stringify(manualOverrides),
-        ]
-      );
-      const job = result.rows[0];
-
-      await generationQueue.add("generate-draft", { jobId: job.id });
-
-      res.status(201).json({ job });
-    } catch (err) {
-      next(err);
+    if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
+      return res.status(400).json({ error: "outputFormat must be 'docx' or 'pdf'." });
     }
+
+    const trimmedBrief = (taskBrief || "").trim();
+    if (trimmedBrief.length < TASK_BRIEF_MIN || trimmedBrief.length > TASK_BRIEF_MAX) {
+      return res.status(400).json({
+        error: `Task description must be between ${TASK_BRIEF_MIN} and ${TASK_BRIEF_MAX} characters.`,
+      });
+    }
+
+    const trimmedKnownSources = (knownSources || "").trim().slice(0, KNOWN_SOURCES_MAX) || null;
+
+    const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : 4;
+
+    // Explicit, authoritative overrides from the Generate form's structured
+    // fields (as opposed to values the LLM has to infer from prose
+    // guidelines). These win over whatever formattingSpecExtraction.js
+    // would otherwise guess — see generationWorker.js, where they're
+    // merged in after extraction.
+    const manualOverrides = {};
+    // Prefer an explicit min/max band (matches the length dropdown's
+    // page-range semantics — see Generate.jsx) over a single midpoint value.
+    if (
+      Number.isFinite(Number(targetWordCountMin)) &&
+      Number.isFinite(Number(targetWordCountMax)) &&
+      Number(targetWordCountMin) > 0 &&
+      Number(targetWordCountMax) >= Number(targetWordCountMin)
+    ) {
+      manualOverrides.target_word_count_min = Number(targetWordCountMin);
+      manualOverrides.target_word_count_max = Number(targetWordCountMax);
+      // Also set the single-value field for the Review page's "Detected
+      // Formatting" panel, which only knows about formattingSpec.target_word_count
+      // (a display-only concept, separate from the min/max band the
+      // generation pipeline actually validates against).
+      manualOverrides.target_word_count = Math.round((Number(targetWordCountMin) + Number(targetWordCountMax)) / 2);
+    } else if (Number.isFinite(Number(targetWordCount)) && Number(targetWordCount) > 0) {
+      manualOverrides.target_word_count = Number(targetWordCount);
+    }
+    if (citationStyle?.trim()) manualOverrides.citation_style = citationStyle.trim();
+    if (fontFamily?.trim()) manualOverrides.font_family = fontFamily.trim();
+    if (Number.isFinite(Number(fontSizePt)) && Number(fontSizePt) > 0) {
+      manualOverrides.font_size_pt = Number(fontSizePt);
+    }
+    if (Number.isFinite(Number(headingFontSizePt)) && Number(headingFontSizePt) > 0) {
+      manualOverrides.heading_font_size_pt = Number(headingFontSizePt);
+    }
+    if (["single", "1.5", "double"].includes(lineSpacing)) manualOverrides.line_spacing = lineSpacing;
+    if (Number.isFinite(Number(marginInches)) && Number(marginInches) > 0) {
+      manualOverrides.margin_inches = Number(marginInches);
+    }
+    // Not formattingSpec fields — used directly by the outline/draft steps
+    // to steer document structure and vocabulary (see generationWorker.js).
+    if (academicLevel?.trim()) manualOverrides.academic_level = academicLevel.trim();
+    if (subject?.trim()) manualOverrides.subject = subject.trim();
+    if (assignmentType?.trim()) manualOverrides.assignment_type = assignmentType.trim();
+    if (thesisAngle?.trim()) manualOverrides.thesis_angle = thesisAngle.trim();
+    // Controls citation *formatting density* only — there is no retrieval
+    // step, so this is never treated as a request for real, verified
+    // sources (the form surfaces that caveat directly to the student).
+    if (NUMBER_OF_SOURCES_OPTIONS.has(numberOfSources)) {
+      manualOverrides.number_of_sources = numberOfSources;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO generation_jobs
+         (user_id, title, task_brief, formatting_guidelines, known_sources, output_format, tone_value, manual_overrides, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued')
+       RETURNING *`,
+      [
+        req.userId,
+        title?.trim() || null,
+        trimmedBrief,
+        formattingGuidelines?.trim() || null,
+        trimmedKnownSources,
+        format,
+        tone,
+        JSON.stringify(manualOverrides),
+      ]
+    );
+    const job = result.rows[0];
+
+    await generationQueue.add("generate-draft", { jobId: job.id });
+
+    res.status(201).json({ job });
+  } catch (err) {
+    next(err);
   }
-);
+});
 
 // Re-run generation with an adjusted tone from the review screen. This
 // re-queues the job for a fresh draft; it does NOT skip the review step —

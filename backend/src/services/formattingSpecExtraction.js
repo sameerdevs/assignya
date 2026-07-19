@@ -76,6 +76,7 @@ export async function extractFormattingSpec(guidelinesText, academicLevel) {
       prompt: `Student's academic level: ${academicLevel || "not specified"}\n\nFormatting guidelines:\n${guidelinesText}`,
       maxTokens: 600,
       tier: "planning",
+      jsonMode: true,
     });
 
     const jsonStart = raw.indexOf("{");

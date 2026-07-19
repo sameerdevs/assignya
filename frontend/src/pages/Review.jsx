@@ -125,6 +125,12 @@ export default function Review() {
         </div>
 
         {error && <div className="error-banner">{error}</div>}
+        {job.generation_meta?.flaggedForReview && (
+          <div className="warning-banner">
+            This draft didn't fully pass automated checks after a few attempts and needs a closer
+            look before you rely on it: {job.generation_meta.flagReason || "see generation details for specifics."}
+          </div>
+        )}
 
         <div className="review-layout">
           <div className="card card-padded">

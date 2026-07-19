@@ -3,8 +3,8 @@ import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
 
 // Draft generation asks for up to ~8-12k output tokens (see
-// draftGeneration.js) — a preview-tier model genuinely takes well over 30s
-// to produce that much prose, so the timeout has to cover the largest
+// generation/generate.js) — a preview-tier model genuinely takes well over
+// 30s to produce that much prose, so the timeout has to cover the largest
 // legitimate call, not just the small style-extraction one (~500 tokens).
 const REQUEST_TIMEOUT_MS = 120000;
 
@@ -40,14 +40,32 @@ function getGeminiClient() {
 // Callers ask for a "tier" (main prose vs cheap planning), never a raw model
 // string — this is what lets LLM_PROVIDER be swapped in one place (env.js)
 // to compare OpenAI vs Gemini output without touching any calling code.
-function resolveModel(tier) {
+// `webSearch` overrides tier entirely on the OpenAI side: web_search_options
+// is only accepted by dedicated search-preview models, not the general chat
+// models used for tier: "main"/"planning" — Gemini has no such restriction,
+// googleSearch works on whatever model was already going to be used.
+function resolveModel(tier, webSearch) {
   if (env.llmProvider === "gemini") {
     return tier === "planning" ? env.geminiPlanningModel : env.geminiModel;
   }
+  if (webSearch) return env.openaiSearchModel;
   return tier === "planning" ? env.openaiPlanningModel : env.openaiModel;
 }
 
-async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort }) {
+// Pulls URL citations out of a web-search-augmented OpenAI response. Chat
+// Completions' `web_search_options` (unlike the separate Responses API)
+// doesn't return structured annotations — the model just cites URLs in its
+// own prose — so this is a best-effort text scrape, not a guaranteed
+// structural extraction the way the Gemini path below is. Deliberately kept
+// simple: source of truth for "is this a real source" is still the URL
+// itself being resolvable, which sourceCitations.js's caller is responsible
+// for treating as weaker evidence than Gemini's grounding metadata.
+function extractOpenAICitations(text) {
+  const urls = text.match(/https?:\/\/[^\s)\]"'<>]+/g) || [];
+  return [...new Set(urls)].map((url) => ({ url, title: null }));
+}
+
+async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }) {
   const openai = getOpenAIClient();
   if (!openai) {
     throw new Error(
@@ -58,22 +76,28 @@ async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningE
   // GPT-5.5 (and other reasoning-capable models) spend part of
   // max_completion_tokens on hidden reasoning tokens before producing
   // visible output — reasoning_effort keeps that in check for
-  // straightforward drafting tasks. See draftGeneration.js for the fuller
-  // explanation and the empty-response retry that backstops this.
+  // straightforward drafting tasks. See generation/generate.js for the
+  // fuller explanation and the empty-response retry that backstops this.
   const response = await openai.chat.completions.create({
     model,
     max_completion_tokens: maxTokens,
     ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+    ...(schema ? { response_format: schema } : jsonMode ? { response_format: { type: "json_object" } } : {}),
+    ...(webSearch ? { web_search_options: { search_context_size: "medium" } } : {}),
     messages: [
       { role: "system", content: system },
       { role: "user", content: prompt },
     ],
   });
 
-  return response.choices[0]?.message?.content || "";
+  const text = response.choices[0]?.message?.content || "";
+  if (webSearch) {
+    return { text, citations: extractOpenAICitations(text) };
+  }
+  return text;
 }
 
-async function completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort }) {
+async function completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }) {
   const gemini = getGeminiClient();
   if (!gemini) {
     throw new Error(
@@ -93,13 +117,35 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
       config: {
         systemInstruction: system,
         maxOutputTokens: maxTokens,
+        // Constrains decoding to always produce syntactically valid JSON —
+        // Gemini (Flash especially) otherwise occasionally emits an
+        // unescaped quote/newline inside a string value that a free-text
+        // JSON.parse chokes on. This eliminates that failure class instead
+        // of hoping a stricter prompt fixes it. `schema` additionally
+        // constrains the actual shape, not just "is valid JSON".
+        ...(schema
+          ? { responseMimeType: "application/json", responseSchema: schema }
+          : jsonMode
+            ? { responseMimeType: "application/json" }
+            : {}),
+        ...(webSearch ? { tools: [{ googleSearch: {} }] } : {}),
         ...(lowEffort ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     }),
     "Gemini request"
   );
 
-  return response.text || "";
+  const text = response.text || "";
+  if (webSearch) {
+    // Structural, provider-verified source list — each chunk is a page
+    // Gemini actually retrieved, unlike the OpenAI path's text-scraped URLs.
+    const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const citations = chunks
+      .filter((c) => c.web?.uri)
+      .map((c) => ({ url: c.web.uri, title: c.web.title || null }));
+    return { text, citations };
+  }
+  return text;
 }
 
 /**
@@ -107,11 +153,34 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
  * active provider's API key isn't configured, so callers (jobs) can mark
  * themselves `failed` with a clear error rather than silently producing
  * placeholder content.
+ *
+ * - `jsonMode: true` asks the provider to constrain decoding to valid JSON
+ *   (any shape) rather than relying on the model to freeform its way to
+ *   syntactically correct output.
+ * - `schema` (from generation/schema.js's toOpenAISchema()/toGeminiSchema())
+ *   goes further and constrains the actual output shape, not just validity —
+ *   pass one or the other, not both; `schema` takes precedence if both are set.
+ * - `webSearch: true` enables each provider's built-in web search/grounding
+ *   tool and changes the return value from a plain string to
+ *   `{ text, citations: [{ url, title }] }`. Only meant for
+ *   generation/sourceCitations.js — combining this with `schema` in the same
+ *   call isn't something either provider's docs confirm works reliably, so
+ *   source-gathering and structured content generation are kept as separate
+ *   calls rather than combined here.
  */
-export async function completeText({ system, prompt, maxTokens = 4000, tier = "main", reasoningEffort }) {
-  const model = resolveModel(tier);
+export async function completeText({
+  system,
+  prompt,
+  maxTokens = 4000,
+  tier = "main",
+  reasoningEffort,
+  jsonMode = false,
+  schema,
+  webSearch = false,
+}) {
+  const model = resolveModel(tier, webSearch);
   if (env.llmProvider === "gemini") {
-    return completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort });
+    return completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch });
   }
-  return completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort });
+  return completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch });
 }

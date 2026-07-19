@@ -1,0 +1,125 @@
+import { sourceCitations } from "./sourceCitations.js";
+import { generate } from "./generate.js";
+import { validate } from "./validate.js";
+import { repair } from "./repair.js";
+import { renderToMarkdown } from "./render.js";
+import { getAssignmentTemplate } from "./assignmentTemplates.js";
+
+const MAX_ATTEMPTS = 3;
+
+// Scores an attempt by how far it is from passing — fewer error-level
+// failures is better, warn-level failures (currently just short sections)
+// are a tiebreaker only. Used to pick the best attempt if all 3 still fail.
+function scoreAttempt(failures) {
+  const errors = failures.filter((f) => f.severity === "error").length;
+  const warns = failures.filter((f) => f.severity === "warn").length;
+  return errors * 100 + warns;
+}
+
+function summarizeFailures(failures) {
+  return failures.map((f) => f.message).join(" ");
+}
+
+/**
+ * Orchestrates generate -> validate -> repair (capped at MAX_ATTEMPTS total
+ * attempts, including the first generate() call) -> render. Never throws
+ * for validation failures alone — if every attempt still fails, the
+ * best-scoring one is kept and flagged for manual review rather than
+ * failing the job outright (matches the spec: "return the best attempt with
+ * a flag for manual review rather than looping indefinitely").
+ */
+export async function runGenerationPipeline({
+  jobId,
+  taskBrief,
+  subject,
+  assignmentType,
+  thesisAngle,
+  academicLevel,
+  toneValue,
+  styleProfile,
+  wordMin,
+  wordMax,
+  citationStyle,
+  numberOfSources,
+  knownSources,
+  sectionInstruction,
+  previousDraft,
+}) {
+  const assignmentTemplate = getAssignmentTemplate(assignmentType);
+
+  const { citations: sourcePool, usedSearch } = await sourceCitations({
+    knownSources,
+    numberOfSources,
+    citationStyle,
+    subject,
+    taskBrief,
+  });
+
+  const context = {
+    taskBrief,
+    subject,
+    assignmentType,
+    thesisAngle,
+    academicLevel,
+    toneValue,
+    styleProfile,
+    wordMin,
+    wordMax,
+    sourcePool,
+    sectionInstruction,
+    previousDraft,
+  };
+
+  const attempts = [];
+  let draft = await generate(context);
+  let result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool });
+  attempts.push({ attemptNumber: 1, failures: result.failures, timestamp: new Date().toISOString() });
+
+  let best = { draft, failures: result.failures, score: scoreAttempt(result.failures) };
+
+  let attemptNumber = 1;
+  while (!result.valid && attemptNumber < MAX_ATTEMPTS) {
+    attemptNumber += 1;
+    const errorFailures = result.failures.filter((f) => f.severity === "error");
+    console.warn(
+      `[generation ${jobId || "?"}] attempt ${attemptNumber - 1} failed validation (${errorFailures.length} error(s)): ${summarizeFailures(errorFailures)} — retrying (attempt ${attemptNumber}/${MAX_ATTEMPTS}).`
+    );
+
+    draft = await repair({
+      draft,
+      failures: errorFailures,
+      sourcePool,
+      wordMin,
+      wordMax,
+      citationStyle,
+    });
+    result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool });
+    attempts.push({ attemptNumber, failures: result.failures, timestamp: new Date().toISOString() });
+
+    const score = scoreAttempt(result.failures);
+    if (score < best.score) {
+      best = { draft, failures: result.failures, score };
+    }
+  }
+
+  const finalValid = best.score === 0 || best.failures.every((f) => f.severity !== "error");
+  const flaggedForReview = !finalValid;
+  if (flaggedForReview) {
+    console.warn(
+      `[generation ${jobId || "?"}] exhausted ${MAX_ATTEMPTS} attempts, still failing — keeping best attempt and flagging for manual review: ${summarizeFailures(best.failures.filter((f) => f.severity === "error"))}`
+    );
+  }
+
+  const markdown = renderToMarkdown(best.draft);
+
+  return {
+    markdown,
+    meta: {
+      attempts,
+      flaggedForReview,
+      flagReason: flaggedForReview ? summarizeFailures(best.failures.filter((f) => f.severity === "error")) : null,
+      sourcePool,
+      usedSearch,
+    },
+  };
+}

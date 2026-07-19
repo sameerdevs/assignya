@@ -56,7 +56,7 @@ export const api = {
 
   listJobs: () => request("/jobs"),
   getJob: (id) => request(`/jobs/${id}`),
-  createJob: (formData) => request("/jobs", { method: "POST", body: formData, isForm: true }),
+  createJob: (payload) => request("/jobs", { method: "POST", body: payload }),
   regenerateJob: (id, payload) => request(`/jobs/${id}/regenerate`, { method: "POST", body: payload }),
 
   updateDraft: (id, draftContent) =>

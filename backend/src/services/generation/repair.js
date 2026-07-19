@@ -1,0 +1,80 @@
+import { completeText } from "../llmClient.js";
+import { toOpenAISchema, toGeminiSchema } from "./schema.js";
+import { wordCount } from "./generate.js";
+import { env } from "../../config/env.js";
+
+function providerSchema() {
+  return env.llmProvider === "gemini" ? toGeminiSchema() : toOpenAISchema();
+}
+
+const REPAIR_SYSTEM_PROMPT = `You are correcting a previous draft that failed specific, named validation
+checks. Return the FULL corrected document as a single structured response
+matching the given schema — not a diff, not just the fixed part. Keep
+everything that wasn't flagged as-is; only change what's needed to resolve
+the listed issues. Do not introduce new problems while fixing the named ones
+(e.g. don't blow past the word count band while expanding a short section).`;
+
+function describeFailure(f) {
+  return `- ${f.code}: ${f.message}`;
+}
+
+function buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle }) {
+  const currentDraftSummary = draft.sections
+    .map((s) => `## ${s.heading}\n${s.content}`)
+    .join("\n\n");
+
+  return `The previous draft failed these specific checks:
+${failures.map(describeFailure).join("\n")}
+
+Target word band: ${wordMin}-${wordMax} words. Current total: ${draft.total_word_count}.
+Citation style: ${citationStyle || "None"}.
+${sourcePool?.length ? `Allowed sources (cite ONLY from this list, using the exact url/title as source_url):\n${sourcePool.map((s, i) => `${i + 1}. ${s.title}${s.url ? ` (${s.url})` : ""}`).join("\n")}` : "No source material was provided — the citations array must be empty."}
+
+Previous draft:
+${currentDraftSummary}
+
+Return the corrected full document.`;
+}
+
+/**
+ * Re-requests a corrected draft, naming the specific validate.js failures
+ * rather than asking the model to "try again" blind. Only called for
+ * error-severity failures — pipeline.js decides when to stop retrying.
+ */
+export async function repair({ draft, failures, sourcePool, wordMin, wordMax, citationStyle }) {
+  const prompt = buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle });
+  const maxTokens = Math.min(Math.max(Math.ceil(draft.total_word_count * 4.5), 2000), 14000);
+
+  const raw = await completeText({
+    system: REPAIR_SYSTEM_PROMPT,
+    prompt,
+    maxTokens,
+    tier: "main",
+    schema: providerSchema(),
+    reasoningEffort: "low",
+  });
+
+  const cleaned = raw.replace(/```json|```/g, "");
+  const jsonStart = cleaned.indexOf("{");
+  const jsonEnd = cleaned.lastIndexOf("}");
+  if (jsonStart === -1 || jsonEnd === -1) {
+    throw new Error("Repair generation did not return parseable JSON.");
+  }
+  const parsed = JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
+
+  const sections = (Array.isArray(parsed.sections) ? parsed.sections : [])
+    .map((s) => ({
+      heading: String(s?.heading || "").trim() || "Untitled section",
+      content: String(s?.content || "").trim(),
+    }))
+    .filter((s) => s.content);
+  const citations = (Array.isArray(parsed.citations) ? parsed.citations : [])
+    .filter((c) => c && typeof c.text === "string" && c.text.trim())
+    .map((c) => ({ text: c.text.trim(), source_url: c.source_url || null }));
+
+  return {
+    sections,
+    total_word_count: sections.reduce((sum, s) => sum + wordCount(s.content || ""), 0),
+    citations,
+  };
+}
