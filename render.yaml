@@ -26,7 +26,7 @@ services:
       # No redeploy needed beyond the automatic one Render triggers on any
       # env var change.
       - key: LLM_PROVIDER
-        value: openai
+        value: gemini
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL

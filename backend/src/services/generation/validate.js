@@ -45,10 +45,16 @@ export function validate(draft, { wordMin, wordMax, assignmentTemplate, citation
 
   // A selected outline is an exact plan (student-approved) — check against
   // its actual section count, not the generic assignment-type range that
-  // guided the outline options in the first place.
+  // guided the outline options in the first place. +1 accounts for
+  // draft.sections[0], which is always the dedicated title/opening slot
+  // (see schema.js) and isn't one of the outline's own numbered sections —
+  // without this offset, a validator requiring an exact N-section match
+  // forces the model to fold the outline's real section 1 into the title
+  // slot to pass, corrupting both the title and the numbering of every
+  // section after it.
   const sectionCount = draft.sections.length;
   const { min: minSections, max: maxSections } = selectedOutline
-    ? { min: selectedOutline.sections.length, max: selectedOutline.sections.length }
+    ? { min: selectedOutline.sections.length + 1, max: selectedOutline.sections.length + 1 }
     : assignmentTemplate.expectedSections;
   if (sectionCount < minSections || sectionCount > maxSections) {
     failures.push({

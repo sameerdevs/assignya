@@ -15,7 +15,11 @@ propose exactly 3 genuinely different, well-reasoned outline options — not
 outline (1., 1.1, 1.2, 2., ...) a student could immediately recognize as a
 real, usable plan for their assignment. Do not write any body prose — only
 section/subsection headings and a one-sentence description of what each
-covers.`;
+covers. Never include a standalone "Executive Summary" (or "Summary"/
+"Overview") section — start the first numbered section directly with the
+actual topic (e.g. Introduction/Background), not a summary of the document.
+Never use an em dash (—) anywhere in the text — use a comma, colon, or
+parentheses instead.`;
 
 function buildPrompt({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, wordMin, wordMax, template }) {
   return `Task description:

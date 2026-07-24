@@ -49,13 +49,17 @@ function resolvePdfFont(fontFamily) {
 
 const LINE_GAP_MULTIPLIER = { single: 0.3, "1.5": 0.6, double: 0.9 };
 
+const PDFKIT_ALIGN_VALUES = new Set(["left", "center", "right", "justify"]);
+
 function resolvePdfFormatting(spec) {
   const { regular, bold } = resolvePdfFont(spec?.font_family);
   const fontSize = spec?.font_size_pt || 12;
   const headingFontSize = spec?.heading_font_size_pt || fontSize + 4;
   const lineGap = Math.round(fontSize * (LINE_GAP_MULTIPLIER[spec?.line_spacing] || LINE_GAP_MULTIPLIER.double));
   const margin = Math.round((spec?.margin_inches || 1) * 72);
-  return { regularFont: regular, boldFont: bold, fontSize, headingFontSize, lineGap, margin };
+  const align = PDFKIT_ALIGN_VALUES.has(spec?.alignment) ? spec.alignment : "left";
+  const pageNumbers = spec?.page_numbers !== false;
+  return { regularFont: regular, boldFont: bold, fontSize, headingFontSize, lineGap, margin, align, pageNumbers };
 }
 
 /**
@@ -71,7 +75,8 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
-  const { regularFont, boldFont, fontSize, headingFontSize, lineGap, margin } = resolvePdfFormatting(formattingSpec);
+  const { regularFont, boldFont, fontSize, headingFontSize, lineGap, margin, align, pageNumbers } =
+    resolvePdfFormatting(formattingSpec);
 
   const doc = new PDFDocument({ margin, bufferPages: true });
   const stream = doc.pipe((await import("node:fs")).createWriteStream(outputPath));
@@ -126,12 +131,27 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
     if (block.type === "list") {
       block.items.forEach((item, idx) => {
         const prefix = block.ordered ? `${idx + 1}. ` : "• ";
-        doc.text(prefix + item, { lineGap });
+        doc.text(prefix + item, { lineGap, align });
       });
       continue;
     }
     const plainText = parseInlineRuns(block.text).map((r) => r.text).join("");
-    doc.text(plainText, { lineGap, paragraphGap: 6 });
+    doc.text(plainText, { lineGap, paragraphGap: 6, align });
+  }
+
+  // --- Page numbers (bottom center of every page) ---
+  if (pageNumbers) {
+    const range = doc.bufferedPageRange();
+    for (let i = range.start; i < range.start + range.count; i++) {
+      doc.switchToPage(i);
+      doc
+        .font(regularFont)
+        .fontSize(fontSize - 2)
+        .text(String(i - range.start + 1), 0, doc.page.height - margin / 2, {
+          align: "center",
+          width: doc.page.width,
+        });
+    }
   }
 
   // Go back and fill in the TOC page now that real page numbers are known.

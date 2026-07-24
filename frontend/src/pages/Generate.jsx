@@ -82,6 +82,12 @@ const MARGIN_MIN = 0.5;
 const MARGIN_MAX = 2;
 const MARGIN_STEP = 0.01;
 const MARGIN_DEFAULT = "1";
+const ALIGNMENT_OPTIONS = [
+  { value: "left", label: "Left" },
+  { value: "center", label: "Center" },
+  { value: "right", label: "Right" },
+  { value: "justify", label: "Justify" },
+];
 
 export default function Generate() {
   const navigate = useNavigate();
@@ -115,6 +121,8 @@ export default function Generate() {
   const [headingFontSizePt, setHeadingFontSizePt] = useState("");
   const [lineSpacing, setLineSpacing] = useState("");
   const [marginInches, setMarginInches] = useState("");
+  const [alignment, setAlignment] = useState("left");
+  const [pageNumbers, setPageNumbers] = useState(true);
 
   const lengthOptions = lengthOptionsFor(assignmentType);
 
@@ -167,6 +175,8 @@ export default function Generate() {
       headingFontSizePt: headingFontSizePt || undefined,
       lineSpacing: lineSpacing || undefined,
       marginInches: marginInches || undefined,
+      alignment,
+      pageNumbers,
       selectedOutline: selectedOutline || undefined,
     };
   };
@@ -462,6 +472,32 @@ export default function Generate() {
                   Reset to "Let AI determine"
                 </button>
               )}
+            </div>
+
+            <div className="two-col">
+              <div className="field">
+                <label>Text alignment</label>
+                <select className="select" value={alignment} onChange={(e) => setAlignment(e.target.value)}>
+                  {ALIGNMENT_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Page numbers</label>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                  <input
+                    type="checkbox"
+                    checked={pageNumbers}
+                    onChange={(e) => setPageNumbers(e.target.checked)}
+                  />
+                  <span className="hint" style={{ margin: 0 }}>
+                    Include page numbers at the bottom of each page.
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
 

@@ -4,10 +4,6 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 
-function countWords(text) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
 export default function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();
@@ -21,16 +17,16 @@ export default function Signup() {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const wordCount = countWords(form.aboutYou);
-  const wordCountValid = wordCount >= 150 && wordCount <= 400;
+  const charCount = form.aboutYou.trim().length;
+  const charCountValid = charCount >= 150 && charCount <= 2000;
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    if (!wordCountValid) {
-      setError(`Your "about you" paragraph must be 150-400 words (currently ${wordCount}).`);
+    if (!charCountValid) {
+      setError(`Your "about you" paragraph must be 150-2000 characters (currently ${charCount}).`);
       return;
     }
     setSubmitting(true);
@@ -98,7 +94,7 @@ export default function Signup() {
           </div>
 
           <div className="field">
-            <label>Tell us about your writing (150-400 words)</label>
+            <label>Tell us about your writing (150-2000 characters)</label>
             <textarea
               className="textarea"
               required
@@ -107,8 +103,8 @@ export default function Signup() {
               value={form.aboutYou}
               onChange={update("aboutYou")}
             />
-            <span className="hint" style={{ color: wordCountValid ? undefined : "#c53030" }}>
-              {wordCount} / 150-400 words. We'll analyze this once to build your editable style
+            <span className="hint" style={{ color: charCountValid ? undefined : "#c53030" }}>
+              {charCount} / 150-2000 characters. We'll analyze this once to build your editable style
               profile — you can review and change it anytime in Account settings.
             </span>
           </div>

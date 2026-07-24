@@ -115,6 +115,8 @@ generationRouter.post("/", async (req, res, next) => {
       headingFontSizePt,
       lineSpacing,
       marginInches,
+      alignment,
+      pageNumbers,
     } = req.body;
     const format = outputFormat || "docx";
 
@@ -169,6 +171,12 @@ generationRouter.post("/", async (req, res, next) => {
     if (Number.isFinite(Number(marginInches)) && Number(marginInches) > 0) {
       manualOverrides.margin_inches = Number(marginInches);
     }
+    if (["left", "center", "right", "justify"].includes(alignment)) {
+      manualOverrides.alignment = alignment;
+    }
+    if (pageNumbers === true || pageNumbers === false) {
+      manualOverrides.page_numbers = pageNumbers;
+    }
     // Not formattingSpec fields — used directly by the outline/draft steps
     // to steer document structure and vocabulary (see generationWorker.js).
     if (academicLevel?.trim()) manualOverrides.academic_level = academicLevel.trim();
@@ -180,6 +188,12 @@ generationRouter.post("/", async (req, res, next) => {
     // sources (the form surfaces that caveat directly to the student).
     if (NUMBER_OF_SOURCES_OPTIONS.has(numberOfSources)) {
       manualOverrides.number_of_sources = numberOfSources;
+    } else if (citationStyle?.trim()) {
+      // A citation style was chosen but the source count was left on "Let
+      // AI determine" — that must not silently mean zero sources (and
+      // therefore no References section), so it falls back to a sensible
+      // default instead of being dropped.
+      manualOverrides.number_of_sources = "3";
     }
     // The outline the student picked on the Generate page, if any — locks
     // generate.js's structure to it instead of a generic assignment-type

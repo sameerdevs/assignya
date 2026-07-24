@@ -23,6 +23,43 @@ function withTimeout(promise, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+// Transient provider errors — model temporarily overloaded, rate-limited,
+// or a momentary gateway hiccup — are worth a couple of quick retries
+// instead of failing the whole generation job outright, since they usually
+// clear within seconds. Anything else (bad API key, invalid request) fails
+// immediately since retrying won't help.
+const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+const RETRYABLE_MESSAGE_PATTERN = /UNAVAILABLE|overloaded|high demand|rate.?limit/i;
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 1500;
+
+function isRetryableError(err) {
+  const status = err.status || err.code;
+  if (RETRYABLE_STATUS_CODES.has(Number(status))) return true;
+  return RETRYABLE_MESSAGE_PATTERN.test(err.message || "");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withRetry(fn, label) {
+  let lastErr;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (attempt === MAX_RETRIES || !isRetryableError(err)) throw err;
+      console.warn(
+        `${label} failed with a transient error (attempt ${attempt}/${MAX_RETRIES}): ${err.message} — retrying in ${RETRY_DELAY_MS}ms.`
+      );
+      await sleep(RETRY_DELAY_MS * attempt);
+    }
+  }
+  throw lastErr;
+}
+
 let openaiClient = null;
 function getOpenAIClient() {
   if (!env.openaiApiKey) return null;
@@ -179,8 +216,15 @@ export async function completeText({
   webSearch = false,
 }) {
   const model = resolveModel(tier, webSearch);
+  const label = `${env.llmProvider} request (${model})`;
   if (env.llmProvider === "gemini") {
-    return completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch });
+    return withRetry(
+      () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
+      label
+    );
   }
-  return completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch });
+  return withRetry(
+    () => completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
+    label
+  );
 }

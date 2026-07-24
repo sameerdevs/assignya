@@ -19,9 +19,9 @@ export const ASSIGNMENT_TEMPLATES = {
   },
   Report: {
     expectedSections: { min: 5, max: 9 },
-    sectionScaffold: ["Executive Summary", "Introduction", "Findings/Body sections", "Recommendations", "Conclusion"],
+    sectionScaffold: ["Introduction", "Findings/Body sections", "Recommendations", "Conclusion"],
     promptFragment:
-      "Structure as a formal report: a brief executive summary, an introduction establishing scope and purpose, several findings/body sections organized by theme, a recommendations section, and a conclusion.",
+      "Structure as a formal report: an introduction establishing scope and purpose, several findings/body sections organized by theme, a recommendations section, and a conclusion.",
   },
   "Case Study": {
     expectedSections: { min: 5, max: 8 },

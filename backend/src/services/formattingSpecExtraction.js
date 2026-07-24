@@ -48,6 +48,11 @@ const DEFAULTS = {
   citation_style: "APA",
   target_word_count: 1800,
   required_components: [],
+  // Not extracted from prose guidelines — these are always student-chosen
+  // via the Generate form's manual overrides (see routes/generation.js),
+  // so the default here is just the renderer fallback when unset.
+  alignment: "left",
+  page_numbers: true,
   notes: "Default spec — no guidelines provided or extraction failed.",
 };
 
@@ -99,6 +104,8 @@ export async function extractFormattingSpec(guidelinesText, academicLevel) {
       required_components: Array.isArray(parsed.required_components)
         ? parsed.required_components.filter((c) => typeof c === "string")
         : [],
+      alignment: DEFAULTS.alignment,
+      page_numbers: DEFAULTS.page_numbers,
       notes: typeof parsed.notes === "string" ? parsed.notes : "",
     };
   } catch (err) {

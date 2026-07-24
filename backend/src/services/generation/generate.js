@@ -42,10 +42,13 @@ function formatOutline(selectedOutline) {
 
 function outlineInstruction(selectedOutline) {
   if (!selectedOutline) return null;
+  const n = selectedOutline.sections.length;
   return `The student already approved this exact outline — follow its section headings and order precisely (do not add, remove, merge, or reorder the numbered top-level sections):
 ${formatOutline(selectedOutline)}
 
-For any section listed above that has numbered subsections, you MUST write each one as a literal markdown sub-heading on its own line, in the exact form "### <number> <heading>" (e.g. "### 3.1 Quantitative Approaches"), immediately before that subsection's own content, within that section's content field. Do not skip this — every subsection listed in the outline must appear as its own numbered "###" sub-heading in the output, not just referenced in prose.`;
+For any section listed above that has numbered subsections, you MUST write each one as a literal markdown sub-heading on its own line, in the exact form "### <number> <heading>" (e.g. "### 3.1 Quantitative Approaches"), immediately before that subsection's own content, within that section's content field. Do not skip this — every subsection listed in the outline must appear as its own numbered "###" sub-heading in the output, not just referenced in prose.
+
+CRITICAL — your response's "sections" array must have exactly ${n + 1} entries, not ${n}: entry [0] is ONLY the document's short title (a few words — no body prose, no subsections, and it is NOT one of the ${n} outline sections above and is never numbered). Entry [1] is outline section "1" above, entry [2] is outline section "2", and so on through entry [${n}] = outline section "${n}". Never fold outline section "1"'s actual content into entry [0] — the title is always its own separate, minimal entry.`;
 }
 
 function sourcePoolText(sourcePool) {
@@ -65,7 +68,12 @@ outline. Write real depth in every section — examples, reasoning,
 elaboration — not topic sentences. Do not mention that you are an AI, do not
 describe the document's own formatting (font/margins/spacing are applied
 separately), and do not add a title-page or table-of-contents section —
-those are generated separately by the export system, not part of the body.`;
+those are generated separately by the export system, not part of the body.
+Never include a standalone "Executive Summary" (or "Summary"/"Overview")
+section — start the first section directly with the actual topic
+(e.g. Introduction/Background), not a summary of the document. Never use
+an em dash (—) anywhere in the text — rewrite as a comma, a period into two
+sentences, a colon, or parentheses instead, whichever reads most naturally.`;
 
 function sharedContextBlock({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, toneValue, styleProfile }) {
   return `Task description:

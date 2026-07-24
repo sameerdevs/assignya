@@ -7,10 +7,6 @@ import { extractStyleAttributes } from "../services/styleExtraction.js";
 
 export const authRouter = Router();
 
-function countWords(text) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
 function issueToken(userId) {
   return jwt.sign({ sub: userId }, env.jwtSecret, { expiresIn: "7d" });
 }
@@ -24,10 +20,10 @@ authRouter.post("/signup", async (req, res, next) => {
         error: "name, email, password, and aboutYou are all required.",
       });
     }
-    const wordCount = countWords(aboutYou);
-    if (wordCount < 150 || wordCount > 400) {
+    const charCount = aboutYou.trim().length;
+    if (charCount < 150 || charCount > 2000) {
       return res.status(400).json({
-        error: `The "about you" paragraph must be 150-400 words (got ${wordCount}).`,
+        error: `The "about you" paragraph must be 150-2000 characters (got ${charCount}).`,
       });
     }
     if (password.length < 8) {

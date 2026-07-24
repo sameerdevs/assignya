@@ -6,6 +6,10 @@ import {
   TextRun,
   HeadingLevel,
   AlignmentType,
+  Footer,
+  PageNumber,
+  Bookmark,
+  InternalHyperlink,
 } from "docx";
 import { parseMarkdownBlocks, parseInlineRuns } from "./markdownParser.js";
 
@@ -19,6 +23,12 @@ const HEADING_LEVELS = [
 ];
 
 const LINE_SPACING_VALUES = { single: 240, "1.5": 360, double: 480 };
+const ALIGNMENT_VALUES = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+  justify: AlignmentType.JUSTIFIED,
+};
 
 /**
  * Converts the extracted formatting spec into the concrete values `docx`
@@ -38,7 +48,9 @@ function resolveFormatting(spec) {
   const headingBaseSize = Math.round(headingSizePt * 2); // half-points
   const lineSpacing = LINE_SPACING_VALUES[spec?.line_spacing] || LINE_SPACING_VALUES.double;
   const marginTwips = Math.round((spec?.margin_inches || 1) * 1440);
-  return { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips };
+  const alignment = ALIGNMENT_VALUES[spec?.alignment] || AlignmentType.LEFT;
+  const pageNumbers = spec?.page_numbers !== false;
+  return { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips, alignment, pageNumbers };
 }
 
 // Word's built-in Heading styles default to a colored, non-bold theme font
@@ -125,8 +137,18 @@ function buildCoverPage({ title, studentName, fontFamily, baseSize }) {
 // practice. This builds a static list of the document's actual headings
 // directly (no page numbers, since only a real layout engine can compute
 // those) so it always shows real content regardless of what opens the file.
+// Heading bookmark IDs are keyed by the heading block's position within
+// `blocks` (not just headings) so the TOC's InternalHyperlink anchors and
+// the body's Bookmark markers below always agree on the same id for the
+// same heading, without needing to pass IDs around separately.
+function headingBookmarkId(blockIndex) {
+  return `heading-${blockIndex}`;
+}
+
 function buildTableOfContents(blocks, fontFamily, baseSize, lineSpacing) {
-  const entries = blocks.filter((b) => b.type === "heading" && b.level <= 3);
+  const entries = blocks
+    .map((b, idx) => ({ ...b, idx }))
+    .filter((b) => b.type === "heading" && b.level <= 3);
   const entryParagraphs =
     entries.length > 0
       ? entries.map(
@@ -135,7 +157,18 @@ function buildTableOfContents(blocks, fontFamily, baseSize, lineSpacing) {
               indent: { left: b.level === 3 ? 360 : 0 },
               spacing: { after: 80, line: lineSpacing },
               children: [
-                new TextRun({ text: b.text, font: fontFamily, size: baseSize, bold: b.level === 2 }),
+                new InternalHyperlink({
+                  anchor: headingBookmarkId(b.idx),
+                  children: [
+                    new TextRun({
+                      text: b.text,
+                      font: fontFamily,
+                      size: baseSize,
+                      bold: b.level === 2,
+                      style: "Hyperlink",
+                    }),
+                  ],
+                }),
               ],
             })
         )
@@ -170,7 +203,8 @@ export async function renderDocx({
   documentTitle,
   formattingSpec,
 }) {
-  const { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips } = resolveFormatting(formattingSpec);
+  const { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips, alignment, pageNumbers } =
+    resolveFormatting(formattingSpec);
   const headingOverrides = buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing);
 
   const allBlocks = parseMarkdownBlocks(markdown);
@@ -182,7 +216,9 @@ export async function renderDocx({
       if (block.type === "heading") {
         return new Paragraph({
           heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
-          children: inlineRunsToTextRuns(block.text),
+          children: [
+            new Bookmark({ id: headingBookmarkId(idx), children: inlineRunsToTextRuns(block.text) }),
+          ],
           spacing: { line: lineSpacing },
           pageBreakBefore: idx === 0,
         });
@@ -194,6 +230,7 @@ export async function renderDocx({
               children: inlineRunsToTextRuns(item),
               bullet: block.ordered ? undefined : { level: 0 },
               numbering: block.ordered ? { reference: "default-numbering", level: 0 } : undefined,
+              alignment,
               spacing: { line: lineSpacing },
               pageBreakBefore: idx === 0 && itemIdx === 0,
             })
@@ -201,6 +238,7 @@ export async function renderDocx({
       }
       return new Paragraph({
         children: inlineRunsToTextRuns(block.text),
+        alignment,
         spacing: { line: lineSpacing },
         pageBreakBefore: idx === 0,
       });
@@ -229,6 +267,20 @@ export async function renderDocx({
             margin: { top: marginTwips, bottom: marginTwips, left: marginTwips, right: marginTwips },
           },
         },
+        footers: pageNumbers
+          ? {
+              default: new Footer({
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [
+                      new TextRun({ children: [PageNumber.CURRENT], font: fontFamily, size: baseSize }),
+                    ],
+                  }),
+                ],
+              }),
+            }
+          : undefined,
         children,
       },
     ],

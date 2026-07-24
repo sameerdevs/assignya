@@ -44,7 +44,12 @@ function OutlineColumn({ outline, index, selected, onChoose, submitting }) {
           ))}
         </ol>
       </div>
-      <button className="btn btn-primary btn-block" onClick={onChoose} disabled={submitting}>
+      <button
+        className="btn btn-primary btn-block"
+        style={{ marginTop: "auto" }}
+        onClick={onChoose}
+        disabled={submitting}
+      >
         {submitting && selected ? "Starting generation..." : `Choose Outline ${index + 1}`}
       </button>
     </div>
