@@ -54,4 +54,4 @@ services:
 
 databases:
   - name: draft-assistant-db
-    plan: free
+    plan: basic-256mb
