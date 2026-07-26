@@ -157,14 +157,16 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
   // hit GPT-5.5 (reasoning tokens ate the budget, response truncated empty).
   // Thinking tokens count against maxOutputTokens on Gemini, so the visible
   // content budget the caller asked for needs that reserved on top, not out
-  // of it. 512 turned out too tight for genuinely multi-step structured
-  // generation (a full document's worth of sections/citations) — thinking
-  // would blow past it, spill into the visible-content budget, truncate the
-  // JSON, and trigger requestStructured's retry loop, which redoes the
-  // ENTIRE call at 1.5x the token budget. A few hundred extra reserved
-  // tokens here is far cheaper than paying for a whole retried generation.
+  // of it. 512, then 2048, both turned out too tight — thinkingBudget is
+  // advisory, not a hard cap, on this preview model: observed
+  // thoughtsTokenCount regularly ran 2800-4200+ even with budget: 2048
+  // configured. When thinking overruns the reserved budget it eats into the
+  // visible-content budget, truncates the JSON mid-output, and triggers
+  // requestStructured's retry loop, which redoes the ENTIRE call. A few
+  // thousand extra reserved tokens here is far cheaper than paying for a
+  // whole retried generation.
   const geminiThinkingBudget =
-    isGemini3 && (reasoningEffort === "low" || reasoningEffort === "minimal") ? 2048 : null;
+    isGemini3 && (reasoningEffort === "low" || reasoningEffort === "minimal") ? 6144 : null;
 
   const response = await withTimeout(
     gemini.models.generateContent({
