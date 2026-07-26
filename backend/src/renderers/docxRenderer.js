@@ -10,8 +10,21 @@ import {
   PageNumber,
   Bookmark,
   InternalHyperlink,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  ShadingType,
+  ImageRun,
 } from "docx";
-import { parseMarkdownBlocks, parseInlineRuns } from "./markdownParser.js";
+import { parseMarkdownBlocks, parseInlineRuns, sanitizeVisualBlocks } from "./markdownParser.js";
+import { renderChartPng, chartToTableBlock } from "./chartImage.js";
+
+// Hard fallback cap used whenever a job doesn't carry an explicit
+// visual_elements_max (older jobs, or the student left it on the default) —
+// see Generate.jsx's "Max visual elements" control and
+// sanitizeVisualBlocks() in markdownParser.js for the enforcement itself.
+const DEFAULT_MAX_VISUAL_ELEMENTS = 3;
 
 const HEADING_LEVELS = [
   HeadingLevel.HEADING_1,
@@ -83,6 +96,97 @@ function buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing) {
     heading5: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 26), lineSpacing),
     heading6: headingStyleOverride(fontFamily, Math.max(headingBaseSize - 4, 26), lineSpacing),
   };
+}
+
+// Table widths must be set on both the table AND every cell, both in DXA
+// (not PERCENTAGE, which breaks in Google Docs) — see docx-js gotchas.
+// Columns are split evenly across the available content width (page width
+// minus margins); real documents from this pipeline have simple 2-4 column
+// comparison/data tables, not anything needing per-column sizing.
+const A4_WIDTH_TWIPS = 11906;
+
+function buildTableBlock(block, { fontFamily, baseSize, lineSpacing, marginTwips }) {
+  const columnCount = Math.max(block.header.length, ...block.rows.map((r) => r.length), 1);
+  const tableWidth = Math.max(A4_WIDTH_TWIPS - marginTwips * 2, 2000);
+  const columnWidth = Math.floor(tableWidth / columnCount);
+  const columnWidths = Array(columnCount).fill(columnWidth);
+
+  const buildRow = (cells, { header }) =>
+    new TableRow({
+      children: columnWidths.map(
+        (width, i) =>
+          new TableCell({
+            width: { size: width, type: WidthType.DXA },
+            shading: header ? { type: ShadingType.CLEAR, fill: "E8EDFF" } : undefined,
+            children: [
+              new Paragraph({
+                spacing: { line: lineSpacing },
+                children: parseInlineRuns(cells[i] || "").map(
+                  (run) =>
+                    new TextRun({
+                      text: run.text,
+                      bold: header || run.bold,
+                      italics: run.italic,
+                      font: fontFamily,
+                      size: baseSize,
+                    })
+                ),
+              }),
+            ],
+          })
+      ),
+    });
+
+  const rows = [
+    buildRow(block.header, { header: true }),
+    ...block.rows.map((r) => buildRow(r, { header: false })),
+  ];
+
+  const children = [new Table({ columnWidths, width: { size: tableWidth, type: WidthType.DXA }, rows })];
+  if (block.caption) {
+    children.push(
+      new Paragraph({
+        spacing: { before: 80, after: 160, line: lineSpacing },
+        children: [new TextRun({ text: block.caption, italics: true, font: fontFamily, size: baseSize })],
+      })
+    );
+  } else {
+    children.push(new Paragraph({ spacing: { after: 160 }, children: [] }));
+  }
+  return children;
+}
+
+// Chart blocks resolve to an actual rendered PNG (via QuickChart, see
+// chartImage.js) when the network request succeeds, or fall back to the
+// same table rendering as a data table if it doesn't — the underlying
+// numbers always make it into the document either way.
+async function buildChartBlockChildren(block, formatting) {
+  const png = await renderChartPng(block);
+  if (!png) {
+    return buildTableBlock(chartToTableBlock(block), formatting);
+  }
+  const { fontFamily, baseSize, lineSpacing } = formatting;
+  const children = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 120, line: lineSpacing },
+      children: [
+        new ImageRun({ data: png, type: "png", transformation: { width: 480, height: 300 } }),
+      ],
+    }),
+  ];
+  if (block.title) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 160, line: lineSpacing },
+        children: [new TextRun({ text: block.title, italics: true, font: fontFamily, size: baseSize })],
+      })
+    );
+  } else {
+    children.push(new Paragraph({ spacing: { after: 160 }, children: [] }));
+  }
+  return children;
 }
 
 function inlineRunsToTextRuns(text) {
@@ -208,11 +312,15 @@ export async function renderDocx({
   const headingOverrides = buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing);
 
   const allBlocks = parseMarkdownBlocks(markdown);
-  const { title: extractedTitle, blocks } = extractTitle(allBlocks);
+  const { title: extractedTitle, blocks: titledBlocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
+  const maxVisualElements = Number.isFinite(formattingSpec?.visual_elements_max)
+    ? formattingSpec.visual_elements_max
+    : DEFAULT_MAX_VISUAL_ELEMENTS;
+  const blocks = sanitizeVisualBlocks(titledBlocks, maxVisualElements);
 
-  const bodyChildren = blocks
-    .map((block, idx) => {
+  const bodyChildrenPerBlock = await Promise.all(
+    blocks.map(async (block, idx) => {
       if (block.type === "heading") {
         return new Paragraph({
           heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
@@ -236,6 +344,12 @@ export async function renderDocx({
             })
         );
       }
+      if (block.type === "table") {
+        return buildTableBlock(block, { fontFamily, baseSize, lineSpacing, marginTwips });
+      }
+      if (block.type === "chart") {
+        return buildChartBlockChildren(block, { fontFamily, baseSize, lineSpacing });
+      }
       return new Paragraph({
         children: inlineRunsToTextRuns(block.text),
         alignment,
@@ -243,7 +357,8 @@ export async function renderDocx({
         pageBreakBefore: idx === 0,
       });
     })
-    .flat();
+  );
+  const bodyChildren = bodyChildrenPerBlock.flat();
 
   const children = [
     ...buildCoverPage({ title, studentName, fontFamily, baseSize }),

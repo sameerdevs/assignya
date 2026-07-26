@@ -45,9 +45,17 @@ export async function runGenerationPipeline({
   selectedOutline,
   sectionInstruction,
   previousDraft,
+  visualElements,
+  visualElementsMax,
+  // Called at each pipeline stage with (stage, percent) so the caller (the
+  // worker) can persist progress for the frontend to poll — purely
+  // observational, never affects control flow. Defaults to a no-op so tests
+  // and other callers aren't required to pass one.
+  onProgress = () => {},
 }) {
   const assignmentTemplate = getAssignmentTemplate(assignmentType);
 
+  onProgress("gathering_sources", 15);
   const { citations: sourcePool, usedSearch } = await sourceCitations({
     knownSources,
     numberOfSources,
@@ -70,10 +78,15 @@ export async function runGenerationPipeline({
     selectedOutline,
     sectionInstruction,
     previousDraft,
+    visualElements,
+    visualElementsMax,
   };
 
+  onProgress("writing_draft", 30);
   const attempts = [];
   let draft = await generate(context);
+
+  onProgress("checking_quality", 65);
   let result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
   attempts.push({ attemptNumber: 1, failures: result.failures, timestamp: new Date().toISOString() });
 
@@ -87,6 +100,7 @@ export async function runGenerationPipeline({
       `[generation ${jobId || "?"}] attempt ${attemptNumber - 1} failed validation (${errorFailures.length} error(s)): ${summarizeFailures(errorFailures)} — retrying (attempt ${attemptNumber}/${MAX_ATTEMPTS}).`
     );
 
+    onProgress("revising", Math.min(65 + attemptNumber * 8, 88));
     draft = await repair({
       draft,
       failures: errorFailures,
@@ -113,6 +127,7 @@ export async function runGenerationPipeline({
     );
   }
 
+  onProgress("finalizing", 95);
   const markdown = renderToMarkdown(best.draft);
 
   return {

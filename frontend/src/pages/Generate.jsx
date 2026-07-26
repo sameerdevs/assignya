@@ -1,12 +1,26 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import ProgressScreen from "../components/ProgressScreen.jsx";
+import { CompassIcon, EditIcon, ShieldIcon, SparkleIcon } from "../components/icons.jsx";
 import { api } from "../api/client.js";
 
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
+// Outline planning is a single blocking request with no granular server
+// signal to poll (unlike draft generation, which has real pipeline stages
+// — see JobStatus.jsx). This simulates smooth, plausible progress through
+// the same conceptual steps the backend actually performs, easing toward
+// (never reaching) 92% so it never visibly "lies" by sitting at 100% while
+// still waiting on the response.
+const OUTLINE_PROGRESS_STEPS = [
+  { key: "analyze", label: "Analyzing your task description" },
+  { key: "structure", label: "Drafting three structural options" },
+  { key: "finalize", label: "Finalizing outline details" },
+];
+const OUTLINE_PROGRESS_CAP = 92;
+
 const TASK_BRIEF_MIN = 100;
-const TASK_BRIEF_MAX = 1500;
 
 const SUBJECT_OPTIONS = [
   "",
@@ -107,6 +121,29 @@ export default function Generate() {
   // locked-in structure — catches a bad structure while it's still cheap
   // to redo.
   const [loadingOutlines, setLoadingOutlines] = useState(false);
+  const [outlineProgress, setOutlineProgress] = useState(0);
+  const [outlineStepKey, setOutlineStepKey] = useState(OUTLINE_PROGRESS_STEPS[0].key);
+  const [outlineStartedAt, setOutlineStartedAt] = useState(null);
+  const outlineTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (!loadingOutlines) {
+      clearInterval(outlineTimerRef.current);
+      return;
+    }
+    setOutlineProgress(8);
+    setOutlineStepKey(OUTLINE_PROGRESS_STEPS[0].key);
+    setOutlineStartedAt(Date.now());
+    let elapsedTicks = 0;
+    outlineTimerRef.current = setInterval(() => {
+      elapsedTicks += 1;
+      setOutlineProgress((prev) => Math.min(prev + (OUTLINE_PROGRESS_CAP - prev) * 0.18, OUTLINE_PROGRESS_CAP));
+      // Roughly a third of the way through each simulated step, ~1.8s apart.
+      const stepIndex = Math.min(Math.floor(elapsedTicks / 6), OUTLINE_PROGRESS_STEPS.length - 1);
+      setOutlineStepKey(OUTLINE_PROGRESS_STEPS[stepIndex].key);
+    }, 300);
+    return () => clearInterval(outlineTimerRef.current);
+  }, [loadingOutlines]);
 
   // Structured overrides: explicit, authoritative values that bypass the
   // AI having to infer them from prose guidelines — a dropdown selection
@@ -123,6 +160,20 @@ export default function Generate() {
   const [marginInches, setMarginInches] = useState("");
   const [alignment, setAlignment] = useState("left");
   const [pageNumbers, setPageNumbers] = useState(true);
+  // Strictly opt-in — unchecked by default. When checked, it only grants
+  // the AI permission to use that visual type where it judges it fits;
+  // it's never a request to force one in. See generate.js's
+  // visualElementsInstruction for the prompt side of this contract.
+  const [visualElements, setVisualElements] = useState([]);
+  // How many tables+charts, combined, are allowed across the whole
+  // document — enforced as a hard cap at export time (see
+  // sanitizeVisualBlocks in markdownParser.js), not just a prompt request,
+  // so it can't be exceeded regardless of what the model produces.
+  const [visualElementsMax, setVisualElementsMax] = useState(3);
+
+  const toggleVisualElement = (key) => {
+    setVisualElements((prev) => (prev.includes(key) ? prev.filter((v) => v !== key) : [...prev, key]));
+  };
 
   const lengthOptions = lengthOptionsFor(assignmentType);
 
@@ -140,10 +191,6 @@ export default function Generate() {
     const trimmedBrief = taskBrief.trim();
     if (trimmedBrief.length < TASK_BRIEF_MIN) {
       setError(`Task description must be at least ${TASK_BRIEF_MIN} characters.`);
-      return null;
-    }
-    if (trimmedBrief.length > TASK_BRIEF_MAX) {
-      setError(`Task description must be under ${TASK_BRIEF_MAX} characters.`);
       return null;
     }
     return trimmedBrief;
@@ -177,6 +224,8 @@ export default function Generate() {
       marginInches: marginInches || undefined,
       alignment,
       pageNumbers,
+      visualElements,
+      visualElementsMax: visualElements.length > 0 ? visualElementsMax : undefined,
       selectedOutline: selectedOutline || undefined,
     };
   };
@@ -213,6 +262,58 @@ export default function Generate() {
       setLoadingOutlines(false);
     }
   };
+
+  if (loadingOutlines) {
+    return (
+      <AppLayout>
+        <div className="page" style={{ maxWidth: 1100 }}>
+          <ProgressScreen
+            icon={<CompassIcon />}
+            title="Planning your outline options"
+            message="This usually takes a few seconds..."
+            percent={outlineProgress}
+            steps={OUTLINE_PROGRESS_STEPS}
+            activeKey={outlineStepKey}
+            startedAt={outlineStartedAt}
+            sideLeft={
+              <div className="side-panel">
+                <h4>What's happening</h4>
+                <ul>
+                  <li>
+                    <SparkleIcon />
+                    <span>Reading your task description and any subject/type you picked.</span>
+                  </li>
+                  <li>
+                    <SparkleIcon />
+                    <span>Drafting three different structural approaches, not just one.</span>
+                  </li>
+                  <li>
+                    <SparkleIcon />
+                    <span>No prose is written yet &mdash; these are section plans only.</span>
+                  </li>
+                </ul>
+              </div>
+            }
+            sideRight={
+              <div className="side-panel">
+                <h4>Why an outline first</h4>
+                <ul>
+                  <li>
+                    <EditIcon />
+                    <span>Cheap to redo if the structure's wrong &mdash; the full draft isn't written yet.</span>
+                  </li>
+                  <li>
+                    <ShieldIcon />
+                    <span>You pick the one closest to what you want before anything expensive runs.</span>
+                  </li>
+                </ul>
+              </div>
+            }
+          />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>
@@ -277,11 +378,10 @@ export default function Generate() {
               className="textarea"
               placeholder="Describe what you need — the assignment prompt, the question to answer, the scenario to analyze..."
               value={taskBrief}
-              maxLength={TASK_BRIEF_MAX}
               onChange={(e) => setTaskBrief(e.target.value)}
             />
             <span className="hint">
-              {taskBrief.trim().length}/{TASK_BRIEF_MAX} characters (minimum {TASK_BRIEF_MIN})
+              {taskBrief.trim().length} characters (minimum {TASK_BRIEF_MIN}, no maximum)
             </span>
           </div>
 
@@ -499,6 +599,63 @@ export default function Generate() {
                 </label>
               </div>
             </div>
+          </div>
+
+          <div className="card-padded" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", marginBottom: 20 }}>
+            <label style={{ display: "block", marginBottom: 4 }}>Visual elements (optional)</label>
+            <span className="hint" style={{ display: "block", marginBottom: 14 }}>
+              Check any you're comfortable including. The AI will only add them where they genuinely
+              help (a comparison, a numeric trend) and only from the types you check here, never
+              everywhere and never a type you didn't select.
+            </span>
+            <div className="two-col">
+              <label className="visual-element-option">
+                <input
+                  type="checkbox"
+                  checked={visualElements.includes("tables")}
+                  onChange={() => toggleVisualElement("tables")}
+                />
+                <span>
+                  <strong>Tables</strong>
+                  <span className="hint" style={{ display: "block", margin: 0 }}>
+                    For comparisons or structured data.
+                  </span>
+                </span>
+              </label>
+              <label className="visual-element-option">
+                <input
+                  type="checkbox"
+                  checked={visualElements.includes("charts")}
+                  onChange={() => toggleVisualElement("charts")}
+                />
+                <span>
+                  <strong>Charts / graphs</strong>
+                  <span className="hint" style={{ display: "block", margin: 0 }}>
+                    For numeric trends or breakdowns.
+                  </span>
+                </span>
+              </label>
+            </div>
+            {visualElements.length > 0 && (
+              <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
+                <label>Max visual elements in the document</label>
+                <select
+                  className="select"
+                  value={visualElementsMax}
+                  onChange={(e) => setVisualElementsMax(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">
+                  Hard limit on tables + charts combined, across the whole document — the AI may use
+                  fewer than this if it doesn't find that many worth including.
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="two-col">

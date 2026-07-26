@@ -6,7 +6,13 @@ import PDFDocument from "pdfkit";
 import { PDFDocument as PDFLibDocument } from "pdf-lib";
 import { env } from "../config/env.js";
 import { renderDocxToFile, extractTitle } from "./docxRenderer.js";
-import { parseMarkdownBlocks, parseInlineRuns } from "./markdownParser.js";
+import { parseMarkdownBlocks, parseInlineRuns, sanitizeVisualBlocks } from "./markdownParser.js";
+import { renderChartPng, chartToTableBlock } from "./chartImage.js";
+
+// See the matching constant in docxRenderer.js — kept in sync so a switch
+// between docx and PDF output never changes how many visuals a document
+// carries.
+const DEFAULT_MAX_VISUAL_ELEMENTS = 3;
 
 function tryLibreOfficeConvert(docxPath, outDir) {
   return new Promise((resolve, reject) => {
@@ -29,6 +35,66 @@ function tryLibreOfficeConvert(docxPath, outDir) {
 }
 
 const TOC_ENTRY_HEIGHT = 20;
+
+// pdfkit has no native table primitive, so this draws a simple even-width
+// grid directly: a shaded header row, bordered cells, one line of text per
+// cell (these are short comparison/data tables from the generation
+// pipeline, not anything needing wrapped multi-line cells). Advances the
+// page automatically via doc.text's normal flow if a row would overflow.
+function drawTable(doc, block, { regularFont, boldFont, fontSize, margin }) {
+  const columnCount = Math.max(block.header.length, ...block.rows.map((r) => r.length), 1);
+  const tableWidth = doc.page.width - margin * 2;
+  const columnWidth = tableWidth / columnCount;
+  const rowHeight = fontSize + 14;
+
+  const drawRow = (cells, { header }) => {
+    if (doc.y + rowHeight > doc.page.height - margin) doc.addPage();
+    const startY = doc.y;
+    const startX = margin;
+    if (header) {
+      doc.rect(startX, startY, tableWidth, rowHeight).fill("#E8EDFF");
+      doc.fillColor("black");
+    }
+    doc.font(header ? boldFont : regularFont).fontSize(fontSize - 1);
+    for (let i = 0; i < columnCount; i++) {
+      const x = startX + i * columnWidth;
+      doc.rect(x, startY, columnWidth, rowHeight).stroke("#DDE3F0");
+      doc.text(String(cells[i] || ""), x + 4, startY + 6, { width: columnWidth - 8, height: rowHeight - 8, ellipsis: true });
+    }
+    doc.y = startY + rowHeight;
+  };
+
+  doc.moveDown(0.3);
+  drawRow(block.header, { header: true });
+  block.rows.forEach((r) => drawRow(r, { header: false }));
+  doc.moveDown(0.6);
+  if (block.caption) {
+    doc.font(regularFont).fontSize(fontSize - 1).text(block.caption, margin, doc.y, { align: "center", width: tableWidth, italic: true });
+    doc.moveDown(0.4);
+  }
+}
+
+async function drawChart(doc, block, formatting) {
+  const png = await renderChartPng(block);
+  if (!png) {
+    drawTable(doc, chartToTableBlock(block), formatting);
+    return;
+  }
+  const { margin } = formatting;
+  const displayWidth = Math.min(doc.page.width - margin * 2, 400);
+  if (doc.y + 260 > doc.page.height - margin) doc.addPage();
+  const x = margin + (doc.page.width - margin * 2 - displayWidth) / 2;
+  doc.image(png, x, doc.y, { width: displayWidth });
+  doc.y += displayWidth * 0.625 + 6; // matches the 640x400 aspect ratio requested from QuickChart
+  if (block.title) {
+    doc.font(formatting.regularFont).fontSize(formatting.fontSize - 1).text(block.title, margin, doc.y, {
+      align: "center",
+      width: doc.page.width - margin * 2,
+      italic: true,
+    });
+  }
+  doc.moveDown(0.6);
+}
 
 // PDFKit can only draw its 14 built-in fonts without embedding an actual
 // font file — unlike docx, which just stores a font-family NAME and lets
@@ -73,8 +139,12 @@ function resolvePdfFormatting(spec) {
  */
 async function renderPdfDirect({ markdown, outputPath, studentName, documentTitle, formattingSpec }) {
   const allBlocks = parseMarkdownBlocks(markdown);
-  const { title: extractedTitle, blocks } = extractTitle(allBlocks);
+  const { title: extractedTitle, blocks: titledBlocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
+  const maxVisualElements = Number.isFinite(formattingSpec?.visual_elements_max)
+    ? formattingSpec.visual_elements_max
+    : DEFAULT_MAX_VISUAL_ELEMENTS;
+  const blocks = sanitizeVisualBlocks(titledBlocks, maxVisualElements);
   const { regularFont, boldFont, fontSize, headingFontSize, lineGap, margin, align, pageNumbers } =
     resolvePdfFormatting(formattingSpec);
 
@@ -133,6 +203,14 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
         const prefix = block.ordered ? `${idx + 1}. ` : "• ";
         doc.text(prefix + item, { lineGap, align });
       });
+      continue;
+    }
+    if (block.type === "table") {
+      drawTable(doc, block, { regularFont, boldFont, fontSize, margin });
+      continue;
+    }
+    if (block.type === "chart") {
+      await drawChart(doc, block, { regularFont, boldFont, fontSize, margin });
       continue;
     }
     const plainText = parseInlineRuns(block.text).map((r) => r.text).join("");

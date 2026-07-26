@@ -51,6 +51,52 @@ For any section listed above that has numbered subsections, you MUST write each 
 CRITICAL — your response's "sections" array must have exactly ${n + 1} entries, not ${n}: entry [0] is ONLY the document's short title (a few words — no body prose, no subsections, and it is NOT one of the ${n} outline sections above and is never numbered). Entry [1] is outline section "1" above, entry [2] is outline section "2", and so on through entry [${n}] = outline section "${n}". Never fold outline section "1"'s actual content into entry [0] — the title is always its own separate, minimal entry.`;
 }
 
+// Visual elements are strictly opt-in per element type (the student checks
+// which kinds they want, if any) — this only ever grants permission to use
+// a type the student selected, and even then only where the model judges it
+// actually helps; it's never a requirement to use every allowed type.
+const VISUAL_ELEMENT_LABELS = { tables: "tables", charts: "charts/graphs" };
+
+const DEFAULT_VISUAL_ELEMENTS_MAX = 3;
+
+function visualElementsInstruction(visualElements, visualElementsMax) {
+  if (!visualElements?.length) {
+    return "Do not include any tables or charts in this document — write prose and lists only.";
+  }
+  const max = Number.isFinite(visualElementsMax) ? visualElementsMax : DEFAULT_VISUAL_ELEMENTS_MAX;
+  const allowed = visualElements.map((v) => VISUAL_ELEMENT_LABELS[v]).filter(Boolean);
+  const bothAllowed = visualElements.includes("tables") && visualElements.includes("charts");
+  const parts = [
+    `You may use the following visual elements where — and only where — they genuinely aid comprehension (a comparison, a numeric trend, a breakdown of categories): ${allowed.join(", ")}. Do not force one into every section; most sections should stay plain prose. Never use a table merely to restate a bulleted list, and never fabricate numbers for a chart that aren't grounded in the task's content.
+
+HARD LIMIT: use at most ${max} visual element${max === 1 ? "" : "s"} (tables and charts combined) across the ENTIRE document, not per section — most documents genuinely need 0-2. Do not add one to every section just because you're allowed to.${
+      bothAllowed
+        ? ` Both tables and charts are allowed here — actively consider a chart first for anything that's fundamentally a number series or comparison across categories (a chart communicates that faster than a table does), and reach for a table only for content that doesn't reduce to plottable numbers (qualitative comparisons, multi-attribute breakdowns). Do not default to tables for everything just because they're simpler to write — if this document has any numeric content that could be charted, at least one of your visual elements should be a chart, not all tables.`
+        : ""
+    }
+
+NEVER create your own "Table of Contents" — as a table, a list, or anything else. The export system builds the real table of contents separately; a hand-written one in the body would be a duplicate and is never wanted, regardless of whether tables are allowed.`,
+  ];
+  if (visualElements.includes("tables")) {
+    parts.push(
+      `For a table, use standard GitHub-flavored markdown pipe-table syntax with a header row and a separator row, e.g.:
+| Column A | Column B |
+| --- | --- |
+| value | value |`
+    );
+  }
+  if (visualElements.includes("charts")) {
+    parts.push(
+      `For a chart, emit a fenced code block with the language tag "chart" whose body is ONLY a JSON object (no other text inside the fence), in this exact shape:
+\`\`\`chart
+{"chartType": "bar", "title": "Short chart title", "labels": ["Label 1", "Label 2"], "series": [{"name": "Series name", "data": [1, 2]}]}
+\`\`\`
+"chartType" must be "bar", "line", or "pie". For "pie", include exactly one series. Keep labels short (a few words).`
+    );
+  }
+  return parts.join("\n\n");
+}
+
 function sourcePoolText(sourcePool) {
   if (!sourcePool?.length) {
     return "No source material was provided. Do not include any citations or fabricate any — leave the citations array empty.";
@@ -88,7 +134,7 @@ Student's writing style profile (inform phrasing, never fabricate facts): ${styl
 }
 
 function buildSingleCallPrompt(context) {
-  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline } = context;
+  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline, visualElements, visualElementsMax } = context;
   const revisionNote = sectionInstruction
     ? `\n\nThe student has feedback on a previous draft that this new draft should address:\n"${sectionInstruction}"\n\nPrevious draft (for context only, this is a fresh draft):\n${previousDraft || "(none)"}`
     : "";
@@ -107,7 +153,9 @@ is as wrong as one half the requested length).
 
 ${structureBlock}
 
-${sourcePoolText(sourcePool)}${revisionNote}`;
+${sourcePoolText(sourcePool)}${revisionNote}
+
+${visualElementsInstruction(visualElements, visualElementsMax)}`;
 }
 
 // Even with schema-constrained decoding, output that gets cut off by hitting
@@ -115,13 +163,24 @@ ${sourcePoolText(sourcePool)}${revisionNote}`;
 // underestimated section length) still produces invalid, truncated JSON —
 // strict mode guarantees well-formed output only if generation actually
 // finishes. Retrying with a larger budget recovers from that instead of
-// failing the whole job over one truncated call.
-const STRUCTURED_RETRY_ATTEMPTS = 3;
+// failing the whole job over one truncated call. Each retry re-runs the
+// ENTIRE call from scratch (the previous, discarded attempt is still paid
+// for) — capped at 2 attempts total and a gentler 1.3x growth (was 3
+// attempts / 1.5x, worst case ~4.75x the cost of one clean call) so a
+// truncation streak costs at most ~2.3x instead of ~4.75x. The real fix for
+// truncation frequency is giving the model enough thinking budget up front
+// (see llmClient.js's geminiThinkingBudget) — this cap is just a backstop.
+const STRUCTURED_RETRY_ATTEMPTS = 2;
 
 async function requestStructured({ system, prompt, maxTokens }) {
   let tokens = maxTokens;
   let lastError;
   for (let attempt = 0; attempt < STRUCTURED_RETRY_ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      console.warn(
+        `[generate] structured call truncated/invalid on attempt ${attempt}, retrying at ${tokens} maxTokens (attempt ${attempt + 1}/${STRUCTURED_RETRY_ATTEMPTS}): ${lastError?.message}`
+      );
+    }
     const raw = await completeText({
       system,
       prompt,
@@ -130,7 +189,15 @@ async function requestStructured({ system, prompt, maxTokens }) {
       schema: providerSchema(),
       reasoningEffort: "low",
     });
-    const cleaned = raw.replace(/```json|```/g, "");
+    // Only strips a fence that wraps the ENTIRE response (some models wrap
+    // their whole structured reply in a ```json ... ``` block) — a global
+    // replace here would also destroy any ```chart fence legitimately
+    // embedded inside a section's content string, since that content is
+    // itself sitting inside this same raw text as a JSON string value.
+    let cleaned = raw.trim();
+    if (cleaned.startsWith("```")) {
+      cleaned = cleaned.replace(/^```(?:json)?\s*/, "").replace(/```\s*$/, "");
+    }
     const jsonStart = cleaned.indexOf("{");
     const jsonEnd = cleaned.lastIndexOf("}");
     if (jsonStart !== -1 && jsonEnd !== -1) {
@@ -142,7 +209,7 @@ async function requestStructured({ system, prompt, maxTokens }) {
     } else {
       lastError = new Error("Structured generation did not return parseable JSON.");
     }
-    tokens = Math.min(Math.ceil(tokens * 1.5), 16000);
+    tokens = Math.min(Math.ceil(tokens * 1.3), 12000);
   }
   throw new Error(`Structured generation did not return parseable JSON after ${STRUCTURED_RETRY_ATTEMPTS} attempts: ${lastError.message}`);
 }
@@ -195,7 +262,7 @@ final document. Write genuinely thorough, real content — not an outline —
 reaching the target word count for this section, not stopping short.`;
 
 async function generatePerSection(context) {
-  const { wordMin, wordMax, sourcePool, template, selectedOutline } = context;
+  const { wordMin, wordMax, sourcePool, template, selectedOutline, visualElements, visualElementsMax } = context;
   const targetWordCount = Math.round((wordMin + wordMax) / 2);
 
   // When the student picked an outline, its exact top-level sections are
@@ -233,7 +300,9 @@ Target length for this section: ~${perSectionWords} words (write at or past it, 
 What's already been written so far: ${runningSummary || "(nothing yet — this is the opening section)"}
 
 ${sourcePoolText(sourcePool)}
-Only include a citation in this call's citations array if this specific section actually cites something.`;
+Only include a citation in this call's citations array if this specific section actually cites something.
+
+${visualElementsInstruction(visualElements, visualElementsMax)}`;
 
     const maxTokens = Math.min(Math.max(Math.ceil(perSectionWords * 4), 1200), 8000);
     const parsed = await requestStructured({ system: SECTION_SYSTEM_PROMPT, prompt, maxTokens });

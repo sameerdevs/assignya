@@ -1,0 +1,3 @@
+ALTER TABLE generation_jobs
+  ADD COLUMN IF NOT EXISTS progress_stage TEXT,
+  ADD COLUMN IF NOT EXISTS progress_percent INTEGER NOT NULL DEFAULT 0;

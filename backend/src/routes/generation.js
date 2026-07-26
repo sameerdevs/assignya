@@ -8,8 +8,13 @@ export const generationRouter = Router();
 generationRouter.use(requireAuth);
 
 const ALLOWED_OUTPUT_FORMATS = new Set(["docx", "pdf"]);
+const ALLOWED_VISUAL_ELEMENTS = new Set(["tables", "charts"]);
 const TASK_BRIEF_MIN = 100;
-const TASK_BRIEF_MAX = 1500;
+// No real ceiling on how long a task description can be — students should
+// be able to paste as much brief/context as they have. This is a technical
+// safety net only (against an accidental multi-megabyte paste), not a
+// content limit; it's far past anything a genuine task brief would hit.
+const TASK_BRIEF_MAX = 20000;
 const NUMBER_OF_SOURCES_OPTIONS = new Set(["0", "3", "5", "8+"]);
 const KNOWN_SOURCES_MAX = 5000;
 
@@ -117,6 +122,8 @@ generationRouter.post("/", async (req, res, next) => {
       marginInches,
       alignment,
       pageNumbers,
+      visualElements,
+      visualElementsMax,
     } = req.body;
     const format = outputFormat || "docx";
 
@@ -200,6 +207,23 @@ generationRouter.post("/", async (req, res, next) => {
     // scaffold (see generation/generate.js's outlineInstruction()).
     if (selectedOutline && Array.isArray(selectedOutline.sections) && selectedOutline.sections.length > 0) {
       manualOverrides.selected_outline = selectedOutline;
+    }
+    // Which visual-element types the student opted into via the Generate
+    // form's checkboxes — strictly opt-in, an empty/missing array means the
+    // draft stays plain prose (see generate.js's visualElementsInstruction).
+    if (Array.isArray(visualElements)) {
+      const filtered = visualElements.filter((v) => ALLOWED_VISUAL_ELEMENTS.has(v));
+      if (filtered.length > 0) {
+        manualOverrides.visual_elements = filtered;
+        // Bounded 1-10 regardless of what's sent — the UI only offers 1-5,
+        // this is just a floor/ceiling against a direct API call trying to
+        // set something absurd (or 0/negative, which sanitizeVisualBlocks
+        // would otherwise treat as "no limit").
+        const requestedMax = Number(visualElementsMax);
+        manualOverrides.visual_elements_max = Number.isFinite(requestedMax)
+          ? Math.min(Math.max(Math.round(requestedMax), 1), 10)
+          : 3;
+      }
     }
 
     const result = await pool.query(

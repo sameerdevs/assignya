@@ -9,8 +9,11 @@ export default function AppLayout({ children }) {
     <div>
       <div className="topbar">
         <div className="brand">
-          <span className="brand-mark">DA</span>
-          Draft Assistant
+          <img src="/assignya-mark.png" alt="Assignya" className="brand-mark-img" />
+          <span>
+            <span className="brand-word-assign">Assign</span>
+            <span className="brand-word-ya">ya</span>
+          </span>
         </div>
         <div className="nav-links">
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>

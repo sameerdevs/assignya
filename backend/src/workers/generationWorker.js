@@ -26,7 +26,26 @@ async function processJob(job) {
     return;
   }
 
-  await pool.query("UPDATE generation_jobs SET status = 'running' WHERE id = $1", [jobId]);
+  await pool.query(
+    "UPDATE generation_jobs SET status = 'running', progress_stage = 'starting', progress_percent = 5 WHERE id = $1",
+    [jobId]
+  );
+
+  // Persists each pipeline stage as it happens so the frontend's job-status
+  // poll can show real progress instead of a single opaque "running" state.
+  // Best-effort: a failed progress write should never take down the actual
+  // generation, so errors here are swallowed (the worst case is a stale
+  // progress bar, not a broken job).
+  const onProgress = async (stage, percent) => {
+    try {
+      await pool.query(
+        "UPDATE generation_jobs SET progress_stage = $1, progress_percent = $2 WHERE id = $3",
+        [stage, percent, jobId]
+      );
+    } catch (err) {
+      console.warn(`Failed to persist progress for job ${jobId}:`, err.message);
+    }
+  };
 
   try {
     const profileResult = await pool.query(
@@ -50,6 +69,18 @@ async function processJob(job) {
     const thesisAngle = overrides.thesis_angle || null;
     const numberOfSources = overrides.number_of_sources || null;
     const selectedOutline = overrides.selected_outline || null;
+    // Which visual-element types (tables, charts) the student opted into on
+    // the Generate form — an empty/absent array means none, never a default
+    // "on" (see Generate.jsx's checkboxes and generate.js's prompt gating).
+    const visualElements = Array.isArray(overrides.visual_elements) ? overrides.visual_elements : [];
+    // The student's chosen cap on total tables+charts (see Generate.jsx's
+    // "Max visual elements" control) — kept in formattingSpec (not deleted
+    // below like visual_elements is) because it's needed again at export
+    // time, when docxRenderer.js/pdfRenderer.js enforce it as a hard limit
+    // regardless of what the model actually produced.
+    const visualElementsMax = Number.isFinite(overrides.visual_elements_max)
+      ? overrides.visual_elements_max
+      : null;
 
     // Extract once per job and cache — this is what turns "the guidelines
     // say Times New Roman 12pt" from prose the renderer can't see into
@@ -65,6 +96,8 @@ async function processJob(job) {
       formattingSpec = { ...extracted, ...overrides };
       delete formattingSpec.academic_level; // not a formattingSpec field, handled separately above
       delete formattingSpec.selected_outline; // not a formattingSpec field, handled separately above
+      delete formattingSpec.visual_elements; // not a formattingSpec field — generation-time only, see above
+      formattingSpec.visual_elements_max = visualElementsMax; // kept — needed again at export time
       await pool.query("UPDATE generation_jobs SET formatting_spec = $1 WHERE id = $2", [
         JSON.stringify(formattingSpec),
         jobId,
@@ -90,7 +123,15 @@ async function processJob(job) {
       selectedOutline,
       sectionInstruction,
       previousDraft,
+      visualElements,
+      visualElementsMax: formattingSpec?.visual_elements_max ?? visualElementsMax,
+      onProgress,
     });
+
+    await pool.query(
+      "UPDATE generation_jobs SET progress_stage = 'done', progress_percent = 100 WHERE id = $1",
+      [jobId]
+    );
 
     // Lands in awaiting_review — never auto-advances to done. The user must
     // land on the Review/Edit screen and take an explicit export action.
