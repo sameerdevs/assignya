@@ -66,4 +66,6 @@ export const api = {
     request(`/jobs/${id}/regenerate-section`, { method: "POST", body: payload }),
 
   exportJob: (id) => request(`/export/${id}`, { method: "POST" }),
+
+  submitContact: (payload) => request("/contact", { method: "POST", body: payload }),
 };

@@ -91,7 +91,7 @@ export default function Review() {
       await saveDraft();
       const { job } = await api.exportJob(id);
       setJob(job);
-      navigate("/");
+      navigate("/dashboard");
     } catch (err) {
       setError(err.message);
     } finally {

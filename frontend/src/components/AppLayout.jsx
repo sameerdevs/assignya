@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function AppLayout({ children }) {
@@ -8,15 +8,11 @@ export default function AppLayout({ children }) {
   return (
     <div>
       <div className="topbar">
-        <div className="brand">
-          <img src="/assignya-mark.png" alt="Assignya" className="brand-mark-img" />
-          <span>
-            <span className="brand-word-assign">Assign</span>
-            <span className="brand-word-ya">ya</span>
-          </span>
-        </div>
+        <Link to="/dashboard" className="brand" style={{ textDecoration: "none" }}>
+          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" />
+        </Link>
         <div className="nav-links">
-          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+          <NavLink to="/dashboard" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
             Dashboard
           </NavLink>
           <NavLink to="/generate" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>

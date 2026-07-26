@@ -32,7 +32,7 @@ export default function Signup() {
     setSubmitting(true);
     try {
       await signup(form);
-      navigate("/");
+      navigate("/dashboard");
     } catch (err) {
       setError(err.message);
     } finally {

@@ -112,7 +112,7 @@ export default function JobStatus() {
         if (job.status === "awaiting_review") {
           navigate(`/review/${id}`, { replace: true });
         } else if (job.status === "done") {
-          navigate(`/`, { replace: true });
+          navigate("/dashboard", { replace: true });
         }
       } catch (err) {
         setError(err.message);

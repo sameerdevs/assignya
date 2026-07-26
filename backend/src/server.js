@@ -7,6 +7,7 @@ import { accountRouter } from "./routes/account.js";
 import { generationRouter } from "./routes/generation.js";
 import { reviewRouter } from "./routes/review.js";
 import { exportRouter } from "./routes/export.js";
+import { contactRouter } from "./routes/contact.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { startGenerationWorker } from "./workers/generationWorker.js";
 
@@ -27,6 +28,7 @@ app.use("/api/account", accountRouter);
 app.use("/api/jobs", generationRouter);
 app.use("/api/jobs", reviewRouter); // PATCH/regenerate-section share the /jobs/:id namespace
 app.use("/api/export", exportRouter);
+app.use("/api/contact", contactRouter);
 
 app.use(errorHandler);
 
