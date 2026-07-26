@@ -9,3 +9,4 @@ backend/output/*
 !backend/output/.gitkeep
 *.log
 .DS_Store
+.local-redis/

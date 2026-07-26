@@ -1,4 +1,5 @@
 import { Worker } from "bullmq";
+import { pathToFileURL } from "node:url";
 import { connection, GENERATION_QUEUE_NAME } from "../services/queue.js";
 import { pool } from "../db/pool.js";
 import { runGenerationPipeline } from "../services/generation/pipeline.js";
@@ -126,7 +127,7 @@ export function startGenerationWorker() {
   return worker;
 }
 
-const isMainModule = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const isMainModule = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMainModule) {
   startGenerationWorker();
 }

@@ -110,22 +110,41 @@ ${structureBlock}
 ${sourcePoolText(sourcePool)}${revisionNote}`;
 }
 
+// Even with schema-constrained decoding, output that gets cut off by hitting
+// maxTokens (hidden reasoning tokens eating the budget, or an
+// underestimated section length) still produces invalid, truncated JSON —
+// strict mode guarantees well-formed output only if generation actually
+// finishes. Retrying with a larger budget recovers from that instead of
+// failing the whole job over one truncated call.
+const STRUCTURED_RETRY_ATTEMPTS = 3;
+
 async function requestStructured({ system, prompt, maxTokens }) {
-  const raw = await completeText({
-    system,
-    prompt,
-    maxTokens,
-    tier: "main",
-    schema: providerSchema(),
-    reasoningEffort: "low",
-  });
-  const cleaned = raw.replace(/```json|```/g, "");
-  const jsonStart = cleaned.indexOf("{");
-  const jsonEnd = cleaned.lastIndexOf("}");
-  if (jsonStart === -1 || jsonEnd === -1) {
-    throw new Error("Structured generation did not return parseable JSON.");
+  let tokens = maxTokens;
+  let lastError;
+  for (let attempt = 0; attempt < STRUCTURED_RETRY_ATTEMPTS; attempt++) {
+    const raw = await completeText({
+      system,
+      prompt,
+      maxTokens: tokens,
+      tier: "main",
+      schema: providerSchema(),
+      reasoningEffort: "low",
+    });
+    const cleaned = raw.replace(/```json|```/g, "");
+    const jsonStart = cleaned.indexOf("{");
+    const jsonEnd = cleaned.lastIndexOf("}");
+    if (jsonStart !== -1 && jsonEnd !== -1) {
+      try {
+        return JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
+      } catch (err) {
+        lastError = err;
+      }
+    } else {
+      lastError = new Error("Structured generation did not return parseable JSON.");
+    }
+    tokens = Math.min(Math.ceil(tokens * 1.5), 16000);
   }
-  return JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
+  throw new Error(`Structured generation did not return parseable JSON after ${STRUCTURED_RETRY_ATTEMPTS} attempts: ${lastError.message}`);
 }
 
 function normalizeSections(rawSections) {

@@ -144,8 +144,22 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
 
   // Gemini's equivalent of a low reasoning-effort request is disabling its
   // "thinking" budget outright for tasks that don't need multi-step
-  // reasoning — same intent as reasoning_effort on the OpenAI side.
-  const lowEffort = reasoningEffort === "low" || reasoningEffort === "minimal";
+  // reasoning — same intent as reasoning_effort on the OpenAI side. Gemini 3
+  // models mandate thinking mode and reject thinkingBudget: 0 outright
+  // ("Budget 0 is invalid. This model only works in thinking mode."), so
+  // the disable-thinking path only applies to pre-3.x models.
+  const isGemini3 = model.startsWith("gemini-3");
+  const lowEffort = (reasoningEffort === "low" || reasoningEffort === "minimal") && !isGemini3;
+
+  // Gemini 3 can't turn thinking off, but a small explicit budget keeps it
+  // from burning an unpredictable chunk of tokens on hidden reasoning before
+  // ever writing the visible response — the exact failure mode that used to
+  // hit GPT-5.5 (reasoning tokens ate the budget, response truncated empty).
+  // Thinking tokens count against maxOutputTokens on Gemini, so the visible
+  // content budget the caller asked for needs that reserved on top, not out
+  // of it.
+  const geminiThinkingBudget =
+    isGemini3 && (reasoningEffort === "low" || reasoningEffort === "minimal") ? 512 : null;
 
   const response = await withTimeout(
     gemini.models.generateContent({
@@ -153,7 +167,7 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
       contents: prompt,
       config: {
         systemInstruction: system,
-        maxOutputTokens: maxTokens,
+        maxOutputTokens: geminiThinkingBudget ? maxTokens + geminiThinkingBudget : maxTokens,
         // Constrains decoding to always produce syntactically valid JSON —
         // Gemini (Flash especially) otherwise occasionally emits an
         // unescaped quote/newline inside a string value that a free-text
@@ -167,6 +181,7 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
             : {}),
         ...(webSearch ? { tools: [{ googleSearch: {} }] } : {}),
         ...(lowEffort ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        ...(geminiThinkingBudget ? { thinkingConfig: { thinkingBudget: geminiThinkingBudget } } : {}),
       },
     }),
     "Gemini request"
