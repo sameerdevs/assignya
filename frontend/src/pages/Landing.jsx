@@ -2,16 +2,16 @@ import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import PublicLayout from "../components/PublicLayout.jsx";
 import Reveal from "../components/Reveal.jsx";
+import ContactForm from "../components/ContactForm.jsx";
+import Testimonials from "../components/Testimonials.jsx";
 import {
   ArrowRightIcon,
   CheckIcon,
-  ChevronDownIcon,
+  ClockIcon,
   CompassIcon,
   DocumentPenIcon,
   EditIcon,
   GraduationCapIcon,
-  HeartHandIcon,
-  LayersIcon,
   ShieldIcon,
   SparkleIcon,
   TargetIcon,
@@ -43,13 +43,31 @@ const PILLARS = [
   { icon: GraduationCapIcon, title: "A drafting aid, not a shortcut", body: "The goal is a stronger starting point for your own work, not a replacement for it." },
 ];
 
-const FEATURES = [
-  { icon: EditIcon, title: "You review everything", body: "Nothing exports until you explicitly approve it. Edit directly or ask for section rewrites." },
-  { icon: SparkleIcon, title: "Matched to your voice", body: "Learns your sentence length, vocabulary, and tone from a writing sample — not generic AI phrasing." },
-  { icon: ShieldIcon, title: "Transparent by default", body: "Every export is marked as AI-assisted, consistent with EU AI Act Article 50(2) disclosure requirements." },
-  { icon: LayersIcon, title: "Tables & charts, if you want them", body: "Opt into AI-placed tables and charts where they genuinely help — never forced in, always capped." },
-  { icon: CompassIcon, title: "Structure before prose", body: "Approve an outline first, so a wrong direction is cheap to fix instead of a full rewrite." },
-  { icon: HeartHandIcon, title: "Built with students in mind", body: "Every design decision is checked against one question: does this actually help under deadline pressure?" },
+const BENEFITS = [
+  {
+    title: "Save hours under deadline pressure",
+    body: "No more staring at a blank page — get a structured, formatted first draft in minutes, not hours.",
+  },
+  {
+    title: "Sounds like you, not a bot",
+    body: "Every draft is matched to your own sentence length, vocabulary, and tone from a writing sample you provide.",
+  },
+  {
+    title: "Structure before you commit",
+    body: "Approve one of three outlines before any prose is written, so a wrong direction costs nothing.",
+  },
+  {
+    title: "Real, verifiable citations",
+    body: "Every source is traced back to something real — fabricated references are never included by design.",
+  },
+  {
+    title: "Transparent by default",
+    body: "Every export carries a built-in AI-disclosure marker, consistent with EU AI Act Article 50(2) requirements.",
+  },
+  {
+    title: "Export-ready formatting",
+    body: "Word or PDF, already set to your font, spacing, margins, and citation style — no cleanup needed.",
+  },
 ];
 
 // Placeholder tiers — swap in real pricing once it's decided; the
@@ -76,31 +94,10 @@ const PRICING_TIERS = [
   },
 ];
 
-const FAQ = [
-  {
-    q: "Is this cheating?",
-    a: "Assignya is a drafting aid, not a submission generator. Every export carries a built-in AI-disclosure marker, and you're expected to review, edit, and fact-check before submitting anything — the same way you would with a tutor's notes or a grammar checker. You're responsible for following your institution's academic integrity policy.",
-  },
-  {
-    q: "What if I don't like the draft?",
-    a: "You can ask for a full regeneration with an adjusted tone, or rewrite individual sections with specific instructions — you're not stuck with the first result.",
-  },
-  {
-    q: "What file formats can I export?",
-    a: "Word (.docx) and PDF, both formatted to your specified font, spacing, margins, and citation style.",
-  },
-  {
-    q: "Is my data safe?",
-    a: "Passwords are hashed, never stored in plain text, and payment details are handled directly by Stripe — we never see or store your card details. See our Privacy Policy for the full breakdown.",
-  },
-  {
-    q: "Can I cancel anytime?",
-    a: "Yes — manage or cancel your plan anytime from your account settings.",
-  },
-  {
-    q: "Which subjects does it support?",
-    a: "Essays, reports, case studies, literature reviews, lab reports, research proposals, and more, across most academic subjects and levels.",
-  },
+const CONTACT_BENEFITS = [
+  { icon: ClockIcon, title: "Fast response", body: "We typically reply within 24 hours, often sooner." },
+  { icon: UsersIcon, title: "A real person replies", body: "No bots — your message goes straight to our team." },
+  { icon: ShieldIcon, title: "Prefer email?", body: "Reach us directly at info@assignya.com any time." },
 ];
 
 // A short decorative rule between major sections — explicit visual
@@ -243,22 +240,31 @@ export default function Landing() {
 
       <section className="landing-section">
         <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">Built for real academic work</span>
-          <h2>What you actually get</h2>
+          <span className="landing-label">Why students choose Assignya</span>
+          <h2>6 benefits for students using Assignya</h2>
         </Reveal>
         <div className="landing-section-inner">
-          <div className="landing-features">
-            {FEATURES.map((f, i) => (
-              <Reveal as="div" delay={(i % 3) * 100} className="landing-feature" key={f.title}>
-                <span className="landing-feature-icon">
-                  <f.icon />
-                </span>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
+          <div className="landing-benefits">
+            {BENEFITS.map((b, i) => (
+              <Reveal as="div" delay={(i % 3) * 80} className="landing-benefit" key={b.title}>
+                <h3>{b.title}</h3>
+                <p>{b.body}</p>
               </Reveal>
             ))}
           </div>
         </div>
+      </section>
+
+      <SectionDivider />
+
+      <section className="landing-section">
+        <Reveal as="div" className="landing-section-inner centered">
+          <span className="landing-label">Student stories</span>
+          <h2>What students are saying</h2>
+        </Reveal>
+        <Reveal as="div" delay={100} className="landing-section-inner">
+          <Testimonials />
+        </Reveal>
       </section>
 
       <SectionDivider />
@@ -296,22 +302,32 @@ export default function Landing() {
 
       <SectionDivider />
 
-      <section className="landing-section">
-        <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">FAQ</span>
-          <h2>Questions students actually ask</h2>
-        </Reveal>
-        <Reveal as="div" delay={100} className="landing-faq">
-          {FAQ.map((item) => (
-            <details className="landing-faq-item" key={item.q}>
-              <summary>
-                {item.q}
-                <ChevronDownIcon />
-              </summary>
-              <p>{item.a}</p>
-            </details>
-          ))}
-        </Reveal>
+      <section className="landing-section" id="contact">
+        <div className="landing-section-inner landing-contact-grid">
+          <Reveal as="div" className="landing-contact-info">
+            <span className="landing-label">Contact</span>
+            <h2 style={{ textAlign: "left" }}>Get in touch</h2>
+            <p className="landing-contact-lede">
+              Questions, feedback, or something broken? Send us a message and we&rsquo;ll get back to you.
+            </p>
+            <div className="landing-contact-benefits">
+              {CONTACT_BENEFITS.map((b) => (
+                <div className="landing-contact-benefit" key={b.title}>
+                  <span className="landing-contact-benefit-icon">
+                    <b.icon />
+                  </span>
+                  <div>
+                    <h4>{b.title}</h4>
+                    <p>{b.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+          <Reveal as="div" delay={120}>
+            <ContactForm />
+          </Reveal>
+        </div>
       </section>
 
       <section className="landing-cta">

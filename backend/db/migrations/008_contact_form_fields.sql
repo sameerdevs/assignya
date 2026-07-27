@@ -1,0 +1,2 @@
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS topic TEXT;
