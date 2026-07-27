@@ -1,21 +1,191 @@
 /* Shared component classes used across all screens so Generate, Review, and
    Dashboard read as one product rather than three. */
 
+/* Authenticated app shell: a fixed white sidebar + a light content area,
+   replacing the old top navbar. Blue + white only, matching the app's
+   original palette (--color-primary etc.) — no green, no gold. This file
+   only affects pages wrapped in AppLayout (Dashboard, Generate, Review,
+   Account, JobStatus); the public marketing site is untouched. */
 .app-shell {
-  min-height: 100%;
+  min-height: 100vh;
   display: flex;
+  background: var(--color-surface-secondary);
 }
 
-.topbar {
+.sidebar {
+  width: 250px;
+  flex-shrink: 0;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  padding: 26px 18px;
   position: sticky;
   top: 0;
-  z-index: 10;
+  height: 100vh;
+}
+
+.sidebar-brand {
+  display: block;
+  padding: 4px 10px 26px;
+}
+
+.sidebar-brand-img {
+  height: 30px;
+  width: auto;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.sidebar-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 32px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  color: var(--color-ink-muted);
+  font-weight: 500;
+  font-size: 0.92rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-link:hover {
+  background: var(--color-surface-secondary);
+  color: var(--color-ink);
+}
+
+.sidebar-link.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.sidebar-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  flex-shrink: 0;
+}
+
+.sidebar-link.active .sidebar-dot {
+  background: var(--color-primary);
+}
+
+.sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.sidebar-user-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  color: var(--color-ink-muted);
+}
+
+.sidebar-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.sidebar-signout-btn {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-ink);
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.sidebar-signout-btn:hover {
+  background: var(--color-surface-secondary);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-surface-secondary);
+}
+
+/* ---------- Dashboard hero stat banner ---------- */
+.dash-hero {
+  background: var(--color-primary);
+  color: white;
+  border-radius: var(--radius-lg);
+  padding: 28px 32px;
+  margin-bottom: 22px;
+}
+
+.dash-hero-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 12px;
+}
+
+.dash-hero-value {
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: white;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.dash-hero-breakdown {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+@media (max-width: 860px) {
+  .app-shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 18px;
+  }
+  .sidebar-brand {
+    padding: 0 14px 0 0;
+  }
+  .sidebar-nav {
+    flex-direction: row;
+    flex: 1;
+  }
+  .sidebar-bottom {
+    flex-direction: row;
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .sidebar-user-box {
+    display: none;
+  }
 }
 
 .brand {
@@ -165,9 +335,20 @@
   color: var(--color-ink-muted);
 }
 
+.required-asterisk {
+  color: var(--color-status-failed-text);
+  font-weight: 700;
+}
+
 .input,
 .textarea,
 .select {
+  /* A bare <textarea>/<input> defaults to its `cols`/size attribute for
+     width (~20 characters), not its container's width — without this, one
+     ends up as a narrow column with a huge empty gutter beside it inside
+     any flex/grid parent (exactly what happened on the Review page). */
+  width: 100%;
+  box-sizing: border-box;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
@@ -570,7 +751,7 @@ input[type="range"] {
 /* Review/Edit screen */
 .review-layout {
   display: grid;
-  grid-template-columns: 1fr 280px;
+  grid-template-columns: 1fr 320px;
   gap: 24px;
   align-items: start;
 }
@@ -584,10 +765,18 @@ input[type="range"] {
 
 .review-sidebar {
   position: sticky;
-  top: 84px;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  padding-right: 2px;
+}
+
+.sidebar-section {
+  border-left: 3px solid var(--color-border-strong);
+  padding: 20px 22px !important;
 }
 
 .sidebar-section h4 {
@@ -597,6 +786,36 @@ input[type="range"] {
   color: var(--color-ink-muted);
   margin-bottom: 10px;
   font-weight: 700;
+}
+
+/* Color-coded by purpose so the sidebar scans at a glance instead of
+   reading as five identical grey cards stacked on top of each other. */
+.sidebar-section-info {
+  border-left-color: var(--color-primary);
+}
+.sidebar-section-info h4 {
+  color: var(--color-primary);
+}
+
+.sidebar-section-export {
+  border-left-color: var(--color-status-done-text);
+}
+.sidebar-section-export h4 {
+  color: var(--color-status-done-text);
+}
+
+.sidebar-section-tone {
+  border-left-color: #8b5cf6;
+}
+.sidebar-section-tone h4 {
+  color: #8b5cf6;
+}
+
+.sidebar-section-rewrite {
+  border-left-color: var(--color-status-review-text);
+}
+.sidebar-section-rewrite h4 {
+  color: var(--color-status-review-text);
 }
 
 .disclosure-note {

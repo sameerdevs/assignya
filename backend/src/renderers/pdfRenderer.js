@@ -120,12 +120,34 @@ const PDFKIT_ALIGN_VALUES = new Set(["left", "center", "right", "justify"]);
 function resolvePdfFormatting(spec) {
   const { regular, bold } = resolvePdfFont(spec?.font_family);
   const fontSize = spec?.font_size_pt || 12;
+  const headingFontSizeExplicit = Boolean(spec?.heading_font_size_pt);
   const headingFontSize = spec?.heading_font_size_pt || fontSize + 4;
   const lineGap = Math.round(fontSize * (LINE_GAP_MULTIPLIER[spec?.line_spacing] || LINE_GAP_MULTIPLIER.double));
   const margin = Math.round((spec?.margin_inches || 1) * 72);
   const align = PDFKIT_ALIGN_VALUES.has(spec?.alignment) ? spec.alignment : "left";
   const pageNumbers = spec?.page_numbers !== false;
-  return { regularFont: regular, boldFont: bold, fontSize, headingFontSize, lineGap, margin, align, pageNumbers };
+  return {
+    regularFont: regular,
+    boldFont: bold,
+    fontSize,
+    headingFontSize,
+    headingFontSizeExplicit,
+    lineGap,
+    margin,
+    align,
+    pageNumbers,
+  };
+}
+
+// When the student explicitly picked a heading size, every level renders at
+// that EXACT size — same reasoning as docxRenderer.js's buildHeadingOverrides:
+// the dropdown only offers one heading size, not one per level, so varying
+// it by level would silently render a size the student never chose. Only
+// the AI-determined fallback (no explicit choice) varies size by level for
+// a visual hierarchy.
+function pdfHeadingSize(headingFontSize, headingFontSizeExplicit, level, fontSize) {
+  if (headingFontSizeExplicit) return headingFontSize;
+  return Math.max(headingFontSize + 2 - level, fontSize);
 }
 
 /**
@@ -145,7 +167,7 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
     ? formattingSpec.visual_elements_max
     : DEFAULT_MAX_VISUAL_ELEMENTS;
   const blocks = sanitizeVisualBlocks(titledBlocks, maxVisualElements);
-  const { regularFont, boldFont, fontSize, headingFontSize, lineGap, margin, align, pageNumbers } =
+  const { regularFont, boldFont, fontSize, headingFontSize, headingFontSizeExplicit, lineGap, margin, align, pageNumbers } =
     resolvePdfFormatting(formattingSpec);
 
   const doc = new PDFDocument({ margin, bufferPages: true });
@@ -193,7 +215,7 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
       doc
         .moveDown(0.5)
         .font(boldFont)
-        .fontSize(Math.max(headingFontSize + 2 - block.level, fontSize))
+        .fontSize(pdfHeadingSize(headingFontSize, headingFontSizeExplicit, block.level, fontSize))
         .text(block.text);
       doc.font(regularFont).fontSize(fontSize);
       continue;

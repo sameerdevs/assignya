@@ -105,6 +105,14 @@ export default function Dashboard() {
 
         {jobs && jobs.length > 0 && (
           <>
+            <div className="dash-hero">
+              <div className="dash-hero-label">Documents completed</div>
+              <div className="dash-hero-value">{stats.done}</div>
+              <div className="dash-hero-breakdown">
+                {stats.total} total &middot; {stats.active} in progress &middot; {stats.needsReview} needs review
+              </div>
+            </div>
+
             <div className="stat-row">
               <div className="stat-tile">
                 <div className="stat-tile-value">{stats.total}</div>

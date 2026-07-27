@@ -373,9 +373,13 @@ export default function Generate() {
           </div>
 
           <div className="field">
-            <label>Task description / question</label>
+            <label>
+              Task description / question <span className="required-asterisk">*</span>
+            </label>
             <textarea
               className="textarea"
+              required
+              minLength={TASK_BRIEF_MIN}
               placeholder="Describe what you need — the assignment prompt, the question to answer, the scenario to analyze..."
               value={taskBrief}
               onChange={(e) => setTaskBrief(e.target.value)}

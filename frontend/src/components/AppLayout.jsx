@@ -6,33 +6,45 @@ export default function AppLayout({ children }) {
   const navigate = useNavigate();
 
   return (
-    <div>
-      <div className="topbar">
-        <Link to="/dashboard" className="brand" style={{ textDecoration: "none" }}>
-          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" />
+    <div className="app-shell">
+      <aside className="sidebar">
+        <Link to="/dashboard" className="sidebar-brand" style={{ textDecoration: "none" }}>
+          <img src="/assignya-wordmark.png" alt="Assignya" className="sidebar-brand-img" />
         </Link>
-        <div className="nav-links">
-          <NavLink to="/dashboard" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+
+        <nav className="sidebar-nav">
+          <NavLink to="/dashboard" end className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}>
+            <span className="sidebar-dot" />
             Dashboard
           </NavLink>
-          <NavLink to="/generate" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+          <NavLink to="/generate" className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}>
+            <span className="sidebar-dot" />
             New project
           </NavLink>
-          <NavLink to="/account" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+          <NavLink to="/account" className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}>
+            <span className="sidebar-dot" />
             Account
           </NavLink>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-user-box">
+            <span className="sidebar-status-dot" />
+            {user?.name ? `Signed in as ${user.name.split(" ")[0]}` : "Signed in"}
+          </div>
           <button
-            className="btn btn-ghost"
+            className="sidebar-signout-btn"
             onClick={() => {
               logout();
               navigate("/login");
             }}
           >
-            {user?.name ? `Sign out (${user.name.split(" ")[0]})` : "Sign out"}
+            Sign out
           </button>
         </div>
-      </div>
-      {children}
+      </aside>
+
+      <main className="app-main">{children}</main>
     </div>
   );
 }

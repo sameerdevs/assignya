@@ -53,7 +53,7 @@ export default function Signup() {
         <form onSubmit={handleSubmit}>
           <div className="two-col">
             <div className="field">
-              <label>Full name</label>
+              <label>Full name <span className="required-asterisk">*</span></label>
               <input className="input" required value={form.name} onChange={update("name")} />
             </div>
             <div className="field">
@@ -70,7 +70,7 @@ export default function Signup() {
           </div>
 
           <div className="field">
-            <label>Email</label>
+            <label>Email <span className="required-asterisk">*</span></label>
             <input
               className="input"
               type="email"
@@ -81,7 +81,7 @@ export default function Signup() {
           </div>
 
           <div className="field">
-            <label>Password</label>
+            <label>Password <span className="required-asterisk">*</span></label>
             <input
               className="input"
               type="password"
@@ -94,7 +94,9 @@ export default function Signup() {
           </div>
 
           <div className="field">
-            <label>Tell us about your writing (150-2000 characters)</label>
+            <label>
+              Tell us about your writing (150-2000 characters) <span className="required-asterisk">*</span>
+            </label>
             <textarea
               className="textarea"
               required

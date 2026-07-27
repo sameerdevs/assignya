@@ -149,7 +149,7 @@ export default function Review() {
 
           <div className="review-sidebar">
             {spec && (
-              <div className="card card-padded sidebar-section">
+              <div className="card card-padded sidebar-section sidebar-section-info">
                 <h4>Detected formatting</h4>
                 <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>
                   Extracted from your guidelines and applied automatically on export.
@@ -181,7 +181,7 @@ export default function Review() {
               </div>
             )}
 
-            <div className="card card-padded sidebar-section">
+            <div className="card card-padded sidebar-section sidebar-section-export">
               <h4>Export</h4>
               <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
                 Ready to finalize? Exporting renders the reviewed draft as your chosen file
@@ -196,7 +196,7 @@ export default function Review() {
               </button>
             </div>
 
-            <div className="card card-padded sidebar-section">
+            <div className="card card-padded sidebar-section sidebar-section-tone">
               <h4>Adjust tone &amp; regenerate</h4>
               <div className="tone-slider-wrap">
                 <input
@@ -221,7 +221,7 @@ export default function Review() {
               </button>
             </div>
 
-            <div className="card card-padded sidebar-section">
+            <div className="card card-padded sidebar-section sidebar-section-rewrite">
               <h4>Rewrite a section</h4>
               <div className="field">
                 <label>Section heading (exact text)</label>

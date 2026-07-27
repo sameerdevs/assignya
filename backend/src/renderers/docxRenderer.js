@@ -57,13 +57,14 @@ function resolveFormatting(spec) {
   // Headings default to 4pt above body size (the old fixed offset) when no
   // heading size was explicitly chosen, so unset stays visually consistent
   // with the pre-split behavior.
+  const headingSizeExplicit = Boolean(spec?.heading_font_size_pt);
   const headingSizePt = spec?.heading_font_size_pt || fontSizePt + 4;
   const headingBaseSize = Math.round(headingSizePt * 2); // half-points
   const lineSpacing = LINE_SPACING_VALUES[spec?.line_spacing] || LINE_SPACING_VALUES.double;
   const marginTwips = Math.round((spec?.margin_inches || 1) * 1440);
   const alignment = ALIGNMENT_VALUES[spec?.alignment] || AlignmentType.LEFT;
   const pageNumbers = spec?.page_numbers !== false;
-  return { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips, alignment, pageNumbers };
+  return { fontFamily, baseSize, headingBaseSize, headingSizeExplicit, lineSpacing, marginTwips, alignment, pageNumbers };
 }
 
 // Word's built-in Heading styles default to a colored, non-bold theme font
@@ -85,9 +86,26 @@ function headingStyleOverride(fontFamily, size, lineSpacing) {
 // Anchored on headingBaseSize (the student's chosen heading font size, or
 // body size + 4pt if unset) rather than the body size directly — this is
 // what lets heading size be configured independently of body text size.
-// The minimum floors are set well above a typical 20-24 (10-12pt) body size
-// so even heading6 reads as clearly larger than body text, not just bold.
-function buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing) {
+//
+// When the student explicitly picked a heading size, every level uses that
+// EXACT value — the dropdown only offers one "heading font size", not one
+// per level, so silently offsetting/flooring it (as the AI-determined path
+// below does for visual hierarchy) would render a size the student never
+// chose. The AI-determined fallback still varies size across H1-H6 for a
+// visual hierarchy, with floors well above a typical 20-24 (10-12pt) body
+// size so even heading6 reads as clearly larger than body text.
+function buildHeadingOverrides(fontFamily, headingBaseSize, headingSizeExplicit, lineSpacing) {
+  if (headingSizeExplicit) {
+    const exact = headingStyleOverride(fontFamily, headingBaseSize, lineSpacing);
+    return {
+      heading1: exact,
+      heading2: exact,
+      heading3: exact,
+      heading4: exact,
+      heading5: exact,
+      heading6: exact,
+    };
+  }
   return {
     heading1: headingStyleOverride(fontFamily, headingBaseSize + 8, lineSpacing),
     heading2: headingStyleOverride(fontFamily, headingBaseSize + 2, lineSpacing),
@@ -307,9 +325,9 @@ export async function renderDocx({
   documentTitle,
   formattingSpec,
 }) {
-  const { fontFamily, baseSize, headingBaseSize, lineSpacing, marginTwips, alignment, pageNumbers } =
+  const { fontFamily, baseSize, headingBaseSize, headingSizeExplicit, lineSpacing, marginTwips, alignment, pageNumbers } =
     resolveFormatting(formattingSpec);
-  const headingOverrides = buildHeadingOverrides(fontFamily, headingBaseSize, lineSpacing);
+  const headingOverrides = buildHeadingOverrides(fontFamily, headingBaseSize, headingSizeExplicit, lineSpacing);
 
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks: titledBlocks } = extractTitle(allBlocks);
