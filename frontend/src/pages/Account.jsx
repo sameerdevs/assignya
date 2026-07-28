@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout.jsx";
 import { api } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { UsersIcon, SparkleIcon, DocumentPenIcon } from "../components/icons.jsx";
+import { UsersIcon, SparkleIcon, DocumentPenIcon, StarIcon } from "../components/icons.jsx";
 
 const SENTENCE_LENGTHS = ["short", "medium", "long", "varied"];
 const REGISTERS = ["plain", "moderate", "formal", "technical"];
+const WRITING_TONES = ["formal", "balanced", "conversational"];
+const ARGUMENT_STRUCTURES = ["point-by-point", "narrative", "conclusion-first"];
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 
 const SENTENCE_LENGTH_HINT = "How long your sentences typically run, used to pace each draft's prose.";
 const REGISTER_HINT = "How formal or technical your natural word choice is.";
+const TONE_HINT = "How formal or relaxed the overall voice of a draft should feel.";
+const STRUCTURE_HINT = "How arguments are organized: one point at a time, a running narrative, or the conclusion stated up front.";
 const CONNECTOR_HINT = "Transition words you tend to reach for, like \"however\" or \"additionally.\"";
 const FIELD_OF_STUDY_HINT = "Grounds examples and terminology in your subject area.";
 
@@ -37,10 +41,17 @@ export default function Account() {
   const [success, setSuccess] = useState(null);
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
+  const [usage, setUsage] = useState(null);
 
   const [name, setName] = useState("");
   const [academicLevel, setAcademicLevel] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const load = async () => {
     try {
@@ -51,6 +62,12 @@ export default function Account() {
       setRawParagraph(styleProfile.raw_paragraph || "");
     } catch (err) {
       setError(err.message);
+    }
+    try {
+      const { usage } = await api.getUsage();
+      setUsage(usage);
+    } catch {
+      // Usage is a nice-to-have; don't block the rest of the page on it.
     }
   };
 
@@ -79,6 +96,28 @@ export default function Account() {
       setError(err.message);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setError(null);
+    setSuccess(null);
+    if (newPassword !== confirmPassword) {
+      setError("New password and confirmation don't match.");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await api.updatePassword({ currentPassword, newPassword });
+      setSuccess("Password changed.");
+      setShowPasswordForm(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -112,7 +151,7 @@ export default function Account() {
       setProfile(styleProfile);
       setAttrs(styleProfile.extracted_attributes);
       setConnectorInput((styleProfile.extracted_attributes?.connector_words || []).join(", "));
-      setSuccess("Re-analyzed your paragraph and updated the style profile.");
+      setSuccess("Re-analyzed your writing sample and updated the style profile above.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -147,10 +186,11 @@ export default function Account() {
           </div>
         )}
 
+        {/* Section 1 — Account */}
         <div className="card card-padded" style={{ marginBottom: 20 }}>
           <SectionHeader
             icon={<UsersIcon width={22} height={22} />}
-            title="Profile"
+            title="Account"
             description="Your name and academic level shape the tone and depth of every draft."
           />
 
@@ -185,14 +225,77 @@ export default function Account() {
           >
             {savingProfile ? "Saving..." : "Save profile"}
           </button>
+
+          <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid var(--color-border)" }}>
+            {!showPasswordForm ? (
+              <button className="btn btn-secondary" onClick={() => setShowPasswordForm(true)}>
+                Change password
+              </button>
+            ) : (
+              <div>
+                <div className="field">
+                  <label>Current password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                </div>
+                <div className="two-col">
+                  <div className="field">
+                    <label>New password</label>
+                    <input
+                      className="input"
+                      type="password"
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                    <span className="hint">At least 8 characters.</span>
+                  </div>
+                  <div className="field">
+                    <label>Confirm new password</label>
+                    <input
+                      className="input"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={handleChangePassword}
+                    disabled={changingPassword || !currentPassword || !newPassword}
+                  >
+                    {changingPassword ? "Updating..." : "Update password"}
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setShowPasswordForm(false);
+                      setCurrentPassword("");
+                      setNewPassword("");
+                      setConfirmPassword("");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
+        {/* Section 2 — Writing style profile */}
         {attrs && (
           <div className="card card-padded" style={{ marginBottom: 20 }}>
             <SectionHeader
               icon={<SparkleIcon width={22} height={22} />}
-              title="Writing style"
-              description="Extracted from your writing sample once, at signup. Adjust anything that doesn't feel right, it's used to match the voice of every draft."
+              title="Writing style profile"
+              description="These settings tell Assignya how to write drafts that sound like you. They're extracted automatically from your writing sample below, but you can also adjust them manually."
             />
 
             <div className="style-attr-row">
@@ -228,6 +331,38 @@ export default function Account() {
             </div>
 
             <div className="style-attr-row">
+              <label>Writing tone</label>
+              <select
+                className="select"
+                value={attrs.writing_tone || "balanced"}
+                onChange={(e) => setAttrs({ ...attrs, writing_tone: e.target.value })}
+              >
+                {WRITING_TONES.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">{TONE_HINT}</span>
+            </div>
+
+            <div className="style-attr-row">
+              <label>Argument structure</label>
+              <select
+                className="select"
+                value={attrs.argument_structure || "point-by-point"}
+                onChange={(e) => setAttrs({ ...attrs, argument_structure: e.target.value })}
+              >
+                {ARGUMENT_STRUCTURES.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">{STRUCTURE_HINT}</span>
+            </div>
+
+            <div className="style-attr-row">
               <label>Favored connector words (comma-separated, up to 6)</label>
               <input
                 className="input"
@@ -250,14 +385,20 @@ export default function Account() {
             <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
               {saving ? "Saving..." : "Save style profile"}
             </button>
+            {profile?.updated_at && (
+              <p style={{ marginTop: 12, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
+                Last updated {new Date(profile.updated_at).toLocaleString()}
+              </p>
+            )}
           </div>
         )}
 
-        <div className="card card-padded">
+        {/* Section 3 — Writing sample */}
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
           <SectionHeader
             icon={<DocumentPenIcon width={22} height={22} />}
-            title="About-you paragraph"
-            description="The source text your style profile was extracted from. Rewrite it and re-analyze anytime your voice changes."
+            title="Writing sample"
+            description="The source text your style profile above was extracted from. Rewrite it and re-analyze to update those settings with a fresh extraction."
           />
           <div className="field">
             <textarea
@@ -267,9 +408,24 @@ export default function Account() {
               onChange={(e) => setRawParagraph(e.target.value)}
             />
             <span className="hint" style={{ color: paragraphValid ? undefined : "#c53030" }}>
-              {paragraphCharCount} / 150-2000 characters. Editing this and re-analyzing will overwrite
-              the attributes above with a fresh extraction.
+              {paragraphCharCount} / 150-2000 characters.
             </span>
+            <div
+              style={{
+                marginTop: 10,
+                padding: "10px 14px",
+                borderRadius: "var(--radius-md)",
+                background: "var(--color-surface-secondary)",
+                fontSize: "0.85rem",
+                color: "var(--color-ink-muted)",
+              }}
+            >
+              <strong>Example:</strong> "I'm a second-year Business Management student. I write in
+              fairly short sentences and try to get to the point quickly. I tend to use formal
+              language but not overly academic, more like a professional email than a journal
+              article. I usually build arguments step by step rather than opening with a
+              conclusion."
+            </div>
           </div>
           <button
             className="btn btn-secondary"
@@ -278,11 +434,27 @@ export default function Account() {
           >
             {reExtracting ? "Re-analyzing..." : "Re-analyze paragraph"}
           </button>
-          {profile?.updated_at && (
-            <p style={{ marginTop: 12, fontSize: "0.78rem" }}>
-              Last updated {new Date(profile.updated_at).toLocaleString()}
-            </p>
-          )}
+        </div>
+
+        {/* Section 4 — Plan & usage */}
+        <div className="card card-padded">
+          <SectionHeader
+            icon={<StarIcon width={22} height={22} />}
+            title="Plan & usage"
+            description="Assignya is currently free for every student. Paid plans are coming soon."
+          />
+          <div className="two-col">
+            <div className="field">
+              <label>Plan</label>
+              <p style={{ margin: 0, fontWeight: 600 }}>Free</p>
+            </div>
+            <div className="field">
+              <label>Drafts generated this month</label>
+              <p style={{ margin: 0, fontWeight: 600 }}>
+                {usage ? usage.draftsThisMonth : "..."}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </AppLayout>

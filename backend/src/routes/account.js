@@ -1,4 +1,5 @@
 import { Router } from "express";
+import bcrypt from "bcrypt";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
@@ -34,6 +35,45 @@ accountRouter.put("/me", async (req, res, next) => {
       [name, academicLevel, req.userId]
     );
     res.json({ user: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+accountRouter.put("/password", async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "currentPassword and newPassword are both required." });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: "New password must be at least 8 characters." });
+    }
+    const result = await pool.query("SELECT password_hash FROM users WHERE id = $1", [req.userId]);
+    if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
+
+    const matches = await bcrypt.compare(currentPassword, result.rows[0].password_hash);
+    if (!matches) return res.status(401).json({ error: "Current password is incorrect." });
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [newHash, req.userId]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Real usage stats (no billing system exists yet, so this reports actual
+// activity rather than any fabricated plan/quota data).
+accountRouter.get("/usage", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT count(*)::int AS drafts_this_month
+       FROM generation_jobs
+       WHERE user_id = $1 AND created_at >= date_trunc('month', now())`,
+      [req.userId]
+    );
+    res.json({ usage: { draftsThisMonth: result.rows[0].drafts_this_month } });
   } catch (err) {
     next(err);
   }

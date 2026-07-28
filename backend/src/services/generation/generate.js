@@ -28,7 +28,7 @@ function providerSchema() {
 
 function styleDescription(styleProfile) {
   if (!styleProfile) return "No style profile available; use standard academic style.";
-  return `Sentence length preference: ${styleProfile.sentence_length || "varied"}. Vocabulary register: ${styleProfile.vocabulary_register || "moderate"}. Favored connector words: ${(styleProfile.connector_words || []).join(", ") || "none specified"}.`;
+  return `Sentence length preference: ${styleProfile.sentence_length || "varied"}. Vocabulary register: ${styleProfile.vocabulary_register || "moderate"}. Writing tone: ${styleProfile.writing_tone || "balanced"}. Argument structure: ${styleProfile.argument_structure || "point-by-point"}. Favored connector words: ${(styleProfile.connector_words || []).join(", ") || "none specified"}.`;
 }
 
 function formatOutline(selectedOutline) {

@@ -9,6 +9,8 @@ Respond with ONLY a JSON object (no markdown fences) with exactly these keys:
 {
   "sentence_length": "short" | "medium" | "long" | "varied",
   "vocabulary_register": "plain" | "moderate" | "formal" | "technical",
+  "writing_tone": "formal" | "balanced" | "conversational",
+  "argument_structure": "point-by-point" | "narrative" | "conclusion-first",
   "connector_words": [ up to 6 example connector/transition words the writer favors ],
   "field_of_study": "best-guess field of study or 'unspecified'"
 }`;
@@ -32,6 +34,8 @@ export async function extractStyleAttributes(rawParagraph) {
     return {
       sentence_length: parsed.sentence_length || "varied",
       vocabulary_register: parsed.vocabulary_register || "moderate",
+      writing_tone: parsed.writing_tone || "balanced",
+      argument_structure: parsed.argument_structure || "point-by-point",
       connector_words: Array.isArray(parsed.connector_words) ? parsed.connector_words.slice(0, 6) : [],
       field_of_study: parsed.field_of_study || "unspecified",
     };
