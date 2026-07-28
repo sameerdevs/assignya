@@ -9,6 +9,7 @@ import { reviewRouter } from "./routes/review.js";
 import { exportRouter } from "./routes/export.js";
 import { contactRouter } from "./routes/contact.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { preLaunchGate } from "./middleware/preLaunchGate.js";
 import { startGenerationWorker } from "./workers/generationWorker.js";
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(
     origin: env.frontendUrls.length > 0 ? env.frontendUrls : true,
   })
 );
+app.use(preLaunchGate);
 app.use(express.json({ limit: "2mb" }));
 app.use("/files", express.static(path.resolve("output")));
 

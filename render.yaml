@@ -46,6 +46,14 @@ services:
       # by a separate service. See src/workers/generationWorker.js.
       - key: RUN_WORKER_INLINE
         value: "true"
+      # Blanket Basic Auth gate in front of the whole API while pre-launch
+      # (see src/middleware/preLaunchGate.js) — /health stays exempt so
+      # Render's own health check above keeps working unauthenticated.
+      # Remove both once the product actually launches.
+      - key: PRE_LAUNCH_GATE_USERNAME
+        value: assignya-preview
+      - key: PRE_LAUNCH_GATE_PASSWORD
+        sync: false
 
   - type: keyvalue
     name: draft-assistant-redis

@@ -42,4 +42,9 @@ export const env = {
   // instead of relying on a separate worker service. Used on hosts (e.g.
   // Render's free tier) that don't support a standalone background worker.
   runWorkerInline: process.env.RUN_WORKER_INLINE === "true",
+
+  // Blanket HTTP Basic Auth gate for the whole API while pre-launch — see
+  // middleware/preLaunchGate.js. Unset in any environment = gate disabled.
+  preLaunchGateUsername: process.env.PRE_LAUNCH_GATE_USERNAME || "assignya-preview",
+  preLaunchGatePassword: process.env.PRE_LAUNCH_GATE_PASSWORD || null,
 };
