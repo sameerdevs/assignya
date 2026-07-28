@@ -22,8 +22,8 @@ const KNOWN_SOURCES_MAX = 5000;
 generationRouter.get("/", async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT id, title, task_brief, formatting_guidelines, output_format, tone_value,
-              status, reviewed_at, output_file_url, created_at, completed_at
+      `SELECT id, title, subject, task_brief, formatting_guidelines, output_format, tone_value,
+              status, reviewed_at, output_file_url, error_message, created_at, completed_at
        FROM generation_jobs WHERE user_id = $1 ORDER BY created_at DESC`,
       [req.userId]
     );
@@ -245,12 +245,13 @@ generationRouter.post("/", async (req, res, next) => {
 
     const result = await pool.query(
       `INSERT INTO generation_jobs
-         (user_id, title, task_brief, formatting_guidelines, known_sources, output_format, tone_value, manual_overrides, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued')
+         (user_id, title, subject, task_brief, formatting_guidelines, known_sources, output_format, tone_value, manual_overrides, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'queued')
        RETURNING *`,
       [
         req.userId,
         title?.trim() || null,
+        subject?.trim() || null,
         trimmedBrief,
         formattingGuidelines?.trim() || null,
         trimmedKnownSources,
@@ -299,6 +300,19 @@ generationRouter.post("/:id/regenerate", async (req, res, next) => {
     });
 
     res.json({ status: "queued" });
+  } catch (err) {
+    next(err);
+  }
+});
+
+generationRouter.delete("/:id", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "DELETE FROM generation_jobs WHERE id = $1 AND user_id = $2 RETURNING id",
+      [req.params.id, req.userId]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Job not found." });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

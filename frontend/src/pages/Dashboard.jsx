@@ -3,7 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
-import { timeAgo, briefSnippet } from "../utils/format.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import { timeAgo, briefSnippet, taskSummary } from "../utils/format.js";
+import { DotsIcon } from "../components/icons.jsx";
 
 const POLL_INTERVAL_MS = 5000;
 const ACTIVE_STATUSES = new Set(["queued", "running"]);
@@ -13,18 +15,30 @@ const FILTERS = [
   { key: "active", label: "In progress", statuses: ACTIVE_STATUSES },
   { key: "awaiting_review", label: "Needs review", statuses: new Set(["awaiting_review"]) },
   { key: "done", label: "Done", statuses: new Set(["done"]) },
+  { key: "failed", label: "Failed", statuses: new Set(["failed"]) },
 ];
 
 function jobTitle(job) {
-  return job.title?.trim() || briefSnippet(job.task_brief);
+  return job.title?.trim() || job.subject?.trim() || briefSnippet(job.task_brief, 40);
+}
+
+function jobSubtitle(job) {
+  const description = taskSummary(job.task_brief, 70);
+  return job.subject?.trim() ? `${job.subject} · ${description}` : description;
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [jobs, setJobs] = useState(null);
+  const [usage, setUsage] = useState(null);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState("all");
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [busyJobId, setBusyJobId] = useState(null);
   const navigate = useNavigate();
   const pollRef = useRef(null);
+  const menuRef = useRef(null);
 
   const load = async () => {
     try {
@@ -32,6 +46,12 @@ export default function Dashboard() {
       setJobs(jobs);
     } catch (err) {
       setError(err.message);
+    }
+    try {
+      const { usage } = await api.getUsage();
+      setUsage(usage);
+    } catch {
+      // Non-critical — the welcome strip just shows nothing if this fails.
     }
   };
 
@@ -50,18 +70,83 @@ export default function Dashboard() {
     return () => clearInterval(pollRef.current);
   }, []);
 
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [openMenuId]);
+
   const openJob = (job) => {
-    if (job.status === "awaiting_review") navigate(`/review/${job.id}`);
+    if (job.status === "awaiting_review" || job.status === "done") navigate(`/review/${job.id}`);
     else navigate(`/jobs/${job.id}`);
+  };
+
+  const handleRetry = async (job) => {
+    setBusyJobId(job.id);
+    setError(null);
+    try {
+      await api.regenerateJob(job.id, {});
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyJobId(null);
+    }
+  };
+
+  const handleReExport = async (job) => {
+    setBusyJobId(job.id);
+    setError(null);
+    try {
+      await api.exportJob(job.id);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyJobId(null);
+      setOpenMenuId(null);
+    }
+  };
+
+  const handleDelete = async (job) => {
+    if (confirmDeleteId !== job.id) {
+      setConfirmDeleteId(job.id);
+      return;
+    }
+    setBusyJobId(job.id);
+    setError(null);
+    try {
+      await api.deleteJob(job.id);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyJobId(null);
+      setOpenMenuId(null);
+      setConfirmDeleteId(null);
+    }
   };
 
   const stats = useMemo(() => {
     if (!jobs) return null;
+    const now = new Date();
+    const isThisMonth = (job) => {
+      const d = new Date(job.created_at);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    };
     return {
       total: jobs.length,
+      totalThisMonth: jobs.filter(isThisMonth).length,
       needsReview: jobs.filter((j) => j.status === "awaiting_review").length,
       active: jobs.filter((j) => ACTIVE_STATUSES.has(j.status)).length,
       done: jobs.filter((j) => j.status === "done").length,
+      failed: jobs.filter((j) => j.status === "failed").length,
     };
   }, [jobs]);
 
@@ -105,11 +190,16 @@ export default function Dashboard() {
 
         {jobs && jobs.length > 0 && (
           <>
-            <div className="dash-hero">
-              <div className="dash-hero-label">Documents completed</div>
-              <div className="dash-hero-value">{stats.done}</div>
-              <div className="dash-hero-breakdown">
-                {stats.total} total &middot; {stats.active} in progress &middot; {stats.needsReview} needs review
+            <div className="dash-welcome">
+              <h2 className="dash-welcome-title">Good to see you, {user?.name?.split(" ")[0] || "there"}</h2>
+              <div className="dash-usage-pill">
+                {usage ? (
+                  <span>
+                    <strong>{usage.wordsThisMonth.toLocaleString()}</strong> words generated this month
+                  </span>
+                ) : (
+                  <span>Loading usage...</span>
+                )}
               </div>
             </div>
 
@@ -117,6 +207,7 @@ export default function Dashboard() {
               <div className="stat-tile">
                 <div className="stat-tile-value">{stats.total}</div>
                 <div className="stat-tile-label">Total projects</div>
+                <div className="stat-tile-context">{stats.totalThisMonth} this month</div>
               </div>
               <div className="stat-tile stat-tile-active">
                 <div className="stat-tile-value">{stats.active}</div>
@@ -129,6 +220,10 @@ export default function Dashboard() {
               <div className="stat-tile stat-tile-done">
                 <div className="stat-tile-value">{stats.done}</div>
                 <div className="stat-tile-label">Done</div>
+              </div>
+              <div className="stat-tile stat-tile-failed">
+                <div className="stat-tile-value">{stats.failed}</div>
+                <div className="stat-tile-label">Failed</div>
               </div>
             </div>
 
@@ -171,35 +266,89 @@ export default function Dashboard() {
                     </div>
                     <div className="job-main">
                       <div className="job-title">{jobTitle(job)}</div>
+                      <div className="job-subtitle">{jobSubtitle(job)}</div>
                       <div className="job-meta">
-                        Tone {job.tone_value}/7
+                        Created {new Date(job.created_at).toLocaleDateString()}
                         {job.formatting_guidelines ? ` · ${briefSnippet(job.formatting_guidelines, 40)}` : ""}
                       </div>
                     </div>
                     <div className="job-side">
                       <StatusBadge status={job.status} />
                       <div className="job-updated">{timeAgo(job.completed_at || job.created_at)}</div>
-                      {job.status === "awaiting_review" && (
+
+                      <div className="job-action-slot">
+                        {job.status === "failed" && (
+                          <button
+                            className="btn btn-secondary"
+                            disabled={busyJobId === job.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRetry(job);
+                            }}
+                          >
+                            {busyJobId === job.id ? "Retrying..." : "Retry"}
+                          </button>
+                        )}
+
+                        {job.status === "awaiting_review" && (
+                          <button
+                            className="btn btn-primary"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/review/${job.id}`);
+                            }}
+                          >
+                            Review
+                          </button>
+                        )}
+                        {job.status === "done" && job.output_file_url && (
+                          <a
+                            className="btn btn-secondary"
+                            href={resolveFileUrl(job.output_file_url)}
+                            onClick={(e) => e.stopPropagation()}
+                            download
+                          >
+                            Download
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="job-menu-wrap" ref={openMenuId === job.id ? menuRef : null}>
                         <button
-                          className="btn btn-primary"
+                          className="job-menu-btn"
+                          title="More actions"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/review/${job.id}`);
+                            setConfirmDeleteId(null);
+                            setOpenMenuId(openMenuId === job.id ? null : job.id);
                           }}
                         >
-                          Review
+                          <DotsIcon />
                         </button>
-                      )}
-                      {job.status === "done" && job.output_file_url && (
-                        <a
-                          className="btn btn-secondary"
-                          href={resolveFileUrl(job.output_file_url)}
-                          onClick={(e) => e.stopPropagation()}
-                          download
-                        >
-                          Download
-                        </a>
-                      )}
+                        {openMenuId === job.id && (
+                          <div className="job-menu" onClick={(e) => e.stopPropagation()}>
+                            <button className="job-menu-item" onClick={() => openJob(job)}>
+                              View
+                            </button>
+                            {job.status === "done" && (
+                              <button
+                                className="job-menu-item"
+                                disabled={busyJobId === job.id}
+                                onClick={() => handleReExport(job)}
+                              >
+                                {busyJobId === job.id ? "Re-exporting..." : "Re-export"}
+                              </button>
+                            )}
+                            <button
+                              className="job-menu-item danger"
+                              disabled={busyJobId === job.id}
+                              onClick={() => handleDelete(job)}
+                            >
+                              {confirmDeleteId === job.id ? "Click again to confirm" : "Delete"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}

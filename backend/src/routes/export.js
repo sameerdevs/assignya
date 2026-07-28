@@ -29,7 +29,9 @@ exportRouter.post("/:id", async (req, res, next) => {
     const userResult = await pool.query("SELECT name FROM users WHERE id = $1", [req.userId]);
     const studentName = userResult.rows[0]?.name || null;
 
-    if (job.status !== "awaiting_review") {
+    // A 'done' job re-hitting this endpoint is a re-export (student wants a
+    // fresh copy of the file), not a first-time review-to-export transition.
+    if (job.status !== "awaiting_review" && job.status !== "done") {
       return res.status(400).json({
         error: `Job must be in 'awaiting_review' to export (currently '${job.status}'). The draft must be reviewed before it can be exported.`,
       });
@@ -69,7 +71,9 @@ exportRouter.post("/:id", async (req, res, next) => {
     const fileUrl = `/files/${filename}`;
     const updated = await pool.query(
       `UPDATE generation_jobs
-       SET status = 'done', reviewed_at = now(), completed_at = now(),
+       SET status = 'done',
+           reviewed_at = COALESCE(reviewed_at, now()),
+           completed_at = now(),
            disclosure_metadata = $1, output_file_url = $2
        WHERE id = $3
        RETURNING *`,

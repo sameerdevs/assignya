@@ -4,6 +4,7 @@ import AppLayout from "../components/AppLayout.jsx";
 import ProgressScreen from "../components/ProgressScreen.jsx";
 import { CoffeeIcon, DocumentPenIcon, EditIcon, ShieldIcon, SparkleIcon } from "../components/icons.jsx";
 import { api } from "../api/client.js";
+import { friendlyGenerationError } from "../utils/format.js";
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -97,6 +98,7 @@ export default function JobStatus() {
   const navigate = useNavigate();
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
+  const [retrying, setRetrying] = useState(false);
   // Timestamp for when this screen started watching the job — used for the
   // elapsed-time/ETA display in ProgressScreen. Set once on mount rather
   // than from job.created_at so it reflects real wall-clock time actually
@@ -124,18 +126,37 @@ export default function JobStatus() {
   }, [id, navigate]);
 
   if (job?.status === "failed") {
+    const { title, suggestion } = friendlyGenerationError(job.error_message);
+    const handleRetry = async () => {
+      setRetrying(true);
+      try {
+        await api.regenerateJob(id, {});
+        setJob(null);
+      } catch (err) {
+        setError(err.message);
+        setRetrying(false);
+      }
+    };
     return (
       <AppLayout>
         <div className="page">
           <div className="page-header">
             <div>
-              <h1>Generating your draft</h1>
+              <h1>This draft didn't come together</h1>
             </div>
           </div>
-          <div className="error-banner">{job.error_message || "Generation failed. Please try again."}</div>
-          <Link to="/generate" className="btn btn-primary" style={{ marginTop: 16 }}>
-            Start a new project
-          </Link>
+          <div className="error-banner">
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>{title}</div>
+            <div>{suggestion}</div>
+          </div>
+          <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+            <button className="btn btn-primary" onClick={handleRetry} disabled={retrying}>
+              {retrying ? "Retrying..." : "Retry"}
+            </button>
+            <Link to="/generate" className="btn btn-secondary">
+              Start a new project
+            </Link>
+          </div>
         </div>
       </AppLayout>
     );

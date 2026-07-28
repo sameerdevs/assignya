@@ -68,12 +68,24 @@ accountRouter.put("/password", async (req, res, next) => {
 accountRouter.get("/usage", async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT count(*)::int AS drafts_this_month
+      `SELECT
+         count(*)::int AS drafts_this_month,
+         coalesce(sum(
+           CASE WHEN draft_content IS NOT NULL
+             THEN array_length(regexp_split_to_array(trim(draft_content), '\\s+'), 1)
+             ELSE 0
+           END
+         ), 0)::int AS words_this_month
        FROM generation_jobs
        WHERE user_id = $1 AND created_at >= date_trunc('month', now())`,
       [req.userId]
     );
-    res.json({ usage: { draftsThisMonth: result.rows[0].drafts_this_month } });
+    res.json({
+      usage: {
+        draftsThisMonth: result.rows[0].drafts_this_month,
+        wordsThisMonth: result.rows[0].words_this_month,
+      },
+    });
   } catch (err) {
     next(err);
   }

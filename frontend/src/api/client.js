@@ -62,6 +62,7 @@ export const api = {
   getOutlineOptions: (payload) => request("/jobs/outline-options", { method: "POST", body: payload }),
   createJob: (payload) => request("/jobs", { method: "POST", body: payload }),
   regenerateJob: (id, payload) => request(`/jobs/${id}/regenerate`, { method: "POST", body: payload }),
+  deleteJob: (id) => request(`/jobs/${id}`, { method: "DELETE" }),
 
   updateDraft: (id, draftContent) =>
     request(`/jobs/${id}/draft`, { method: "PATCH", body: { draftContent } }),

@@ -15,3 +15,57 @@ export function briefSnippet(text, maxLen = 90) {
   const trimmed = text.trim().replace(/\s+/g, " ");
   return trimmed.length > maxLen ? `${trimmed.slice(0, maxLen)}...` : trimmed;
 }
+
+// Translates a raw generation error (LLM provider error text, JSON-parse
+// failure messages, etc.) into something a student can actually act on.
+// Pattern-matched against the handful of failure modes generate.js /
+// llmClient.js actually throw — falls back to a generic-but-still-actionable
+// message for anything unrecognized, so this never surfaces raw internals.
+export function friendlyGenerationError(rawMessage) {
+  const msg = (rawMessage || "").toLowerCase();
+
+  if (msg.includes("overloaded") || msg.includes("high demand") || msg.includes("503") || msg.includes("unavailable")) {
+    return {
+      title: "Our AI provider was temporarily overloaded while writing this draft.",
+      suggestion: "Wait a minute or two, then click Retry — this almost always succeeds on the next attempt.",
+    };
+  }
+  if (msg.includes("rate limit") || msg.includes("429")) {
+    return {
+      title: "We've hit a temporary usage limit with our AI provider.",
+      suggestion: "Wait a few minutes, then click Retry.",
+    };
+  }
+  if (msg.includes("api_key") || msg.includes("api key")) {
+    return {
+      title: "Assignya isn't fully configured to generate drafts right now.",
+      suggestion: "This isn't something retrying will fix — please contact support.",
+    };
+  }
+  if (msg.includes("json") || msg.includes("parseable")) {
+    return {
+      title: "Assignya had trouble structuring this draft correctly.",
+      suggestion:
+        "Click Retry — this usually succeeds on the next attempt. If it keeps failing, try shortening your task description or making it more specific, since very long or unusual briefs make this more likely.",
+    };
+  }
+  return {
+    title: "Something interrupted the generation process.",
+    suggestion: "Click Retry. If it keeps failing, try shortening or clarifying your task description and generating again.",
+  };
+}
+
+// A one-line summary for a task description: strips assignment/question
+// numbering noise ("1.1", "Task 1:") that reads fine in a form but is
+// meaningless as a list subtitle, then truncates on a word boundary instead
+// of mid-word.
+export function taskSummary(text, maxLen = 90) {
+  if (!text) return "Untitled project";
+  let cleaned = text.trim().replace(/\s+/g, " ");
+  cleaned = cleaned.replace(/^[\d.]+\s*/, "");
+  cleaned = cleaned.replace(/^(task|assignment|question)\s*\d*[:.]?\s*/i, "");
+  if (cleaned.length <= maxLen) return cleaned;
+  const truncated = cleaned.slice(0, maxLen);
+  const lastSpace = truncated.lastIndexOf(" ");
+  return `${lastSpace > 40 ? truncated.slice(0, lastSpace) : truncated}...`;
+}

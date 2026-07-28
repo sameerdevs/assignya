@@ -1,9 +1,12 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { GearIcon } from "./icons.jsx";
 
 export default function AppLayout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const firstName = user?.name?.split(" ")[0] || "there";
+  const initial = user?.name?.trim()?.[0]?.toUpperCase() || "?";
 
   return (
     <div className="app-shell">
@@ -29,8 +32,11 @@ export default function AppLayout({ children }) {
 
         <div className="sidebar-bottom">
           <div className="sidebar-user-box">
-            <span className="sidebar-status-dot" />
-            {user?.name ? `Signed in as ${user.name.split(" ")[0]}` : "Signed in"}
+            <span className="sidebar-avatar">{initial}</span>
+            <span className="sidebar-user-name">{firstName}</span>
+            <Link to="/account" className="sidebar-gear-btn" title="Account settings" aria-label="Account settings">
+              <GearIcon />
+            </Link>
           </div>
           <button
             className="sidebar-signout-btn"

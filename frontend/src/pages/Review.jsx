@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import { api } from "../api/client.js";
+import { api, resolveFileUrl } from "../api/client.js";
+import { taskSummary } from "../utils/format.js";
 
 export default function Review() {
   const { id } = useParams();
@@ -24,8 +25,8 @@ export default function Review() {
       setJob(job);
       setDraft(job.draft_content || "");
       setToneValue(job.tone_value);
-      if (job.status !== "awaiting_review") {
-        navigate(job.status === "done" ? "/" : `/jobs/${id}`, { replace: true });
+      if (job.status !== "awaiting_review" && job.status !== "done") {
+        navigate(`/jobs/${id}`, { replace: true });
       }
     } catch (err) {
       setError(err.message);
@@ -109,19 +110,35 @@ export default function Review() {
 
   const currentWordCount = draft.trim() ? draft.trim().split(/\s+/).filter(Boolean).length : 0;
   const spec = job.formatting_spec;
+  const isDone = job.status === "done";
 
   return (
     <AppLayout>
       <div className="page" style={{ maxWidth: 1120 }}>
         <div className="page-header">
           <div>
-            <h1>Review &amp; edit your draft</h1>
+            <h1>{isDone ? "Your draft" : "Review & edit your draft"}</h1>
             <p>
-              Edit directly, ask for section rewrites, or adjust tone below. Nothing is exported
-              until you choose to.
+              {isDone
+                ? "This project has already been exported. The text below is read-only."
+                : "Edit directly, ask for section rewrites, or adjust tone below. Nothing is exported until you choose to."}
             </p>
           </div>
           <StatusBadge status={job.status} />
+        </div>
+
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
+          <div style={{ fontWeight: 600 }}>
+            {job.title?.trim() || job.subject?.trim() || taskSummary(job.task_brief, 40)}
+          </div>
+          <div style={{ marginTop: 3, fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
+            {job.subject?.trim()
+              ? `${job.subject} · ${taskSummary(job.task_brief, 90)}`
+              : taskSummary(job.task_brief, 90)}
+          </div>
+          <div style={{ marginTop: 6, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
+            Created {new Date(job.created_at).toLocaleDateString()}
+          </div>
         </div>
 
         {error && <div className="error-banner">{error}</div>}
@@ -137,124 +154,150 @@ export default function Review() {
             <textarea
               className="textarea review-editor"
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={saveDraft}
+              onChange={(e) => !isDone && setDraft(e.target.value)}
+              onBlur={() => !isDone && saveDraft()}
+              readOnly={isDone}
             />
-            <div style={{ marginTop: 12, display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={saveDraft} disabled={saving}>
-                {saving ? "Saving..." : "Save edits"}
-              </button>
-            </div>
+            {!isDone && (
+              <div style={{ marginTop: 12, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                <button className="btn btn-secondary" onClick={saveDraft} disabled={saving}>
+                  {saving ? "Saving..." : "Save edits"}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="review-sidebar">
-            {spec && (
-              <div className="card card-padded sidebar-section sidebar-section-info">
-                <h4>Detected formatting</h4>
-                <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>
-                  Extracted from your guidelines and applied automatically on export.
+            {isDone ? (
+              <div className="card card-padded sidebar-section sidebar-section-export">
+                <h4>Export</h4>
+                <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
+                  Download the exported file again, or re-export if you'd like a fresh copy.
                 </p>
-                <div style={{ fontSize: "0.85rem", lineHeight: 1.9 }}>
-                  <div>
-                    <strong>Font:</strong> {spec.font_family}, {spec.font_size_pt}pt
-                  </div>
-                  <div>
-                    <strong>Spacing:</strong> {spec.line_spacing}
-                  </div>
-                  <div>
-                    <strong>Margins:</strong> {spec.margin_inches}"
-                  </div>
-                  <div>
-                    <strong>Citation style:</strong> {spec.citation_style}
-                  </div>
-                  <div>
-                    <strong>Word count:</strong> {currentWordCount} / {spec.target_word_count} min
-                    {currentWordCount < spec.target_word_count && (
-                      <span style={{ color: "var(--color-status-review-text)" }}> (under target)</span>
-                    )}
-                  </div>
-                </div>
-                <p className="hint" style={{ marginTop: 10 }}>
-                  Looks wrong? Edit the formatting guidelines on a new project, or adjust the
-                  draft directly — this panel doesn't feed back into detection automatically.
-                </p>
+                {job.output_file_url && (
+                  <a
+                    className="btn btn-primary btn-block"
+                    href={resolveFileUrl(job.output_file_url)}
+                    download
+                  >
+                    Download {job.output_format.toUpperCase()}
+                  </a>
+                )}
+                <button
+                  className="btn btn-secondary btn-block"
+                  style={{ marginTop: 10 }}
+                  onClick={handleExport}
+                  disabled={exporting}
+                >
+                  {exporting ? "Re-exporting..." : "Re-export"}
+                </button>
               </div>
+            ) : (
+              <>
+                {spec && (
+                  <div className="card card-padded sidebar-section sidebar-section-info">
+                    <h4>Detected formatting</h4>
+                    <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>
+                      Extracted from your guidelines and applied automatically on export.
+                    </p>
+                    <div style={{ fontSize: "0.85rem", lineHeight: 1.9 }}>
+                      <div>
+                        <strong>Font:</strong> {spec.font_family}, {spec.font_size_pt}pt
+                      </div>
+                      <div>
+                        <strong>Spacing:</strong> {spec.line_spacing}
+                      </div>
+                      <div>
+                        <strong>Margins:</strong> {spec.margin_inches}"
+                      </div>
+                      <div>
+                        <strong>Citation style:</strong> {spec.citation_style}
+                      </div>
+                      <div>
+                        <strong>Word count:</strong> {currentWordCount} / {spec.target_word_count} min
+                        {currentWordCount < spec.target_word_count && (
+                          <span style={{ color: "var(--color-status-review-text)" }}> (under target)</span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="hint" style={{ marginTop: 10 }}>
+                      Looks wrong? Edit the formatting guidelines on a new project, or adjust the
+                      draft directly — this panel doesn't feed back into detection automatically.
+                    </p>
+                  </div>
+                )}
+
+                <div className="card card-padded sidebar-section sidebar-section-export">
+                  <h4>Export</h4>
+                  <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
+                    Ready to finalize? Exporting renders the reviewed draft as your chosen file
+                    format and marks this project done.
+                  </p>
+                  <button
+                    className="btn btn-primary btn-block"
+                    onClick={handleExport}
+                    disabled={exporting}
+                  >
+                    {exporting ? "Exporting..." : `Export as ${job.output_format.toUpperCase()}`}
+                  </button>
+                </div>
+
+                <div className="card card-padded sidebar-section sidebar-section-tone">
+                  <h4>Adjust tone &amp; regenerate</h4>
+                  <div className="tone-slider-wrap">
+                    <input
+                      type="range"
+                      min={1}
+                      max={7}
+                      value={toneValue}
+                      onChange={(e) => setToneValue(Number(e.target.value))}
+                    />
+                    <div className="tone-slider-labels">
+                      <span>Casual</span>
+                      <span>Technical</span>
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-secondary btn-block"
+                    style={{ marginTop: 10 }}
+                    onClick={handleRegenerateWhole}
+                    disabled={regenerating}
+                  >
+                    {regenerating ? "Regenerating..." : "Regenerate whole draft"}
+                  </button>
+                </div>
+
+                <div className="card card-padded sidebar-section sidebar-section-rewrite">
+                  <h4>Rewrite a section</h4>
+                  <div className="field">
+                    <label>Section heading (exact text)</label>
+                    <input
+                      className="input"
+                      placeholder="## Introduction"
+                      value={sectionHeading}
+                      onChange={(e) => setSectionHeading(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Instruction</label>
+                    <textarea
+                      className="textarea"
+                      style={{ minHeight: 70 }}
+                      placeholder="Make this more concise and cut the second example."
+                      value={sectionInstruction}
+                      onChange={(e) => setSectionInstruction(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    className="btn btn-secondary btn-block"
+                    onClick={handleRegenerateSection}
+                    disabled={applyingSection}
+                  >
+                    {applyingSection ? "Applying..." : "Apply to section"}
+                  </button>
+                </div>
+              </>
             )}
-
-            <div className="card card-padded sidebar-section sidebar-section-export">
-              <h4>Export</h4>
-              <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
-                Ready to finalize? Exporting renders the reviewed draft as your chosen file
-                format and marks this project done.
-              </p>
-              <button
-                className="btn btn-primary btn-block"
-                onClick={handleExport}
-                disabled={exporting}
-              >
-                {exporting ? "Exporting..." : `Export as ${job.output_format.toUpperCase()}`}
-              </button>
-            </div>
-
-            <div className="card card-padded sidebar-section sidebar-section-tone">
-              <h4>Adjust tone &amp; regenerate</h4>
-              <div className="tone-slider-wrap">
-                <input
-                  type="range"
-                  min={1}
-                  max={7}
-                  value={toneValue}
-                  onChange={(e) => setToneValue(Number(e.target.value))}
-                />
-                <div className="tone-slider-labels">
-                  <span>Casual</span>
-                  <span>Technical</span>
-                </div>
-              </div>
-              <button
-                className="btn btn-secondary btn-block"
-                style={{ marginTop: 10 }}
-                onClick={handleRegenerateWhole}
-                disabled={regenerating}
-              >
-                {regenerating ? "Regenerating..." : "Regenerate whole draft"}
-              </button>
-            </div>
-
-            <div className="card card-padded sidebar-section sidebar-section-rewrite">
-              <h4>Rewrite a section</h4>
-              <div className="field">
-                <label>Section heading (exact text)</label>
-                <input
-                  className="input"
-                  placeholder="## Introduction"
-                  value={sectionHeading}
-                  onChange={(e) => setSectionHeading(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Instruction</label>
-                <textarea
-                  className="textarea"
-                  style={{ minHeight: 70 }}
-                  placeholder="Make this more concise and cut the second example."
-                  value={sectionInstruction}
-                  onChange={(e) => setSectionInstruction(e.target.value)}
-                />
-              </div>
-              <button
-                className="btn btn-secondary btn-block"
-                onClick={handleRegenerateSection}
-                disabled={applyingSection}
-              >
-                {applyingSection ? "Applying..." : "Apply to section"}
-              </button>
-            </div>
-
-            <div className="disclosure-note">
-              This document will carry an embedded AI-generation disclosure marker when
-              exported, consistent with EU AI Act Article&nbsp;50(2) transparency requirements.
-            </div>
           </div>
         </div>
       </div>
