@@ -48,7 +48,6 @@ export default function Signup() {
         </Link>
         <div className="auth-header">
           <h1>Create your account</h1>
-          <p>We use your writing sample to personalize future drafts to your voice.</p>
         </div>
 
         {error && <div className="error-banner">{error}</div>}
