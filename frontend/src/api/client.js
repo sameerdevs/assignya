@@ -48,6 +48,7 @@ export const api = {
   login: (payload) => request("/auth/login", { method: "POST", body: payload }),
 
   me: () => request("/account/me"),
+  updateMe: (payload) => request("/account/me", { method: "PUT", body: payload }),
   getStyleProfile: () => request("/account/style-profile"),
   updateStyleProfile: (extractedAttributes) =>
     request("/account/style-profile", { method: "PUT", body: { extractedAttributes } }),

@@ -19,6 +19,26 @@ accountRouter.get("/me", async (req, res, next) => {
   }
 });
 
+// Academic level directly shapes how drafts are written (vocabulary,
+// argument depth, citation expectations), so it needs to stay editable
+// here even though it's collected once at signup.
+accountRouter.put("/me", async (req, res, next) => {
+  try {
+    const { name, academicLevel } = req.body;
+    if (!name || !academicLevel) {
+      return res.status(400).json({ error: "name and academicLevel are both required." });
+    }
+    const result = await pool.query(
+      `UPDATE users SET name = $1, academic_level = $2
+       WHERE id = $3 RETURNING id, name, email, academic_level, created_at`,
+      [name, academicLevel, req.userId]
+    );
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // The style profile is always visible and editable — never a black box.
 accountRouter.get("/style-profile", async (req, res, next) => {
   try {
