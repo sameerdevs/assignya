@@ -131,10 +131,8 @@ export default function Review() {
           <div style={{ fontWeight: 600 }}>
             {job.title?.trim() || job.subject?.trim() || taskSummary(job.task_brief, 40)}
           </div>
-          <div style={{ marginTop: 3, fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
-            {job.subject?.trim()
-              ? `${job.subject} · ${taskSummary(job.task_brief, 90)}`
-              : taskSummary(job.task_brief, 90)}
+          <div style={{ marginTop: 3, fontSize: "0.85rem", color: "var(--color-ink-muted)", whiteSpace: "pre-wrap" }}>
+            {job.subject?.trim() ? `${job.subject} · ${job.task_brief}` : job.task_brief}
           </div>
           <div style={{ marginTop: 6, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
             Created {new Date(job.created_at).toLocaleDateString()}
