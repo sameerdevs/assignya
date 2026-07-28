@@ -681,6 +681,17 @@
   padding: 36px;
 }
 
+.auth-logo-link {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+
+.auth-logo-img {
+  height: 36px;
+  width: auto;
+}
+
 .auth-header {
   text-align: center;
   margin-bottom: 26px;

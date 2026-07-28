@@ -43,6 +43,9 @@ export default function Signup() {
   return (
     <div className="auth-shell">
       <div className="card auth-card">
+        <Link to="/" className="auth-logo-link">
+          <img src="/assignya-wordmark.png" alt="Assignya" className="auth-logo-img" />
+        </Link>
         <div className="auth-header">
           <h1>Create your account</h1>
           <p>We use your writing sample to personalize future drafts to your voice.</p>
@@ -57,9 +60,9 @@ export default function Signup() {
               <input className="input" required value={form.name} onChange={update("name")} />
             </div>
             <div className="field">
-              <label>Academic level</label>
-              <select className="select" value={form.academicLevel} onChange={update("academicLevel")}>
-                <option value="">Select (optional)</option>
+              <label>Academic level <span className="required-asterisk">*</span></label>
+              <select className="select" required value={form.academicLevel} onChange={update("academicLevel")}>
+                <option value="">Select</option>
                 {ACADEMIC_LEVELS.map((level) => (
                   <option key={level} value={level}>
                     {level}
@@ -107,7 +110,7 @@ export default function Signup() {
             />
             <span className="hint" style={{ color: charCountValid ? undefined : "#c53030" }}>
               {charCount} / 150-2000 characters. We'll analyze this once to build your editable style
-              profile — you can review and change it anytime in Account settings.
+              profile, which you can review and change anytime in Account settings.
             </span>
             <div
               style={{
@@ -121,7 +124,7 @@ export default function Signup() {
             >
               <strong>Example:</strong> "I'm a second-year Business Management student. I write in
               fairly short sentences and try to get to the point quickly. I tend to use formal
-              language but not overly academic — more like a professional email than a journal
+              language but not overly academic, more like a professional email than a journal
               article. I usually build arguments step by step rather than opening with a
               conclusion."
             </div>

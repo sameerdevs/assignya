@@ -27,6 +27,9 @@ export default function Login() {
   return (
     <div className="auth-shell">
       <div className="card auth-card">
+        <Link to="/" className="auth-logo-link">
+          <img src="/assignya-wordmark.png" alt="Assignya" className="auth-logo-img" />
+        </Link>
         <div className="auth-header">
           <h1>Welcome back</h1>
           <p>Sign in to continue drafting.</p>

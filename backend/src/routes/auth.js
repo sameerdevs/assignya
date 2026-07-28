@@ -15,9 +15,9 @@ authRouter.post("/signup", async (req, res, next) => {
   try {
     const { name, email, password, academicLevel, aboutYou } = req.body;
 
-    if (!name || !email || !password || !aboutYou) {
+    if (!name || !email || !password || !academicLevel || !aboutYou) {
       return res.status(400).json({
-        error: "name, email, password, and aboutYou are all required.",
+        error: "name, email, password, academicLevel, and aboutYou are all required.",
       });
     }
     const charCount = aboutYou.trim().length;
