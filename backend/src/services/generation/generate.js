@@ -119,7 +119,21 @@ Never include a standalone "Executive Summary" (or "Summary"/"Overview")
 section — start the first section directly with the actual topic
 (e.g. Introduction/Background), not a summary of the document. Never use
 an em dash (—) anywhere in the text — rewrite as a comma, a period into two
-sentences, a colon, or parentheses instead, whichever reads most naturally.`;
+sentences, a colon, or parentheses instead, whichever reads most naturally.
+
+WRITING STYLE — apply to every sentence, on top of the tone and style
+profile given below:
+- Vary sentence length. Mix short and long sentences naturally.
+- Never use: delve, crucial, multifaceted, leverage, utilise, comprehensive,
+  robust, showcase, moreover, furthermore, it is important to note, it is
+  worth noting, in conclusion, in summary, one must consider, this
+  highlights, this demonstrates.
+- Occasionally start a sentence with And or But.
+- Where appropriate, vary how paragraphs open — avoid starting every
+  paragraph the same way.
+This list is a living one and will grow as more of these tics are spotted —
+treat it as a floor, not an exhaustive list: if a phrase reads like a
+generic AI-writing tic even though it isn't listed above, avoid it anyway.`;
 
 function sharedContextBlock({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, toneValue, styleProfile }) {
   return `Task description:
