@@ -227,14 +227,35 @@ export function extractTitle(blocks) {
   return { title, blocks: remaining };
 }
 
-function buildCoverPage({ title, studentName, fontFamily, baseSize }) {
+function buildCoverPage({ title, studentName, fontFamily, baseSize, formattingSpec }) {
   const dateLine = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
   });
+  // Optional identity lines — pure pass-through from the form's cover-page
+  // fields (see generation.js), never inferred. Only lines with a value are
+  // rendered, so students who skip these fields get the original plain
+  // title/name/date cover unchanged.
+  const courseLine = [formattingSpec?.course_code, formattingSpec?.course_name].filter(Boolean).join(" - ");
+  const identityLines = [
+    formattingSpec?.institution_name,
+    formattingSpec?.department,
+    courseLine || null,
+    formattingSpec?.instructor_name ? `Submitted to: ${formattingSpec.instructor_name}` : null,
+    formattingSpec?.student_id ? `Student ID: ${formattingSpec.student_id}` : null,
+  ].filter(Boolean);
+
   return [
-    new Paragraph({ text: "", spacing: { before: 2400 } }),
+    new Paragraph({ text: "", spacing: { before: 2000 } }),
+    ...identityLines.map(
+      (line, idx) =>
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [new TextRun({ text: line, size: baseSize, font: fontFamily })],
+          spacing: { after: idx === identityLines.length - 1 ? 480 : 120 },
+        })
+    ),
     new Paragraph({
       alignment: AlignmentType.CENTER,
       children: [new TextRun({ text: title, bold: true, size: baseSize + 16, font: fontFamily })],
@@ -379,7 +400,7 @@ export async function renderDocx({
   const bodyChildren = bodyChildrenPerBlock.flat();
 
   const children = [
-    ...buildCoverPage({ title, studentName, fontFamily, baseSize }),
+    ...buildCoverPage({ title, studentName, fontFamily, baseSize, formattingSpec }),
     ...buildTableOfContents(blocks, fontFamily, baseSize, lineSpacing),
     ...bodyChildren,
   ];

@@ -182,8 +182,24 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
   });
 
   // --- Cover page ---
+  // Optional identity lines — same pass-through fields as docxRenderer's
+  // buildCoverPage; only rendered when the student filled them in.
+  const courseLine = [formattingSpec?.course_code, formattingSpec?.course_name].filter(Boolean).join(" - ");
+  const identityLines = [
+    formattingSpec?.institution_name,
+    formattingSpec?.department,
+    courseLine || null,
+    formattingSpec?.instructor_name ? `Submitted to: ${formattingSpec.instructor_name}` : null,
+    formattingSpec?.student_id ? `Student ID: ${formattingSpec.student_id}` : null,
+  ].filter(Boolean);
+
+  doc.moveDown(5);
+  if (identityLines.length > 0) {
+    doc.font(regularFont).fontSize(fontSize);
+    identityLines.forEach((line) => doc.text(line, { align: "center" }));
+    doc.moveDown(1.5);
+  }
   doc.font(boldFont).fontSize(fontSize + 12);
-  doc.moveDown(6);
   doc.text(title, { align: "center" });
   doc.moveDown(1.5);
   doc.font(regularFont).fontSize(fontSize + 2);

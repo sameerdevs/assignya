@@ -103,8 +103,39 @@ const ALIGNMENT_OPTIONS = [
   { value: "justify", label: "Justify" },
 ];
 
+const STEPS = [
+  { key: 1, label: "Task details" },
+  { key: 2, label: "References" },
+  { key: 3, label: "Formatting & guidelines" },
+];
+
+function StepIndicator({ step }) {
+  return (
+    <div className="two-col" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: 24 }}>
+      {STEPS.map((s) => (
+        <div
+          key={s.key}
+          style={{
+            textAlign: "center",
+            padding: "10px 6px",
+            borderRadius: "var(--radius-md)",
+            border: `1px solid ${step === s.key ? "var(--color-primary)" : "var(--color-border)"}`,
+            background: step === s.key ? "var(--color-surface-secondary)" : "transparent",
+            fontWeight: step === s.key ? 600 : 400,
+            color: step >= s.key ? "var(--color-ink)" : "var(--color-ink-muted)",
+            fontSize: "0.85rem",
+          }}
+        >
+          {s.key}. {s.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function Generate() {
   const navigate = useNavigate();
+  const [step, setStep] = useState(1);
   const [title, setTitle] = useState("");
   const [taskBrief, setTaskBrief] = useState("");
   const [subject, setSubject] = useState("");
@@ -148,11 +179,11 @@ export default function Generate() {
   // Structured overrides: explicit, authoritative values that bypass the
   // AI having to infer them from prose guidelines — a dropdown selection
   // can't be misread the way a PDF can.
+  const [academicLevel, setAcademicLevel] = useState("");
   const [pageLength, setPageLength] = useState("");
   const [citationStyle, setCitationStyle] = useState("");
   const [numberOfSources, setNumberOfSources] = useState("");
   const [knownSources, setKnownSources] = useState("");
-  const [academicLevel, setAcademicLevel] = useState("");
   const [fontFamily, setFontFamily] = useState("");
   const [fontSizePt, setFontSizePt] = useState("");
   const [headingFontSizePt, setHeadingFontSizePt] = useState("");
@@ -170,6 +201,17 @@ export default function Generate() {
   // sanitizeVisualBlocks in markdownParser.js), not just a prompt request,
   // so it can't be exceeded regardless of what the model produces.
   const [visualElementsMax, setVisualElementsMax] = useState(3);
+
+  // Cover-page identity fields — pure pass-through, never inferred, just
+  // printed on the cover page above the title if filled in (see
+  // buildCoverPage in docxRenderer.js). Different institutions worldwide
+  // expect different subsets of these, so all are optional.
+  const [studentId, setStudentId] = useState("");
+  const [courseName, setCourseName] = useState("");
+  const [courseCode, setCourseCode] = useState("");
+  const [instructorName, setInstructorName] = useState("");
+  const [institutionName, setInstitutionName] = useState("");
+  const [department, setDepartment] = useState("");
 
   const toggleVisualElement = (key) => {
     setVisualElements((prev) => (prev.includes(key) ? prev.filter((v) => v !== key) : [...prev, key]));
@@ -227,6 +269,12 @@ export default function Generate() {
       visualElements,
       visualElementsMax: visualElements.length > 0 ? visualElementsMax : undefined,
       selectedOutline: selectedOutline || undefined,
+      studentId: studentId.trim() || undefined,
+      courseName: courseName.trim() || undefined,
+      courseCode: courseCode.trim() || undefined,
+      instructorName: instructorName.trim() || undefined,
+      institutionName: institutionName.trim() || undefined,
+      department: department.trim() || undefined,
     };
   };
 
@@ -235,8 +283,13 @@ export default function Generate() {
   // any of them, and it's a checkpoint before the expensive part. Navigates
   // to a dedicated screen for picking one, carrying the outlines plus
   // everything needed to build the eventual job payload via router state.
-  const handleGenerateOutlines = async (e) => {
-    e.preventDefault();
+  // Plain onClick handler, deliberately NOT a <form onSubmit> — this is a
+  // multi-step wizard sharing one <form> across all 3 steps purely for
+  // layout/field-grouping, and native form submission (via a submit-type
+  // button, or the browser's implicit-Enter-key behavior) must never be
+  // able to trigger this before the student has actually reached step 3.
+  const handleGenerateOutlines = async () => {
+    if (step !== 3) return;
     setError(null);
     const trimmedBrief = validateBrief();
     if (!trimmedBrief) return;
@@ -261,6 +314,16 @@ export default function Generate() {
     } finally {
       setLoadingOutlines(false);
     }
+  };
+
+  const goNext = () => {
+    setError(null);
+    if (step === 1 && !validateBrief()) return;
+    setStep((s) => Math.min(s + 1, 3));
+  };
+  const goBack = () => {
+    setError(null);
+    setStep((s) => Math.max(s - 1, 1));
   };
 
   if (loadingOutlines) {
@@ -330,113 +393,142 @@ export default function Generate() {
 
         {error && <div className="error-banner">{error}</div>}
 
-        <form className="card card-padded" onSubmit={handleGenerateOutlines}>
-          <div className="field">
-            <label>Project name (optional)</label>
-            <input
-              className="input"
-              placeholder="e.g. ITIL Service Management Report"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <span className="hint">
-              Shown on your dashboard and used as the document title on the cover page. If left
-              blank, we'll use a snippet of your task description instead.
-            </span>
-          </div>
+        <StepIndicator step={step} />
 
-          <div className="two-col">
-            <div className="field">
-              <label>Subject / field</label>
-              <select className="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
-                {SUBJECT_OPTIONS.map((v) => (
-                  <option key={v} value={v}>
-                    {v || "Let AI determine"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label>Assignment type</label>
-              <select
-                className="select"
-                value={assignmentType}
-                onChange={(e) => handleAssignmentTypeChange(e.target.value)}
-              >
-                {ASSIGNMENT_TYPE_OPTIONS.map((v) => (
-                  <option key={v} value={v}>
-                    {v || "Let AI determine"}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+        <form
+          className="card card-padded"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          {step === 1 && (
+            <>
+              <div className="field">
+                <label>Project name (optional)</label>
+                <input
+                  className="input"
+                  placeholder="e.g. ITIL Service Management Report"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+                <span className="hint">
+                  Shown on your dashboard and used as the document title on the cover page. If left
+                  blank, we'll use a snippet of your task description instead.
+                </span>
+              </div>
 
-          <div className="field">
-            <label>
-              Task description / question <span className="required-asterisk">*</span>
-            </label>
-            <textarea
-              className="textarea"
-              required
-              minLength={TASK_BRIEF_MIN}
-              placeholder="Describe what you need — the assignment prompt, the question to answer, the scenario to analyze..."
-              value={taskBrief}
-              onChange={(e) => setTaskBrief(e.target.value)}
-            />
-            <span className="hint">
-              {taskBrief.trim().length} characters (minimum {TASK_BRIEF_MIN}, no maximum)
-            </span>
-          </div>
+              <div className="two-col">
+                <div className="field">
+                  <label>Subject / field</label>
+                  <select className="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
+                    {SUBJECT_OPTIONS.map((v) => (
+                      <option key={v} value={v}>
+                        {v || "Let AI determine"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Assignment type</label>
+                  <select
+                    className="select"
+                    value={assignmentType}
+                    onChange={(e) => handleAssignmentTypeChange(e.target.value)}
+                  >
+                    {ASSIGNMENT_TYPE_OPTIONS.map((v) => (
+                      <option key={v} value={v}>
+                        {v || "Let AI determine"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-          <div className="field">
-            <label>Thesis / angle (optional)</label>
-            <input
-              className="input"
-              placeholder="e.g. Argue that remote work increases long-term productivity despite short-term costs"
-              value={thesisAngle}
-              maxLength={150}
-              onChange={(e) => setThesisAngle(e.target.value)}
-            />
-            <span className="hint">Leave blank and we'll pick a reasonable angle for you.</span>
-          </div>
+              <div className="field">
+                <label>
+                  Task description / question <span className="required-asterisk">*</span>
+                </label>
+                <textarea
+                  className="textarea"
+                  required
+                  minLength={TASK_BRIEF_MIN}
+                  placeholder="Describe what you need — the assignment prompt, the question to answer, the scenario to analyze..."
+                  value={taskBrief}
+                  onChange={(e) => setTaskBrief(e.target.value)}
+                />
+                <span className="hint">
+                  {taskBrief.trim().length} characters (minimum {TASK_BRIEF_MIN}, no maximum)
+                </span>
+              </div>
 
-          <div className="field">
-            <label>Additional instructions (optional)</label>
-            <textarea
-              className="textarea"
-              style={{ minHeight: 70 }}
-              placeholder="e.g. If the brief lists multiple task options, address Task 2 only. Focus on section 3. Assume I have no prior data collected..."
-              value={additionalInstructions}
-              onChange={(e) => setAdditionalInstructions(e.target.value)}
-            />
-            <span className="hint">
-              If your task presents a choice between multiple options, use this field to tell us
-              which one to address — otherwise the draft will pick one and flag its choice
-              clearly at the top for you to confirm or change during review.
-            </span>
-          </div>
+              <div className="field">
+                <label>Thesis / angle (optional)</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Argue that remote work increases long-term productivity despite short-term costs"
+                  value={thesisAngle}
+                  maxLength={150}
+                  onChange={(e) => setThesisAngle(e.target.value)}
+                />
+                <span className="hint">Leave blank and we'll pick a reasonable angle for you.</span>
+              </div>
 
-          <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
-            <h4 style={{ marginBottom: 4 }}>Precise formatting (recommended)</h4>
-            <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
-              These override anything the AI would otherwise have to guess from your guidelines
-              text — set what you know, leave the rest on "Let AI determine."
-            </p>
+              <div className="field">
+                <label>Additional instructions (optional)</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 70 }}
+                  placeholder="e.g. If the brief lists multiple task options, address Task 2 only. Focus on section 3. Assume I have no prior data collected..."
+                  value={additionalInstructions}
+                  onChange={(e) => setAdditionalInstructions(e.target.value)}
+                />
+                <span className="hint">
+                  If your task presents a choice between multiple options, use this field to tell us
+                  which one to address — otherwise the draft will pick one and flag its choice
+                  clearly at the top for you to confirm or change during review.
+                </span>
+              </div>
 
-            <div className="field">
-              <label>Target length</label>
-              <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
-                {lengthOptions.map((o) => (
-                  <option key={o.key} value={o.key}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">Options depend on the assignment type selected above.</span>
-            </div>
+              <div className="two-col">
+                <div className="field">
+                  <label>Academic level</label>
+                  <select className="select" value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)}>
+                    {ACADEMIC_LEVEL_OPTIONS.map((v) => (
+                      <option key={v} value={v}>
+                        {v || "Use account default"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Tone</label>
+                  <div className="tone-slider-wrap">
+                    <input
+                      type="range"
+                      min={1}
+                      max={7}
+                      value={toneValue}
+                      onChange={(e) => setToneValue(Number(e.target.value))}
+                    />
+                    <div className="tone-slider-labels">
+                      <span>Casual</span>
+                      <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
+                        {TONE_LABELS[toneValue - 1]}
+                      </span>
+                      <span>Technical</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
 
-            <div className="two-col">
+          {step === 2 && (
+            <>
+              <h4 style={{ marginBottom: 4 }}>References & sources</h4>
+              <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
+                Leave everything here on "Let AI determine" if you don't have a citation
+                requirement.
+              </p>
+
               <div className="field">
                 <label>Citation style</label>
                 <select className="select" value={citationStyle} onChange={(e) => setCitationStyle(e.target.value)}>
@@ -447,258 +539,341 @@ export default function Generate() {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label>Academic level</label>
-                <select className="select" value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)}>
-                  {ACADEMIC_LEVEL_OPTIONS.map((v) => (
-                    <option key={v} value={v}>
-                      {v || "Use account default"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
 
-            {citationStyle && (
-              <>
+              {citationStyle && (
+                <>
+                  <div className="field">
+                    <label>Known sources (optional)</label>
+                    <textarea
+                      className="textarea"
+                      style={{ minHeight: 70 }}
+                      placeholder={"Paste specific sources you want used, one per line — e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
+                      value={knownSources}
+                      onChange={(e) => setKnownSources(e.target.value)}
+                    />
+                    <span className="hint">
+                      Real sources you already have and want cited. If you don't have enough to hit
+                      the number below, we'll search for real, currently-accessible sources to fill
+                      the gap — we never invent a citation.
+                    </span>
+                  </div>
+
+                  <div className="field">
+                    <label>Number of sources to reference</label>
+                    <select
+                      className="select"
+                      value={numberOfSources}
+                      onChange={(e) => setNumberOfSources(e.target.value)}
+                    >
+                      {NUMBER_OF_SOURCES_OPTIONS.map((v) => (
+                        <option key={v} value={v}>
+                          {v || "Let AI determine"}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="hint">
+                      Citations will be formatted correctly, but always double-check the search-found
+                      sources are still accurate and relevant before submitting.
+                    </span>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
+                <h4 style={{ marginBottom: 4 }}>Cover page details (optional)</h4>
+                <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
+                  Different institutions expect different things on the cover page — fill in
+                  whatever your instructor requires and skip the rest.
+                </p>
+
+                <div className="two-col">
+                  <div className="field">
+                    <label>Institution / university name</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. University of Toronto"
+                      value={institutionName}
+                      onChange={(e) => setInstitutionName(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Department / faculty</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. Faculty of Business"
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="two-col">
+                  <div className="field">
+                    <label>Course name</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. Data Structures"
+                      value={courseName}
+                      onChange={(e) => setCourseName(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Course code</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. CS301"
+                      value={courseCode}
+                      onChange={(e) => setCourseCode(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="two-col">
+                  <div className="field">
+                    <label>Instructor / professor name</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. Dr. Jane Smith"
+                      value={instructorName}
+                      onChange={(e) => setInstructorName(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Student ID</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. 20231234"
+                      value={studentId}
+                      onChange={(e) => setStudentId(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
+                <h4 style={{ marginBottom: 4 }}>Precise formatting (recommended)</h4>
+                <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
+                  These override anything the AI would otherwise have to guess from your guidelines
+                  text — set what you know, leave the rest on "Let AI determine."
+                </p>
+
                 <div className="field">
-                  <label>Known sources (optional)</label>
-                  <textarea
-                    className="textarea"
-                    style={{ minHeight: 70 }}
-                    placeholder={"Paste specific sources you want used, one per line — e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
-                    value={knownSources}
-                    onChange={(e) => setKnownSources(e.target.value)}
-                  />
-                  <span className="hint">
-                    Real sources you already have and want cited. If you don't have enough to hit
-                    the number below, we'll search for real, currently-accessible sources to fill
-                    the gap — we never invent a citation.
-                  </span>
+                  <label>Target length</label>
+                  <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
+                    {lengthOptions.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="hint">Options depend on the assignment type selected in step 1.</span>
                 </div>
 
                 <div className="field">
-                  <label>Number of sources to reference</label>
-                  <select
-                    className="select"
-                    value={numberOfSources}
-                    onChange={(e) => setNumberOfSources(e.target.value)}
-                  >
-                    {NUMBER_OF_SOURCES_OPTIONS.map((v) => (
+                  <label>Font family</label>
+                  <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
+                    {FONT_FAMILY_OPTIONS.map((v) => (
                       <option key={v} value={v}>
                         {v || "Let AI determine"}
                       </option>
                     ))}
                   </select>
-                  <span className="hint">
-                    Citations will be formatted correctly, but always double-check the search-found
-                    sources are still accurate and relevant before submitting.
-                  </span>
                 </div>
-              </>
-            )}
 
-            <div className="field">
-              <label>Font family</label>
-              <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
-                {FONT_FAMILY_OPTIONS.map((v) => (
-                  <option key={v} value={v}>
-                    {v || "Let AI determine"}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <div className="two-col">
+                  <div className="field">
+                    <label>Font size (body text)</label>
+                    <select className="select" value={fontSizePt} onChange={(e) => setFontSizePt(e.target.value)}>
+                      {FONT_SIZE_OPTIONS.map((v) => (
+                        <option key={v} value={v}>
+                          {v ? `${v}pt` : "Let AI determine"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>Font size (headings)</label>
+                    <select
+                      className="select"
+                      value={headingFontSizePt}
+                      onChange={(e) => setHeadingFontSizePt(e.target.value)}
+                    >
+                      {HEADING_FONT_SIZE_OPTIONS.map((v) => (
+                        <option key={v} value={v}>
+                          {v ? `${v}pt` : "Let AI determine"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
 
-            <div className="two-col">
-              <div className="field">
-                <label>Font size (body text)</label>
-                <select className="select" value={fontSizePt} onChange={(e) => setFontSizePt(e.target.value)}>
-                  {FONT_SIZE_OPTIONS.map((v) => (
-                    <option key={v} value={v}>
-                      {v ? `${v}pt` : "Let AI determine"}
-                    </option>
-                  ))}
-                </select>
+                <div className="field">
+                  <label>Line spacing</label>
+                  <select className="select" value={lineSpacing} onChange={(e) => setLineSpacing(e.target.value)}>
+                    {LINE_SPACING_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label>Margins</label>
+                  <div className="tone-slider-wrap">
+                    <input
+                      type="range"
+                      min={MARGIN_MIN}
+                      max={MARGIN_MAX}
+                      step={MARGIN_STEP}
+                      value={marginInches || MARGIN_DEFAULT}
+                      onChange={(e) => setMarginInches(Number(e.target.value).toFixed(2))}
+                    />
+                    <div className="tone-slider-labels">
+                      <span>{MARGIN_MIN.toFixed(2)}"</span>
+                      <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
+                        {marginInches ? `${Number(marginInches).toFixed(2)}"` : `Let AI determine (${MARGIN_DEFAULT}" shown)`}
+                      </span>
+                      <span>{MARGIN_MAX.toFixed(2)}"</span>
+                    </div>
+                  </div>
+                  {marginInches && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ padding: "2px 8px", fontSize: "0.8rem", marginTop: 6 }}
+                      onClick={() => setMarginInches("")}
+                    >
+                      Reset to "Let AI determine"
+                    </button>
+                  )}
+                </div>
+
+                <div className="two-col">
+                  <div className="field">
+                    <label>Text alignment</label>
+                    <select className="select" value={alignment} onChange={(e) => setAlignment(e.target.value)}>
+                      {ALIGNMENT_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>Page numbers</label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={pageNumbers}
+                        onChange={(e) => setPageNumbers(e.target.checked)}
+                      />
+                      <span className="hint" style={{ margin: 0 }}>
+                        Include page numbers at the bottom of each page.
+                      </span>
+                    </label>
+                  </div>
+                </div>
               </div>
+
+              <div className="card-padded" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", marginBottom: 20 }}>
+                <label style={{ display: "block", marginBottom: 4 }}>Visual elements (optional)</label>
+                <span className="hint" style={{ display: "block", marginBottom: 14 }}>
+                  Check any you're comfortable including. The AI will only add them where they genuinely
+                  help (a comparison, a numeric trend) and only from the types you check here, never
+                  everywhere and never a type you didn't select.
+                </span>
+                <div className="two-col">
+                  <label className="visual-element-option">
+                    <input
+                      type="checkbox"
+                      checked={visualElements.includes("tables")}
+                      onChange={() => toggleVisualElement("tables")}
+                    />
+                    <span>
+                      <strong>Tables</strong>
+                      <span className="hint" style={{ display: "block", margin: 0 }}>
+                        For comparisons or structured data.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="visual-element-option">
+                    <input
+                      type="checkbox"
+                      checked={visualElements.includes("charts")}
+                      onChange={() => toggleVisualElement("charts")}
+                    />
+                    <span>
+                      <strong>Charts / graphs</strong>
+                      <span className="hint" style={{ display: "block", margin: 0 }}>
+                        For numeric trends or breakdowns.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+                {visualElements.length > 0 && (
+                  <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
+                    <label>Max visual elements in the document</label>
+                    <select
+                      className="select"
+                      value={visualElementsMax}
+                      onChange={(e) => setVisualElementsMax(Number(e.target.value))}
+                    >
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="hint">
+                      Hard limit on tables + charts combined, across the whole document — the AI may use
+                      fewer than this if it doesn't find that many worth including.
+                    </span>
+                  </div>
+                )}
+              </div>
+
               <div className="field">
-                <label>Font size (headings)</label>
+                <label>Output format</label>
                 <select
                   className="select"
-                  value={headingFontSizePt}
-                  onChange={(e) => setHeadingFontSizePt(e.target.value)}
+                  value={outputFormat}
+                  onChange={(e) => setOutputFormat(e.target.value)}
                 >
-                  {HEADING_FONT_SIZE_OPTIONS.map((v) => (
-                    <option key={v} value={v}>
-                      {v ? `${v}pt` : "Let AI determine"}
-                    </option>
-                  ))}
+                  <option value="docx">Word (.docx)</option>
+                  <option value="pdf">PDF</option>
                 </select>
               </div>
-            </div>
+            </>
+          )}
 
-            <div className="field">
-              <label>Line spacing</label>
-              <select className="select" value={lineSpacing} onChange={(e) => setLineSpacing(e.target.value)}>
-                {LINE_SPACING_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label>Margins</label>
-              <div className="tone-slider-wrap">
-                <input
-                  type="range"
-                  min={MARGIN_MIN}
-                  max={MARGIN_MAX}
-                  step={MARGIN_STEP}
-                  value={marginInches || MARGIN_DEFAULT}
-                  onChange={(e) => setMarginInches(Number(e.target.value).toFixed(2))}
-                />
-                <div className="tone-slider-labels">
-                  <span>{MARGIN_MIN.toFixed(2)}"</span>
-                  <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
-                    {marginInches ? `${Number(marginInches).toFixed(2)}"` : `Let AI determine (${MARGIN_DEFAULT}" shown)`}
-                  </span>
-                  <span>{MARGIN_MAX.toFixed(2)}"</span>
-                </div>
-              </div>
-              {marginInches && (
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  style={{ padding: "2px 8px", fontSize: "0.8rem", marginTop: 6 }}
-                  onClick={() => setMarginInches("")}
-                >
-                  Reset to "Let AI determine"
-                </button>
-              )}
-            </div>
-
-            <div className="two-col">
-              <div className="field">
-                <label>Text alignment</label>
-                <select className="select" value={alignment} onChange={(e) => setAlignment(e.target.value)}>
-                  {ALIGNMENT_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Page numbers</label>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
-                  <input
-                    type="checkbox"
-                    checked={pageNumbers}
-                    onChange={(e) => setPageNumbers(e.target.checked)}
-                  />
-                  <span className="hint" style={{ margin: 0 }}>
-                    Include page numbers at the bottom of each page.
-                  </span>
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div className="card-padded" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", marginBottom: 20 }}>
-            <label style={{ display: "block", marginBottom: 4 }}>Visual elements (optional)</label>
-            <span className="hint" style={{ display: "block", marginBottom: 14 }}>
-              Check any you're comfortable including. The AI will only add them where they genuinely
-              help (a comparison, a numeric trend) and only from the types you check here, never
-              everywhere and never a type you didn't select.
-            </span>
-            <div className="two-col">
-              <label className="visual-element-option">
-                <input
-                  type="checkbox"
-                  checked={visualElements.includes("tables")}
-                  onChange={() => toggleVisualElement("tables")}
-                />
-                <span>
-                  <strong>Tables</strong>
-                  <span className="hint" style={{ display: "block", margin: 0 }}>
-                    For comparisons or structured data.
-                  </span>
-                </span>
-              </label>
-              <label className="visual-element-option">
-                <input
-                  type="checkbox"
-                  checked={visualElements.includes("charts")}
-                  onChange={() => toggleVisualElement("charts")}
-                />
-                <span>
-                  <strong>Charts / graphs</strong>
-                  <span className="hint" style={{ display: "block", margin: 0 }}>
-                    For numeric trends or breakdowns.
-                  </span>
-                </span>
-              </label>
-            </div>
-            {visualElements.length > 0 && (
-              <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
-                <label>Max visual elements in the document</label>
-                <select
-                  className="select"
-                  value={visualElementsMax}
-                  onChange={(e) => setVisualElementsMax(Number(e.target.value))}
-                >
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-                <span className="hint">
-                  Hard limit on tables + charts combined, across the whole document — the AI may use
-                  fewer than this if it doesn't find that many worth including.
-                </span>
-              </div>
+          <div className="two-col" style={{ marginTop: 12 }}>
+            {step > 1 ? (
+              <button type="button" className="btn btn-secondary" onClick={goBack}>
+                Back
+              </button>
+            ) : (
+              <span />
             )}
-          </div>
-
-          <div className="two-col">
-            <div className="field">
-              <label>Output format</label>
-              <select
-                className="select"
-                value={outputFormat}
-                onChange={(e) => setOutputFormat(e.target.value)}
+            {step < 3 ? (
+              <button type="button" className="btn btn-primary" onClick={goNext}>
+                Next
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={loadingOutlines}
+                onClick={handleGenerateOutlines}
               >
-                <option value="docx">Word (.docx)</option>
-                <option value="pdf">PDF</option>
-              </select>
-            </div>
-
-            <div className="field">
-              <label>Tone</label>
-              <div className="tone-slider-wrap">
-                <input
-                  type="range"
-                  min={1}
-                  max={7}
-                  value={toneValue}
-                  onChange={(e) => setToneValue(Number(e.target.value))}
-                />
-                <div className="tone-slider-labels">
-                  <span>Casual</span>
-                  <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
-                    {TONE_LABELS[toneValue - 1]}
-                  </span>
-                  <span>Technical</span>
-                </div>
-              </div>
-            </div>
+                {loadingOutlines ? "Planning outline options..." : "See outline options"}
+              </button>
+            )}
           </div>
-
-          <button className="btn btn-primary btn-block" disabled={loadingOutlines} type="submit">
-            {loadingOutlines ? "Planning outline options..." : "See outline options"}
-          </button>
         </form>
       </div>
     </AppLayout>

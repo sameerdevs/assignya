@@ -124,6 +124,12 @@ generationRouter.post("/", async (req, res, next) => {
       pageNumbers,
       visualElements,
       visualElementsMax,
+      studentId,
+      courseName,
+      courseCode,
+      instructorName,
+      institutionName,
+      department,
     } = req.body;
     const format = outputFormat || "docx";
 
@@ -225,6 +231,17 @@ generationRouter.post("/", async (req, res, next) => {
           : 3;
       }
     }
+
+    // Cover-page identity fields — pure pass-through, never inferred by the
+    // AI, just printed on the cover page as the student typed them (see
+    // buildCoverPage in docxRenderer.js / renderPdfDirect in pdfRenderer.js).
+    const IDENTITY_FIELD_MAX = 200;
+    if (studentId?.trim()) manualOverrides.student_id = studentId.trim().slice(0, IDENTITY_FIELD_MAX);
+    if (courseName?.trim()) manualOverrides.course_name = courseName.trim().slice(0, IDENTITY_FIELD_MAX);
+    if (courseCode?.trim()) manualOverrides.course_code = courseCode.trim().slice(0, IDENTITY_FIELD_MAX);
+    if (instructorName?.trim()) manualOverrides.instructor_name = instructorName.trim().slice(0, IDENTITY_FIELD_MAX);
+    if (institutionName?.trim()) manualOverrides.institution_name = institutionName.trim().slice(0, IDENTITY_FIELD_MAX);
+    if (department?.trim()) manualOverrides.department = department.trim().slice(0, IDENTITY_FIELD_MAX);
 
     const result = await pool.query(
       `INSERT INTO generation_jobs
