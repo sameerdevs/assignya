@@ -22,10 +22,17 @@ export function resolveFileUrl(relativeUrl) {
   return `${API_BASE}${relativeUrl}`;
 }
 
+// Same shared password that unlocks SiteLock — sent on every API call so
+// the backend's pre-launch gate (see backend/src/middleware/preLaunchGate.js)
+// doesn't 401 the app's own requests. A separate header from Authorization,
+// which is already used for the real per-user "Bearer <jwt>" auth below.
+const SITE_LOCK_PASSWORD = import.meta.env.VITE_SITE_LOCK_PASSWORD;
+
 async function request(path, { method = "GET", body, isForm = false } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (SITE_LOCK_PASSWORD) headers["X-Pre-Launch-Password"] = SITE_LOCK_PASSWORD;
   if (!isForm && body !== undefined) headers["Content-Type"] = "application/json";
 
   const res = await fetch(`${API_BASE}/api${path}`, {

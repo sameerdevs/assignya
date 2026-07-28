@@ -50,10 +50,22 @@ services:
       # (see src/middleware/preLaunchGate.js) — /health stays exempt so
       # Render's own health check above keeps working unauthenticated.
       # Remove both once the product actually launches.
-      - key: PRE_LAUNCH_GATE_USERNAME
-        value: assignya-preview
       - key: PRE_LAUNCH_GATE_PASSWORD
         sync: false
+      # Contact form email — see src/services/email.js. SMTP_USER/SMTP_PASS
+      # unset = sending disabled (messages still save to the DB either way).
+      - key: SMTP_HOST
+        value: smtp.zoho.eu
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: CONTACT_EMAIL_TO
+        value: contact@assignya.com
 
   - type: keyvalue
     name: draft-assistant-redis

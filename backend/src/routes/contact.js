@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { pool } from "../db/pool.js";
+import { sendMail } from "../services/email.js";
 
 export const contactRouter = Router();
 
@@ -32,8 +33,9 @@ export const CONTACT_TOPICS = [
 ];
 
 // Public — no auth. This is the landing page's contact form, reachable
-// before anyone has an account. Messages land in the DB for now (no email
-// service wired up yet); revisit if/when outbound email is added.
+// before anyone has an account. Messages always land in the DB first (the
+// source of truth even if email is unconfigured or the send fails), then
+// best-effort forwarded to contactEmailTo via SMTP — see services/email.js.
 contactRouter.post("/", async (req, res, next) => {
   try {
     const { name, email, phone, topic, message } = req.body;
@@ -65,6 +67,12 @@ contactRouter.post("/", async (req, res, next) => {
       "INSERT INTO contact_messages (name, email, phone, topic, message) VALUES ($1, $2, $3, $4, $5)",
       [trimmedName, trimmedEmail, trimmedPhone || null, trimmedTopic, trimmedMessage]
     );
+
+    await sendMail({
+      subject: `[Assignya contact] ${trimmedTopic}`,
+      replyTo: trimmedEmail,
+      text: `From: ${trimmedName} <${trimmedEmail}>${trimmedPhone ? `\nPhone: ${trimmedPhone}` : ""}\nTopic: ${trimmedTopic}\n\n${trimmedMessage}`,
+    });
 
     res.status(201).json({ ok: true });
   } catch (err) {

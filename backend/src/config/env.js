@@ -43,8 +43,19 @@ export const env = {
   // Render's free tier) that don't support a standalone background worker.
   runWorkerInline: process.env.RUN_WORKER_INLINE === "true",
 
-  // Blanket HTTP Basic Auth gate for the whole API while pre-launch — see
+  // Blanket shared-password gate for the whole API while pre-launch — see
   // middleware/preLaunchGate.js. Unset in any environment = gate disabled.
-  preLaunchGateUsername: process.env.PRE_LAUNCH_GATE_USERNAME || "assignya-preview",
   preLaunchGatePassword: process.env.PRE_LAUNCH_GATE_PASSWORD || null,
+
+  // Outbound email (contact form) via SMTP — see services/email.js. Zoho
+  // Mail already hosts this domain's mail (see DNS), so smtp.zoho.eu /
+  // smtp.zoho.com is the natural default; any SMTP-compatible provider
+  // works by overriding SMTP_HOST. Any of the three being unset disables
+  // sending entirely (best-effort, never blocks the contact form itself).
+  smtpHost: process.env.SMTP_HOST || "smtp.zoho.eu",
+  smtpPort: Number(process.env.SMTP_PORT) || 465,
+  smtpUser: process.env.SMTP_USER || null,
+  smtpPass: process.env.SMTP_PASS || null,
+  smtpFrom: process.env.SMTP_FROM || null,
+  contactEmailTo: process.env.CONTACT_EMAIL_TO || "contact@assignya.com",
 };
