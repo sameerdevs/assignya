@@ -109,6 +109,22 @@ export default function Signup() {
               {charCount} / 150-2000 characters. We'll analyze this once to build your editable style
               profile — you can review and change it anytime in Account settings.
             </span>
+            <div
+              style={{
+                marginTop: 10,
+                padding: "10px 14px",
+                borderRadius: "var(--radius-md)",
+                background: "var(--color-surface-secondary)",
+                fontSize: "0.85rem",
+                color: "var(--color-ink-muted)",
+              }}
+            >
+              <strong>Example:</strong> "I'm a second-year Business Management student. I write in
+              fairly short sentences and try to get to the point quickly. I tend to use formal
+              language but not overly academic — more like a professional email than a journal
+              article. I usually build arguments step by step rather than opening with a
+              conclusion."
+            </div>
           </div>
 
           <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
