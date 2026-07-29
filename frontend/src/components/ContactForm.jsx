@@ -1,8 +1,13 @@
 import { useState } from "react";
-import { api } from "../api/client.js";
 import { CheckIcon } from "./icons.jsx";
 
 const MESSAGE_MIN = 10;
+
+// Submits directly to Formspree instead of our own backend — decouples the
+// contact form from Render entirely (no backend deploy, no SMTP config
+// needed for this to work). Formspree forwards submissions to whatever
+// email was set on the form when it was created at formspree.io.
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/xrenjvvk";
 
 export const TOPIC_GROUPS = [
   {
@@ -58,16 +63,24 @@ export default function ContactForm() {
     }
     setSubmitting(true);
     try {
-      await api.submitContact({
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        topic,
-        message: message.trim(),
+      const res = await fetch(FORMSPREE_ENDPOINT, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          topic,
+          message: message.trim(),
+        }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.errors?.[0]?.message || "Failed to send message. Please try again.");
+      }
       setSent(true);
-    } catch (err) {
-      setError(err.message);
+    } catch {
+      setError("Failed to send message. Please try again, or email us directly at info@assignya.com.");
     } finally {
       setSubmitting(false);
     }
