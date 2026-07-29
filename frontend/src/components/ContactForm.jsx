@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { CheckIcon } from "./icons.jsx";
-import { api } from "../api/client.js";
 
 const MESSAGE_MIN = 10;
+
+// Runs as a Vercel Serverless Function alongside the frontend — independent
+// of the Render backend, so the contact form keeps working even if Render is down.
+const CONTACT_FUNCTION_ENDPOINT = "/api/contact";
 
 export const TOPIC_GROUPS = [
   {
@@ -58,13 +61,21 @@ export default function ContactForm() {
     }
     setSubmitting(true);
     try {
-      await api.submitContact({
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        topic,
-        message: message.trim(),
+      const res = await fetch(CONTACT_FUNCTION_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          topic,
+          message: message.trim(),
+        }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Failed to send message. Please try again.");
+      }
       setSent(true);
     } catch (err) {
       setError(err.message || "Failed to send message. Please try again, or email us directly at contact@assignya.com.");
