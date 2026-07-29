@@ -1,24 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
-import ProgressScreen from "../components/ProgressScreen.jsx";
-import { CompassIcon, EditIcon, ShieldIcon, SparkleIcon } from "../components/icons.jsx";
+import OutlinePlanningScreen from "../components/OutlinePlanningScreen.jsx";
 import { api } from "../api/client.js";
+import { taskSummary } from "../utils/format.js";
 
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
-// Outline planning is a single blocking request with no granular server
-// signal to poll (unlike draft generation, which has real pipeline stages
-// — see JobStatus.jsx). This simulates smooth, plausible progress through
-// the same conceptual steps the backend actually performs, easing toward
-// (never reaching) 92% so it never visibly "lies" by sitting at 100% while
-// still waiting on the response.
-const OUTLINE_PROGRESS_STEPS = [
-  { key: "analyze", label: "Analyzing your task description" },
-  { key: "structure", label: "Drafting three structural options" },
-  { key: "finalize", label: "Finalizing outline details" },
-];
-const OUTLINE_PROGRESS_CAP = 92;
 
 const TASK_BRIEF_MIN = 100;
 
@@ -152,29 +140,8 @@ export default function Generate() {
   // locked-in structure — catches a bad structure while it's still cheap
   // to redo.
   const [loadingOutlines, setLoadingOutlines] = useState(false);
-  const [outlineProgress, setOutlineProgress] = useState(0);
-  const [outlineStepKey, setOutlineStepKey] = useState(OUTLINE_PROGRESS_STEPS[0].key);
-  const [outlineStartedAt, setOutlineStartedAt] = useState(null);
-  const outlineTimerRef = useRef(null);
-
-  useEffect(() => {
-    if (!loadingOutlines) {
-      clearInterval(outlineTimerRef.current);
-      return;
-    }
-    setOutlineProgress(8);
-    setOutlineStepKey(OUTLINE_PROGRESS_STEPS[0].key);
-    setOutlineStartedAt(Date.now());
-    let elapsedTicks = 0;
-    outlineTimerRef.current = setInterval(() => {
-      elapsedTicks += 1;
-      setOutlineProgress((prev) => Math.min(prev + (OUTLINE_PROGRESS_CAP - prev) * 0.18, OUTLINE_PROGRESS_CAP));
-      // Roughly a third of the way through each simulated step, ~1.8s apart.
-      const stepIndex = Math.min(Math.floor(elapsedTicks / 6), OUTLINE_PROGRESS_STEPS.length - 1);
-      setOutlineStepKey(OUTLINE_PROGRESS_STEPS[stepIndex].key);
-    }, 300);
-    return () => clearInterval(outlineTimerRef.current);
-  }, [loadingOutlines]);
+  const [outlineCompleted, setOutlineCompleted] = useState(false);
+  const pendingOutlineNavRef = useRef(null);
 
   // Structured overrides: explicit, authoritative values that bypass the
   // AI having to infer them from prose guidelines — a dropdown selection
@@ -296,6 +263,7 @@ export default function Generate() {
 
     const selectedLength = lengthOptions.find((o) => o.key === pageLength);
     setLoadingOutlines(true);
+    setOutlineCompleted(false);
     try {
       const { outlines } = await api.getOutlineOptions({
         taskBrief: briefWithInstructions(trimmedBrief),
@@ -306,14 +274,20 @@ export default function Generate() {
         targetWordCountMin: selectedLength?.wordMin || undefined,
         targetWordCountMax: selectedLength?.wordMax || undefined,
       });
-      navigate("/generate/outline", {
-        state: { outlines, jobPayload: buildJobPayload(trimmedBrief, null) },
-      });
+      // Held until OutlinePlanningScreen finishes its completion animation
+      // (see handleOutlineCompleteNavigate) instead of navigating instantly.
+      pendingOutlineNavRef.current = { outlines, jobPayload: buildJobPayload(trimmedBrief, null) };
+      setOutlineCompleted(true);
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoadingOutlines(false);
     }
+  };
+
+  const handleOutlineCompleteNavigate = () => {
+    const pending = pendingOutlineNavRef.current;
+    setLoadingOutlines(false);
+    if (pending) navigate("/generate/outline", { state: pending });
   };
 
   const goNext = () => {
@@ -327,51 +301,21 @@ export default function Generate() {
   };
 
   if (loadingOutlines) {
+    const selectedLength = lengthOptions.find((o) => o.key === pageLength);
+    const outlineFields = {
+      assignmentType: assignmentType || "Not specified",
+      wordCount: selectedLength?.wordMin ? `${selectedLength.wordMin}-${selectedLength.wordMax} words` : "Not specified",
+      citationStyle: citationStyle || "Not specified",
+      academicLevel: academicLevel || "Not specified",
+      topic: thesisAngle.trim() || taskSummary(taskBrief, 60),
+    };
     return (
       <AppLayout>
-        <div className="page" style={{ maxWidth: 1100 }}>
-          <ProgressScreen
-            icon={<CompassIcon />}
-            title="Planning your outline options"
-            message="This usually takes a few seconds..."
-            percent={outlineProgress}
-            steps={OUTLINE_PROGRESS_STEPS}
-            activeKey={outlineStepKey}
-            startedAt={outlineStartedAt}
-            sideLeft={
-              <div className="side-panel">
-                <h4>What's happening</h4>
-                <ul>
-                  <li>
-                    <SparkleIcon />
-                    <span>Reading your task description and any subject/type you picked.</span>
-                  </li>
-                  <li>
-                    <SparkleIcon />
-                    <span>Drafting three different structural approaches, not just one.</span>
-                  </li>
-                  <li>
-                    <SparkleIcon />
-                    <span>No prose is written yet &mdash; these are section plans only.</span>
-                  </li>
-                </ul>
-              </div>
-            }
-            sideRight={
-              <div className="side-panel">
-                <h4>Why an outline first</h4>
-                <ul>
-                  <li>
-                    <EditIcon />
-                    <span>Cheap to redo if the structure's wrong &mdash; the full draft isn't written yet.</span>
-                  </li>
-                  <li>
-                    <ShieldIcon />
-                    <span>You pick the one closest to what you want before anything expensive runs.</span>
-                  </li>
-                </ul>
-              </div>
-            }
+        <div className="page" style={{ maxWidth: 1280 }}>
+          <OutlinePlanningScreen
+            fields={outlineFields}
+            completed={outlineCompleted}
+            onCompleteNavigate={handleOutlineCompleteNavigate}
           />
         </div>
       </AppLayout>
