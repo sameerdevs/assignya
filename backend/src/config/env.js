@@ -30,6 +30,11 @@ export const env = {
   // it for real traffic.
   geminiModel: process.env.GEMINI_MODEL || "gemini-3.1-pro-preview",
   geminiPlanningModel: process.env.GEMINI_PLANNING_MODEL || "gemini-3.5-flash",
+  // Preview models get hit hardest by "model overloaded" 503s during demand
+  // spikes. A stable, widely-available model to fall back to (once, after
+  // the primary model's own retries are exhausted) so a capacity blip on
+  // the preview model doesn't fail the whole request — see llmClient.js.
+  geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-latest",
 
   libreofficePath: process.env.LIBREOFFICE_PATH || "soffice",
   // Comma-separated list of allowed frontend origins for CORS (e.g. your

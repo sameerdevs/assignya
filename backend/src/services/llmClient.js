@@ -240,10 +240,35 @@ export async function completeText({
   const model = resolveModel(tier, webSearch);
   const label = `${env.llmProvider} request (${model})`;
   if (env.llmProvider === "gemini") {
-    return withRetry(
-      () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
-      label
-    );
+    try {
+      return await withRetry(
+        () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
+        label
+      );
+    } catch (err) {
+      // The primary Gemini model (often a preview release) exhausted its own
+      // retries against a genuine capacity problem — one more attempt on a
+      // stable, less demand-constrained model before failing the request
+      // outright. Skipped if the primary model already *is* the fallback, or
+      // the error wasn't a capacity/transient one to begin with (e.g. a bad
+      // API key retrying would never fix).
+      if (!isRetryableError(err) || model === env.geminiFallbackModel) throw err;
+      console.warn(`${label} exhausted retries (${err.message}) — falling back to ${env.geminiFallbackModel}.`);
+      return withRetry(
+        () =>
+          completeWithGemini({
+            system,
+            prompt,
+            maxTokens,
+            model: env.geminiFallbackModel,
+            reasoningEffort,
+            jsonMode,
+            schema,
+            webSearch,
+          }),
+        `${env.llmProvider} request (${env.geminiFallbackModel}, fallback)`
+      );
+    }
   }
   return withRetry(
     () => completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
