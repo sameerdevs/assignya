@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import OutlinePlanningScreen from "../components/OutlinePlanningScreen.jsx";
 import { api } from "../api/client.js";
-import { taskSummary } from "../utils/format.js";
+import { taskSummary, friendlyGenerationError } from "../utils/format.js";
 
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
@@ -284,7 +284,8 @@ export default function Generate() {
       };
       setOutlineCompleted(true);
     } catch (err) {
-      setError(err.message);
+      const { title, suggestion } = friendlyGenerationError(err.message);
+      setError(`${title} ${suggestion}`);
       setLoadingOutlines(false);
     }
   };
