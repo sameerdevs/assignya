@@ -72,12 +72,10 @@ function SummaryRow({ label, value, revealed }) {
 
 /**
  * Dedicated, premium-feeling waiting screen for outline planning
- * (Generate.jsx). Deliberately separate from the shared ProgressScreen
- * component used by JobStatus.jsx's real draft-generation progress — that
- * screen is driven by genuine backend stage signals and is out of scope
- * here; this one simulates plausible progress for a single blocking
- * request the same way the old outline screen did, just with a richer
- * presentation.
+ * (Generate.jsx). Deliberately separate from DraftGenerationScreen.jsx,
+ * which drives JobStatus.jsx's draft-generation progress off genuine
+ * backend stage signals — this one simulates plausible progress for a
+ * single blocking request with no such signal to poll.
  */
 export default function OutlinePlanningScreen({ fields, completed, onCompleteNavigate }) {
   const [percent, setPercent] = useState(8);

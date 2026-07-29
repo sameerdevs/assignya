@@ -1013,46 +1013,11 @@ input[type="range"] {
   margin-top: 3px;
 }
 
-/* Progress screens (outline planning + draft generation) — a stepped,
-   animated progress bar with a shimmering fill and a checklist of stages,
-   used by both Generate.jsx (outline planning) and JobStatus.jsx (draft
-   generation), the latter driven by real backend progress. */
-.progress-screen {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 48px 32px;
-}
-
-.progress-screen-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--color-primary-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20px;
-  color: var(--color-primary);
-  animation: progress-icon-pulse 2s ease-in-out infinite;
-}
-
+/* Shared progress-bar + step-checklist primitives — used by
+   OutlinePlanningScreen.jsx and DraftGenerationScreen.jsx. */
 @keyframes progress-icon-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.08); }
-}
-
-.progress-screen h2 {
-  font-size: 1.25rem;
-  margin-bottom: 6px;
-}
-
-.progress-screen-message {
-  color: var(--color-ink-muted);
-  min-height: 22px;
-  margin-bottom: 24px;
-  transition: opacity 0.2s ease;
 }
 
 .progress-bar-track {
@@ -1078,15 +1043,6 @@ input[type="range"] {
 @keyframes progress-bar-shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-.progress-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  max-width: 360px;
-  text-align: left;
 }
 
 .progress-step {
@@ -1126,147 +1082,8 @@ input[type="range"] {
   animation: progress-icon-pulse 1.2s ease-in-out infinite;
 }
 
-/* Wide layout for the progress screens — a centered card flanked by side
-   panels (tips, jokes, a small interactive widget) plus an optional bottom
-   strip, so wide viewports don't read as a small card floating in a sea of
-   empty page. Collapses to a single stacked column, card first, on narrow
-   viewports. */
-.progress-page-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 250px) minmax(0, 560px) minmax(0, 250px);
-  gap: 24px;
-  align-items: start;
-  justify-content: center;
-}
-
-.progress-side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-top: 8px;
-}
-
-.progress-bottom {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-}
-
-@media (max-width: 980px) {
-  .progress-page-grid {
-    grid-template-columns: 1fr;
-  }
-  .progress-screen {
-    order: 1;
-  }
-  .progress-side-left {
-    order: 2;
-  }
-  .progress-side-right {
-    order: 3;
-  }
-  .progress-bottom {
-    order: 4;
-  }
-}
-
-.progress-timer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 16px;
-  font-size: 0.8rem;
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.progress-timer-elapsed {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.progress-timer-elapsed svg {
-  opacity: 0.7;
-}
-
-.progress-timer-eta {
-  font-weight: 600;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  padding: 2px 10px;
-  border-radius: 999px;
-}
-
-/* Side panels: tips, jokes, the coffee widget — same card language as the
-   rest of the app so they read as part of the product, not decoration. */
-.side-panel {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 20px;
-}
-
-.side-panel h4 {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--color-ink-muted);
-  margin: 0 0 12px;
-  font-weight: 700;
-}
-
-.side-panel ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.side-panel li {
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  font-size: 0.84rem;
-  line-height: 1.4;
-  color: var(--color-ink);
-}
-
-.side-panel li svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--color-primary);
-}
-
-.joke-panel-text {
-  font-size: 0.9rem;
-  line-height: 1.55;
-  color: var(--color-ink);
-  min-height: 60px;
-}
-
-.joke-fade-in {
-  animation: joke-fade-in 0.45s ease forwards;
-}
-
-@keyframes joke-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* Outline planning screen — a dedicated, premium waiting experience for
-   Generate.jsx's outline step, deliberately separate from the shared
-   .progress-* / .side-panel classes above (still used as-is by
-   JobStatus.jsx's real, backend-driven draft-generation progress). */
+   Generate.jsx's outline step. */
 .outline-plan-grid {
   display: grid;
   grid-template-columns: minmax(0, 260px) minmax(0, 760px) minmax(0, 260px);
@@ -1494,105 +1311,11 @@ input[type="range"] {
   .outline-plan-grid > *:nth-child(3) { order: 3; }
 }
 
-.coffee-clicker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.coffee-clicker-btn {
-  background: var(--color-primary-soft);
-  border: none;
-  cursor: pointer;
-  padding: 14px;
-  border-radius: 50%;
-  color: var(--color-primary);
-  display: flex;
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-
-.coffee-clicker-btn:hover {
-  background: var(--color-border-strong);
-}
-
-.coffee-clicker-btn:active {
-  transform: scale(0.94);
-}
-
-.coffee-clicker-btn.jiggle svg {
-  animation: coffee-jiggle 0.4s ease;
-}
-
-@keyframes coffee-jiggle {
-  0%, 100% { transform: rotate(0); }
-  25% { transform: rotate(-10deg); }
-  75% { transform: rotate(10deg); }
-}
-
-.coffee-steam {
-  transform-origin: bottom;
-  animation: coffee-steam 2.4s ease-in-out infinite;
-}
-
-.coffee-steam-2 {
-  animation-delay: 0.7s;
-}
-
-@keyframes coffee-steam {
-  0% { transform: translateY(0) scaleY(1); opacity: 0.7; }
-  50% { transform: translateY(-3px) scaleY(1.15); opacity: 0.3; }
-  100% { transform: translateY(-6px) scaleY(1); opacity: 0; }
-}
-
-.coffee-count {
-  font-size: 0.76rem;
-  color: var(--color-ink-muted);
-  min-height: 16px;
-}
-
-.coffee-message {
-  font-size: 0.78rem;
-  color: var(--color-primary);
-  font-weight: 600;
-  min-height: 18px;
-  max-width: 180px;
-}
-
-.progress-bottom-tips {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-top: 8px;
-}
-
-.progress-bottom-tip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 9px 16px;
-  font-size: 0.8rem;
-  color: var(--color-ink-muted);
-  box-shadow: var(--shadow-sm);
-}
-
-.progress-bottom-tip svg {
-  color: var(--color-primary);
-  flex-shrink: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .progress-screen-icon,
+  .outline-plan-icon,
   .progress-step.active .progress-step-marker,
   .progress-bar-fill,
-  .coffee-steam,
-  .coffee-clicker-btn.jiggle svg,
-  .joke-fade-in {
+  .draft-quality-dot {
     animation: none !important;
   }
 }
@@ -2896,7 +2619,7 @@ input[type="range"] {
 .outline-card-grid {
   display: grid;
   gap: 28px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .outline-card {
@@ -2933,10 +2656,12 @@ input[type="range"] {
 }
 
 .outline-recommended-badge {
+  position: absolute;
+  top: -14px;
+  left: 24px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  align-self: flex-start;
   background: var(--color-primary);
   color: white;
   font-size: 0.72rem;
@@ -2945,7 +2670,7 @@ input[type="range"] {
   letter-spacing: 0.04em;
   padding: 5px 12px;
   border-radius: 999px;
-  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
 }
 
 .outline-recommended-badge svg {
@@ -2959,12 +2684,9 @@ input[type="range"] {
   margin-bottom: 8px;
 }
 
-.outline-recommended-reason {
-  text-align: center;
-  font-size: 0.82rem;
+.outline-card-description.is-reason {
   font-weight: 600;
   color: var(--color-primary);
-  margin-bottom: 14px;
 }
 
 .outline-card-description {
@@ -2976,9 +2698,8 @@ input[type="range"] {
 }
 
 .outline-preview-frame {
-  flex: 1;
+  height: 300px;
   overflow-y: auto;
-  max-height: 380px;
   background: var(--color-surface-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -3041,6 +2762,7 @@ input[type="range"] {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  margin-top: auto;
 }
 
 .outline-skip-wrap {
@@ -3050,27 +2772,32 @@ input[type="range"] {
 }
 
 .outline-skip-link {
-  background: none;
-  border: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   cursor: pointer;
   text-align: center;
-  padding: 8px;
+  padding: 10px 22px;
   color: var(--color-ink-muted);
   font-size: 0.85rem;
+  font-weight: 600;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  transition: color 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .outline-skip-link span {
   font-size: 0.78rem;
+  font-weight: 400;
   color: var(--color-ink-muted);
   opacity: 0.85;
 }
 
 .outline-skip-link:hover:not(:disabled) {
   color: var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
 }
 
 .outline-skip-link:hover:not(:disabled) span {
@@ -3196,4 +2923,214 @@ input[type="range"] {
   .outline-compare-columns {
     grid-template-columns: 1fr;
   }
+}
+
+/* Draft generation screen — reuses the .outline-plan-grid / .outline-plan-*
+   layout primitives (same 3-column premium waiting-room shell) with its own
+   card content: a real, percent-driven quality checklist, and a live
+   preview built from the actual selected-outline section headings. */
+.draft-gen-grid {
+  align-items: start;
+}
+
+.draft-quality-card h4,
+.draft-preview-card h4 {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-ink-muted);
+  margin: 0 0 16px;
+  font-weight: 700;
+}
+
+.draft-quality-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.draft-quality-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--color-ink-muted);
+  transition: color 0.3s ease;
+}
+
+.draft-quality-item.done {
+  color: var(--color-ink);
+}
+
+.draft-quality-item.active {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.draft-quality-marker {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border-strong);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.3s ease, background 0.3s ease;
+}
+
+.draft-quality-item.done .draft-quality-marker {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: white;
+  animation: draft-quality-pop 0.3s ease;
+}
+
+@keyframes draft-quality-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+.draft-quality-item.active .draft-quality-marker {
+  border-color: var(--color-primary);
+}
+
+.draft-quality-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: outline-plan-icon-pulse 1.2s ease-in-out infinite;
+}
+
+.draft-preview-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.draft-preview-section {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.draft-preview-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.draft-preview-heading {
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+  transition: color 0.3s ease;
+}
+
+.draft-preview-section.pending .draft-preview-heading {
+  color: var(--color-ink-muted);
+  opacity: 0.6;
+}
+
+.draft-preview-line {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-border);
+  margin-bottom: 6px;
+  animation: draft-preview-fade-in 0.4s ease;
+}
+
+@keyframes draft-preview-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.draft-preview-writing {
+  font-size: 0.78rem;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.draft-preview-writing::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: outline-plan-icon-pulse 1s ease-in-out infinite;
+}
+
+.draft-preview-pending {
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+  opacity: 0.6;
+}
+
+.draft-preview-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.draft-preview-stat {
+  text-align: center;
+}
+
+.draft-preview-stat-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-preview-stat-label {
+  font-size: 0.72rem;
+  color: var(--color-ink-muted);
+  margin-top: 2px;
+}
+
+.draft-gen-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 360px;
+  text-align: left;
+  margin-top: 24px;
+}
+
+.draft-gen-tip-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--color-ink-muted);
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.draft-gen-tip-bar svg {
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.draft-gen-tip-fade {
+  animation: outline-plan-fade-in 0.4s ease;
 }

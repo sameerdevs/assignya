@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import { api } from "../api/client.js";
@@ -49,10 +49,9 @@ function OutlineCard({ outline, index, selected, isRecommended, recommendedReaso
       )}
 
       <h3 className="outline-card-title">Outline {index + 1}</h3>
-      {isRecommended && recommendedReason && (
-        <p className="outline-recommended-reason">{recommendedReason}</p>
-      )}
-      <p className="outline-card-description">{outline.summary}</p>
+      <p className={`outline-card-description ${isRecommended && recommendedReason ? "is-reason" : ""}`}>
+        {isRecommended && recommendedReason ? recommendedReason : outline.summary}
+      </p>
 
       <div className="outline-preview-frame">
         <OutlinePreview sections={outline.sections} />
@@ -118,6 +117,31 @@ export default function OutlineSelect() {
   const [chosenIndex, setChosenIndex] = useState(null);
   const [error, setError] = useState(null);
   const [showCompare, setShowCompare] = useState(false);
+  const gridRef = useRef(null);
+
+  // The full summary/reason text must always show in full (never truncated),
+  // but its length varies per outline — so the preview box below it would
+  // otherwise start at a different height on every card. Measures each
+  // description's natural height and sets them all to the tallest one,
+  // rather than clamping/truncating text to force a fixed height.
+  useLayoutEffect(() => {
+    const equalizeDescriptionHeights = () => {
+      const grid = gridRef.current;
+      if (!grid) return;
+      const descriptions = [...grid.querySelectorAll(".outline-card-description")];
+      if (descriptions.length === 0) return;
+      descriptions.forEach((el) => {
+        el.style.height = "auto";
+      });
+      const maxHeight = Math.max(...descriptions.map((el) => el.scrollHeight));
+      descriptions.forEach((el) => {
+        el.style.height = `${maxHeight}px`;
+      });
+    };
+    equalizeDescriptionHeights();
+    window.addEventListener("resize", equalizeDescriptionHeights);
+    return () => window.removeEventListener("resize", equalizeDescriptionHeights);
+  }, [outlines]);
 
   if (!outlines || !jobPayload) {
     return (
@@ -177,7 +201,11 @@ export default function OutlineSelect() {
 
         {error && <div className="error-banner">{error}</div>}
 
-        <div className="outline-card-grid" style={{ gridTemplateColumns: `repeat(${outlines.length}, 1fr)` }}>
+        <div
+          ref={gridRef}
+          className="outline-card-grid"
+          style={{ gridTemplateColumns: `repeat(${outlines.length}, 1fr)` }}
+        >
           {outlines.map((outline, idx) => (
             <OutlineCard
               key={idx}
