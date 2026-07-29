@@ -75,7 +75,7 @@ generationRouter.post("/outline-options", async (req, res, next) => {
       ? Number(targetWordCountMax)
       : Math.round(wordMin * 1.3);
 
-    const outlines = await generateOutlineOptions({
+    const { outlines, recommendedIndex, recommendedReason } = await generateOutlineOptions({
       taskBrief: trimmedBrief,
       subject: subject?.trim() || null,
       assignmentType: assignmentType?.trim() || null,
@@ -85,7 +85,7 @@ generationRouter.post("/outline-options", async (req, res, next) => {
       wordMax,
     });
 
-    res.json({ outlines });
+    res.json({ outlines, recommendedIndex, recommendedReason });
   } catch (err) {
     next(err);
   }

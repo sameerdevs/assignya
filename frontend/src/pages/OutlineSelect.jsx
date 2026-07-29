@@ -2,56 +2,109 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import { api } from "../api/client.js";
+import { CheckIcon, LayersIcon, StarIcon } from "../components/icons.jsx";
 
-function OutlineColumn({ outline, index, selected, onChoose, submitting }) {
+// A clean, scannable outline preview — top-level sections numbered and
+// bold, subsections indented and muted, a divider between top-level
+// sections. Deliberately drops each section's one-sentence description
+// here (kept in the Compare modal instead) so the card reads as a quick
+// structural skim, not another wall of text.
+function OutlinePreview({ sections }) {
+  return (
+    <ol className="outline-preview">
+      {sections.map((section, idx) => (
+        <li key={section.number} className="outline-preview-section">
+          <div className="outline-preview-heading">
+            <span className="outline-preview-number">{section.number}</span>
+            {section.heading}
+          </div>
+          {section.subsections?.length > 0 && (
+            <ul className="outline-preview-subsections">
+              {section.subsections.map((sub) => (
+                <li key={sub.number}>
+                  <span className="outline-preview-number">{sub.number}</span>
+                  {sub.heading}
+                </li>
+              ))}
+            </ul>
+          )}
+          {idx < sections.length - 1 && <div className="outline-preview-divider" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function OutlineCard({ outline, index, selected, isRecommended, recommendedReason, onChoose, submitting }) {
+  const dimmed = submitting && !selected;
   return (
     <div
-      className="card card-padded"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        border: selected ? "2px solid var(--color-primary)" : undefined,
-      }}
+      className={`outline-card ${isRecommended ? "recommended" : ""} ${selected ? "selected" : ""} ${dimmed ? "dimmed" : ""}`}
     >
-      <h3 style={{ textAlign: "center", marginBottom: 12 }}>Outline {index + 1}</h3>
-      <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>{outline.summary}</p>
-      <div
-        style={{
-          flex: 1,
-          overflowY: "auto",
-          maxHeight: 360,
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-md)",
-          padding: 12,
-          marginBottom: 14,
-        }}
-      >
-        <ol style={{ paddingLeft: 20, fontSize: "0.9rem", margin: 0 }}>
-          {outline.sections.map((section) => (
-            <li key={section.number} style={{ marginBottom: 8 }}>
-              <strong>{section.heading}</strong>
-              {section.description ? ` — ${section.description}` : ""}
-              {section.subsections?.length > 0 && (
-                <ul style={{ paddingLeft: 18, marginTop: 4, listStyle: "none" }}>
-                  {section.subsections.map((sub) => (
-                    <li key={sub.number} style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
-                      {sub.number} {sub.heading}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ol>
+      {isRecommended && (
+        <div className="outline-recommended-badge">
+          <StarIcon />
+          Recommended
+        </div>
+      )}
+
+      <h3 className="outline-card-title">Outline {index + 1}</h3>
+      {isRecommended && recommendedReason && (
+        <p className="outline-recommended-reason">{recommendedReason}</p>
+      )}
+      <p className="outline-card-description">{outline.summary}</p>
+
+      <div className="outline-preview-frame">
+        <OutlinePreview sections={outline.sections} />
       </div>
+
       <button
-        className="btn btn-primary btn-block"
-        style={{ marginTop: "auto" }}
+        className={`btn ${selected ? "btn-secondary" : "btn-primary"} btn-block outline-card-btn`}
         onClick={onChoose}
         disabled={submitting}
       >
-        {submitting && selected ? "Starting generation..." : `Choose Outline ${index + 1}`}
+        {selected && submitting ? (
+          <>
+            <CheckIcon /> Selected
+          </>
+        ) : (
+          "Use This Outline"
+        )}
       </button>
+    </div>
+  );
+}
+
+function CompareModal({ outlines, recommendedIndex, onClose }) {
+  return (
+    <div className="outline-compare-overlay" onClick={onClose}>
+      <div className="outline-compare-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="outline-compare-header">
+          <h3>Compare all outlines</h3>
+          <button className="outline-compare-close" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </div>
+        <div className="outline-compare-columns">
+          {outlines.map((outline, idx) => (
+            <div key={idx} className="outline-compare-col">
+              <div className="outline-compare-col-title">
+                Outline {idx + 1}
+                {recommendedIndex === idx + 1 && <span className="outline-compare-rec-tag">Recommended</span>}
+              </div>
+              <p className="outline-compare-why">{outline.summary}</p>
+              <ol className="outline-compare-headings">
+                {outline.sections.map((section) => (
+                  <li key={section.number}>
+                    <span className="outline-preview-number">{section.number}</span>
+                    {section.heading}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -59,11 +112,12 @@ function OutlineColumn({ outline, index, selected, onChoose, submitting }) {
 export default function OutlineSelect() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { outlines, jobPayload } = location.state || {};
+  const { outlines, recommendedIndex, recommendedReason, jobPayload } = location.state || {};
 
   const [submitting, setSubmitting] = useState(false);
   const [chosenIndex, setChosenIndex] = useState(null);
   const [error, setError] = useState(null);
+  const [showCompare, setShowCompare] = useState(false);
 
   if (!outlines || !jobPayload) {
     return (
@@ -108,46 +162,46 @@ export default function OutlineSelect() {
   return (
     <AppLayout>
       <div className="page">
-        <div className="page-header">
-          <div>
-            <h1>Pick an outline</h1>
-            <p>
-              These are structural plans only — no prose yet. Pick the one closest to what you
-              want; the full draft will follow its exact numbered sections and subsections.
-            </p>
-          </div>
+        <div className="outline-select-header">
+          <h1>Choose Your Draft Structure</h1>
+          <p>
+            We created three unique outline approaches based on your assignment. Select the
+            structure that best matches how you want your paper to be organized before
+            generating the full draft.
+          </p>
+          <button type="button" className="outline-compare-trigger" onClick={() => setShowCompare(true)}>
+            <LayersIcon width={16} height={16} />
+            Compare all outlines
+          </button>
         </div>
 
         {error && <div className="error-banner">{error}</div>}
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${outlines.length}, 1fr)`,
-            gap: 20,
-          }}
-        >
+        <div className="outline-card-grid" style={{ gridTemplateColumns: `repeat(${outlines.length}, 1fr)` }}>
           {outlines.map((outline, idx) => (
-            <OutlineColumn
+            <OutlineCard
               key={idx}
               outline={outline}
               index={idx}
               selected={chosenIndex === idx}
+              isRecommended={recommendedIndex === idx + 1}
+              recommendedReason={recommendedReason}
               submitting={submitting}
               onChoose={() => handleChoose(idx)}
             />
           ))}
         </div>
 
-        <button
-          type="button"
-          className="btn-ghost"
-          style={{ marginTop: 20, fontSize: "0.85rem" }}
-          onClick={handleSkip}
-          disabled={submitting}
-        >
-          None of these — skip outline, generate directly instead
-        </button>
+        <div className="outline-skip-wrap">
+          <button type="button" className="outline-skip-link" onClick={handleSkip} disabled={submitting}>
+            Skip outline selection
+            <span>Generate a draft automatically →</span>
+          </button>
+        </div>
+
+        {showCompare && (
+          <CompareModal outlines={outlines} recommendedIndex={recommendedIndex} onClose={() => setShowCompare(false)} />
+        )}
       </div>
     </AppLayout>
   );

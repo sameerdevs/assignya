@@ -265,7 +265,7 @@ export default function Generate() {
     setLoadingOutlines(true);
     setOutlineCompleted(false);
     try {
-      const { outlines } = await api.getOutlineOptions({
+      const { outlines, recommendedIndex, recommendedReason } = await api.getOutlineOptions({
         taskBrief: briefWithInstructions(trimmedBrief),
         subject: subject || undefined,
         assignmentType: assignmentType || undefined,
@@ -276,7 +276,12 @@ export default function Generate() {
       });
       // Held until OutlinePlanningScreen finishes its completion animation
       // (see handleOutlineCompleteNavigate) instead of navigating instantly.
-      pendingOutlineNavRef.current = { outlines, jobPayload: buildJobPayload(trimmedBrief, null) };
+      pendingOutlineNavRef.current = {
+        outlines,
+        recommendedIndex,
+        recommendedReason,
+        jobPayload: buildJobPayload(trimmedBrief, null),
+      };
       setOutlineCompleted(true);
     } catch (err) {
       setError(err.message);

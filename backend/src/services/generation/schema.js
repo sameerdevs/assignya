@@ -150,6 +150,14 @@ export const OUTLINE_OPTIONS_SCHEMA = {
     outline_1: { ...OUTLINE_SHAPE, description: "First distinct outline option." },
     outline_2: { ...OUTLINE_SHAPE, description: "Second outline option — a genuinely different structural approach from the first, not a reworded variant." },
     outline_3: { ...OUTLINE_SHAPE, description: "Third outline option — genuinely different from both the first and second." },
+    recommended_index: {
+      type: "number",
+      description: "Which outline (1, 2, or 3) is the single best overall fit for this specific assignment.",
+    },
+    recommended_reason: {
+      type: "string",
+      description: "One short sentence (under 15 words) explaining why that outline is recommended, e.g. 'Best balance of theoretical depth and practical application.'",
+    },
   },
-  required: ["outline_1", "outline_2", "outline_3"],
+  required: ["outline_1", "outline_2", "outline_3", "recommended_index", "recommended_reason"],
 };

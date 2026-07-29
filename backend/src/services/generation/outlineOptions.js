@@ -62,9 +62,19 @@ async function requestOutlineOptions(prompt) {
   // Schema requires all three keys present (see schema.js's comment on why
   // this is 3 required object keys, not one array with an "exactly 3"
   // instruction) — still guard against a provider that ignores strict mode.
-  return [parsed.outline_1, parsed.outline_2, parsed.outline_3].filter(
+  const outlines = [parsed.outline_1, parsed.outline_2, parsed.outline_3].filter(
     (o) => o && Array.isArray(o.sections) && o.sections.length > 0
   );
+  // Clamp defensively — a provider ignoring strict mode could still send an
+  // out-of-range or non-numeric index; falling back to the first outline
+  // keeps the recommendation harmlessly present rather than breaking it.
+  const rawIndex = Number(parsed.recommended_index);
+  const recommendedIndex = Number.isInteger(rawIndex) && rawIndex >= 1 && rawIndex <= outlines.length ? rawIndex : 1;
+  const recommendedReason =
+    typeof parsed.recommended_reason === "string" && parsed.recommended_reason.trim()
+      ? parsed.recommended_reason.trim()
+      : "Best overall fit for this assignment.";
+  return { outlines, recommendedIndex, recommendedReason };
 }
 
 /**
@@ -78,17 +88,17 @@ export async function generateOutlineOptions(context) {
   const prompt = buildPrompt({ ...context, template });
 
   try {
-    const outlines = await requestOutlineOptions(prompt);
-    if (outlines.length > 0) return outlines;
+    const result = await requestOutlineOptions(prompt);
+    if (result.outlines.length > 0) return result;
   } catch (err) {
     console.warn(`Outline options failed to parse (${err.message}) — retrying once.`);
   }
   // One retry on parse failure or an empty result before giving up — same
   // reasoning as the draft pipeline's repair loop, just simpler since
   // there's nothing to name-and-fix yet (no content exists to critique).
-  const outlines = await requestOutlineOptions(prompt);
-  if (outlines.length === 0) {
+  const result = await requestOutlineOptions(prompt);
+  if (result.outlines.length === 0) {
     throw new Error("Outline option generation returned no outlines after retry.");
   }
-  return outlines;
+  return result;
 }
