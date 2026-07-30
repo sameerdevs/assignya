@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
@@ -9,8 +8,6 @@ const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral",
 export default function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();
-  const { theme } = useTheme();
-  const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -49,7 +46,7 @@ export default function Signup() {
       <ThemeToggle className="auth-theme-toggle" />
       <div className="card auth-card">
         <Link to="/" className="auth-logo-link">
-          <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
+          <img src="/assignya-wordmark.png" alt="Assignya" className="auth-logo-img" />
         </Link>
         <div className="auth-header">
           <h1>Create your account</h1>

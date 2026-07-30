@@ -1,22 +1,19 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useTheme } from "../context/ThemeContext.jsx";
 import { GearIcon, HelpIcon } from "./icons.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
 export default function AppLayout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { theme } = useTheme();
   const firstName = user?.name?.split(" ")[0] || "there";
   const initial = user?.name?.trim()?.[0]?.toUpperCase() || "?";
-  const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Link to="/dashboard" className="sidebar-brand" style={{ textDecoration: "none" }}>
-          <img src={wordmarkSrc} alt="Assignya" className="sidebar-brand-img" />
+          <img src="/assignya-wordmark.png" alt="Assignya" className="sidebar-brand-img" />
         </Link>
 
         <nav className="sidebar-nav">
