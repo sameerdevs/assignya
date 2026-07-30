@@ -18,6 +18,13 @@ const FILTERS = [
   { key: "failed", label: "Failed", statuses: new Set(["failed"]) },
 ];
 
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return { label: "Good morning", subtext: "Ready to start your next academic draft?" };
+  if (hour < 18) return { label: "Good afternoon", subtext: "Continue where you left off or start something new." };
+  return { label: "Good evening", subtext: "Wrap up today's work, or get a head start on tomorrow's." };
+}
+
 function jobTitle(job) {
   return job.title?.trim() || job.subject?.trim() || briefSnippet(job.task_brief, 40);
 }
@@ -146,7 +153,6 @@ export default function Dashboard() {
       needsReview: jobs.filter((j) => j.status === "awaiting_review").length,
       active: jobs.filter((j) => ACTIVE_STATUSES.has(j.status)).length,
       done: jobs.filter((j) => j.status === "done").length,
-      failed: jobs.filter((j) => j.status === "failed").length,
     };
   }, [jobs]);
 
@@ -157,12 +163,22 @@ export default function Dashboard() {
     return jobs.filter((j) => active.statuses.has(j.status));
   }, [jobs, filter]);
 
+  const greeting = getGreeting();
+  const firstName = user?.name?.split(" ")[0] || "there";
+
   return (
     <AppLayout>
       <div className="page">
-        <div className="page-header">
+        <div className="dash-greeting">
+          <h1>
+            {greeting.label}, {firstName} 👋
+          </h1>
+          <p>{greeting.subtext}</p>
+        </div>
+
+        <div className="page-header dash-projects-header">
           <div>
-            <h1>Your projects</h1>
+            <h2>Your projects</h2>
             <p>Drafts you've started, in progress, or ready to export.</p>
           </div>
           <Link to="/generate" className="btn btn-primary">
@@ -190,19 +206,6 @@ export default function Dashboard() {
 
         {jobs && jobs.length > 0 && (
           <>
-            <div className="dash-welcome">
-              <h2 className="dash-welcome-title">Good to see you, {user?.name?.split(" ")[0] || "there"}</h2>
-              <div className="dash-usage-pill">
-                {usage ? (
-                  <span>
-                    <strong>{usage.wordsThisMonth.toLocaleString()}</strong> words generated this month
-                  </span>
-                ) : (
-                  <span>Loading usage...</span>
-                )}
-              </div>
-            </div>
-
             <div className="stat-row">
               <div className="stat-tile">
                 <div className="stat-tile-value">{stats.total}</div>
@@ -221,9 +224,10 @@ export default function Dashboard() {
                 <div className="stat-tile-value">{stats.done}</div>
                 <div className="stat-tile-label">Done</div>
               </div>
-              <div className="stat-tile stat-tile-failed">
-                <div className="stat-tile-value">{stats.failed}</div>
-                <div className="stat-tile-label">Failed</div>
+              <div className="stat-tile stat-tile-words">
+                <div className="stat-tile-value">{usage ? usage.wordsThisMonth.toLocaleString() : "..."}</div>
+                <div className="stat-tile-label">Words generated</div>
+                <div className="stat-tile-context">This month</div>
               </div>
             </div>
 

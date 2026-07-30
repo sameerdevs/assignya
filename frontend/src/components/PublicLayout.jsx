@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
 // An in-page-section link (About, How it works, Pricing) that actually
@@ -36,6 +37,8 @@ function SectionLink({ id, children }) {
 // Login/Sign up.
 export default function PublicLayout({ children }) {
   const location = useLocation();
+  const { theme } = useTheme();
+  const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
 
   // Landing on "/#about" etc. directly (or arriving via SectionLink's
   // navigate) needs to scroll to that section once the page has actually
@@ -56,7 +59,7 @@ export default function PublicLayout({ children }) {
     <div className="public-shell">
       <div className="public-topbar">
         <Link to="/" className="brand" style={{ textDecoration: "none" }}>
-          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" />
+          <img src={wordmarkSrc} alt="Assignya" className="brand-wordmark-img" />
         </Link>
 
         <div className="public-nav-center">
@@ -85,7 +88,8 @@ export default function PublicLayout({ children }) {
       <footer className="public-footer">
         <div className="public-footer-inner">
           <div className="public-footer-brand">
-            <img src="/assignya-wordmark.png" alt="Assignya" className="public-footer-logo" />
+            {/* Footer band is always dark regardless of the light/dark toggle. */}
+            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" />
             <p>An AI-assisted drafting tool for students. Every draft is reviewed and edited before export.</p>
           </div>
           <div className="public-footer-links">

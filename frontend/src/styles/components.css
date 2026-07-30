@@ -800,36 +800,37 @@
 }
 
 /* Dashboard welcome strip */
-.dash-welcome {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 2px 20px;
-  flex-wrap: wrap;
-  gap: 12px;
+/* Dashboard: time-based greeting hero, the true top of the page. */
+.dash-greeting {
+  margin-bottom: 32px;
 }
 
-.dash-welcome-title {
-  font-size: 1.15rem;
-  font-weight: 700;
+.dash-greeting h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   color: var(--color-ink);
   margin: 0;
 }
 
-.dash-usage-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 0.85rem;
+.dash-greeting p {
+  margin-top: 6px;
+  font-size: 0.92rem;
   color: var(--color-ink-muted);
 }
 
-.dash-usage-pill strong {
-  color: var(--color-ink);
+/* "Your projects" now introduces the list rather than competing with the
+   greeting above it — same .page-header layout, smaller heading. */
+.dash-projects-header {
+  margin-bottom: 24px;
+}
+
+.dash-projects-header h2 {
+  font-size: 1.3rem;
+}
+
+.stat-tile-words .stat-tile-value {
+  color: var(--color-primary);
 }
 
 .stat-tile-context {
@@ -838,10 +839,6 @@
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
-}
-
-.stat-tile-failed .stat-tile-value {
-  color: var(--color-status-failed-text);
 }
 
 /* Empty state */
