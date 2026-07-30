@@ -2,8 +2,10 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import OutlinePlanningScreen from "../components/OutlinePlanningScreen.jsx";
+import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
 import { taskSummary, friendlyGenerationError } from "../utils/format.js";
+import { MOCK_TASK_BRIEF, MOCK_OUTLINES, MOCK_RECOMMENDED_INDEX, MOCK_RECOMMENDED_REASON } from "../utils/devMocks.js";
 
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
@@ -304,6 +306,27 @@ export default function Generate() {
   const goBack = () => {
     setError(null);
     setStep((s) => Math.max(s - 1, 1));
+  };
+
+  // Dev-only: identical UX to handleGenerateOutlines (same OutlinePlanningScreen
+  // animation) but never calls api.getOutlineOptions — no LLM call, no cost.
+  const handleDevSkip = () => {
+    if (step < 3) {
+      if (!taskBrief.trim()) setTaskBrief(MOCK_TASK_BRIEF);
+      setStep((s) => Math.min(s + 1, 3));
+      return;
+    }
+    setError(null);
+    setLoadingOutlines(true);
+    setOutlineCompleted(false);
+    const trimmedBrief = taskBrief.trim() || MOCK_TASK_BRIEF;
+    pendingOutlineNavRef.current = {
+      outlines: MOCK_OUTLINES,
+      recommendedIndex: MOCK_RECOMMENDED_INDEX,
+      recommendedReason: MOCK_RECOMMENDED_REASON,
+      jobPayload: buildJobPayload(trimmedBrief, null),
+    };
+    setTimeout(() => setOutlineCompleted(true), 400);
   };
 
   if (loadingOutlines) {
@@ -825,6 +848,13 @@ export default function Generate() {
             )}
           </div>
         </form>
+
+        <div className="dev-skip-bar">
+          <DevSkipButton
+            label={step < 3 ? "Dev skip to next step" : "Dev skip to outline options"}
+            onClick={handleDevSkip}
+          />
+        </div>
       </div>
     </AppLayout>
   );

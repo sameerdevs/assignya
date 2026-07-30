@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckIcon, ClockIcon, DocumentPenIcon, SparkleIcon } from "./icons.jsx";
+import { CheckIcon, DocumentPenIcon, SparkleIcon } from "./icons.jsx";
 
 // Real pipeline stages (see pipeline.js's onProgress calls) mapped to their
 // percent milestones — same values the backend actually reports, not a
@@ -52,13 +52,6 @@ const TIPS = [
   "Your selected outline is being followed throughout the document.",
 ];
 const TIP_INTERVAL_MS = 4500;
-
-function formatSeconds(totalSeconds) {
-  const s = Math.max(0, Math.round(totalSeconds));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return m > 0 ? `${m}:${String(rem).padStart(2, "0")}` : `${rem}s`;
-}
 
 function QualityChecklist({ percent }) {
   return (
@@ -123,15 +116,9 @@ function DraftPreview({ sections, percent, targetWordCount }) {
   );
 }
 
-export default function DraftGenerationScreen({ job, stageKey, percent, startedAt }) {
-  const [now, setNow] = useState(() => Date.now());
+export default function DraftGenerationScreen({ job, stageKey, percent }) {
   const [messageIndex, setMessageIndex] = useState(0);
   const [tipIndex, setTipIndex] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   useEffect(() => {
     setMessageIndex(0);
@@ -152,10 +139,7 @@ export default function DraftGenerationScreen({ job, stageKey, percent, startedA
   const steps = stageKey === "revising" ? GENERATION_STEPS : GENERATION_STEPS.filter((s) => s.key !== "revising");
   const stepPosition = steps.findIndex((s) => s.key === stageKey);
 
-  const elapsedSeconds = startedAt ? (now - startedAt) / 1000 : 0;
   const clampedPercent = Math.max(0, Math.min(100, percent));
-  const showEstimate = startedAt && clampedPercent >= 8 && clampedPercent < 100;
-  const estimatedRemaining = showEstimate ? (elapsedSeconds / clampedPercent) * (100 - clampedPercent) : null;
 
   const messages = STAGE_MESSAGES[stageKey] || STAGE_MESSAGES.starting;
   const outlineSections = job?.manual_overrides?.selected_outline?.sections;
@@ -179,13 +163,6 @@ export default function DraftGenerationScreen({ job, stageKey, percent, startedA
         <p key={messageIndex} className="outline-plan-message outline-plan-status-fade">
           {messages[messageIndex]}
         </p>
-
-        <div className="outline-plan-timer">
-          <span className="outline-plan-timer-elapsed">
-            <ClockIcon /> {formatSeconds(elapsedSeconds)} elapsed
-          </span>
-          {showEstimate && <span className="outline-plan-timer-eta">~{formatSeconds(estimatedRemaining)} left</span>}
-        </div>
 
         <div className="progress-bar-track outline-plan-bar-track">
           <div className="progress-bar-fill" style={{ width: `${Math.max(4, clampedPercent)}%` }} />

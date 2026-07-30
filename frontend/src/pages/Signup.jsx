@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import ThemeToggle from "../components/ThemeToggle.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 
@@ -42,6 +43,7 @@ export default function Signup() {
 
   return (
     <div className="auth-shell">
+      <ThemeToggle className="auth-theme-toggle" />
       <div className="card auth-card">
         <Link to="/" className="auth-logo-link">
           <img src="/assignya-wordmark.png" alt="Assignya" className="auth-logo-img" />
@@ -107,7 +109,7 @@ export default function Signup() {
               value={form.aboutYou}
               onChange={update("aboutYou")}
             />
-            <span className="hint" style={{ color: charCountValid ? undefined : "#c53030" }}>
+            <span className="hint" style={{ color: charCountValid ? undefined : "var(--color-status-failed-text)" }}>
               {charCount} / 150-2000 characters. We'll analyze this once to build your editable style
               profile, which you can review and change anytime in Account settings.
             </span>

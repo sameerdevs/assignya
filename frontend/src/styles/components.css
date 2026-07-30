@@ -26,7 +26,8 @@
 }
 
 .sidebar-brand {
-  display: block;
+  display: flex;
+  justify-content: center;
   padding: 4px 10px 26px;
 }
 
@@ -137,6 +138,69 @@
   color: var(--color-ink);
 }
 
+.theme-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+  background: var(--color-border);
+  color: var(--color-ink);
+}
+
+/* Labeled variant — its own full-width row in the sidebar, deliberately
+   separate from the account/gear row rather than nested inside it. */
+.theme-toggle-btn-labeled {
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.theme-toggle-label {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+/* Dev-only "skip ahead using fake data" control — see DevSkipButton.jsx.
+   Deliberately styled unlike anything in the real product (dashed amber)
+   so it can never be mistaken for a real user-facing action. */
+.dev-skip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #2a1f05;
+  border: 1px dashed #c8912a;
+  color: #e0a94d;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dev-skip-btn:hover {
+  background: #3a2c0f;
+}
+
+.dev-skip-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
 .sidebar-signout-btn {
   background: transparent;
   border: 1px solid var(--color-border);
@@ -185,6 +249,22 @@
     padding-top: 0;
   }
   .sidebar-user-box {
+    background: none;
+    border: none;
+    padding: 0;
+  }
+  .sidebar-avatar,
+  .sidebar-user-name {
+    display: none;
+  }
+  .theme-toggle-btn-labeled {
+    width: 34px;
+    height: 34px;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--color-border);
+  }
+  .theme-toggle-label {
     display: none;
   }
 }
@@ -374,7 +454,7 @@
 .error-banner {
   background: var(--color-status-failed-bg);
   color: var(--color-status-failed-text);
-  border: 1px solid #f5c2c2;
+  border: 1px solid var(--color-status-failed-border);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
   font-size: 0.85rem;
@@ -384,7 +464,7 @@
 .warning-banner {
   background: var(--color-status-review-bg);
   color: var(--color-status-review-text);
-  border: 1px solid #f2d9a3;
+  border: 1px solid var(--color-status-review-border);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
   font-size: 0.85rem;
@@ -570,7 +650,7 @@
 
 .job-row.actionable {
   border-left-color: var(--color-status-review-text);
-  background: linear-gradient(0deg, var(--color-surface), #fffdf7);
+  background: linear-gradient(0deg, var(--color-surface), var(--color-warm-highlight));
 }
 
 .job-row.status-queued,
@@ -605,8 +685,8 @@
 }
 
 .job-format-icon-pdf {
-  background: #fdecec;
-  color: #c0392b;
+  background: var(--color-pdf-bg);
+  color: var(--color-pdf-text);
 }
 
 .job-main {
@@ -798,11 +878,18 @@
 
 /* Auth screens */
 .auth-shell {
+  position: relative;
   min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 32px;
+}
+
+.auth-theme-toggle {
+  position: absolute;
+  top: 24px;
+  right: 24px;
 }
 
 .auth-card {

@@ -19,6 +19,11 @@
   --color-status-done-text: #187a4c;
   --color-status-failed-bg: #fdecec;
   --color-status-failed-text: #c53030;
+  --color-status-failed-border: #f5c2c2;
+  --color-status-review-border: #f2d9a3;
+  --color-warm-highlight: #fffdf7;
+  --color-pdf-bg: #fdecec;
+  --color-pdf-text: #c0392b;
 
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
@@ -49,6 +54,43 @@
   --shadow-sm: 0 1px 2px rgba(17, 26, 51, 0.06);
   --shadow-md: 0 4px 16px rgba(17, 26, 51, 0.08);
   --shadow-lg: 0 12px 32px rgba(17, 26, 51, 0.12);
+}
+
+/* Dark theme — overrides the semantic --color-* tokens above. Everything
+   built on those tokens (app UI, forms, public nav, landing sections)
+   re-themes automatically; brand/hero colors (--brand-*, --landing-*)
+   deliberately stay untouched since the hero is already dark-styled by
+   design in both modes. */
+[data-theme="dark"] {
+  --color-primary: #5b7dff;
+  --color-primary-hover: #7b98ff;
+  --color-primary-soft: #1c2650;
+  --color-ink: #e7ebf7;
+  --color-ink-muted: #9aa4c2;
+  --color-surface: #141828;
+  --color-surface-secondary: #0d1120;
+  --color-border: #2a3151;
+  --color-border-strong: #3b4470;
+
+  --color-status-queued-bg: #1c2138;
+  --color-status-queued-text: #9aa4c2;
+  --color-status-running-bg: #1c2650;
+  --color-status-running-text: #7b98ff;
+  --color-status-review-bg: #3a2c0f;
+  --color-status-review-text: #e0a94d;
+  --color-status-done-bg: #10331f;
+  --color-status-done-text: #4fd18b;
+  --color-status-failed-bg: #3a1616;
+  --color-status-failed-text: #f08080;
+  --color-status-failed-border: #6b2b2b;
+  --color-status-review-border: #5c481f;
+  --color-warm-highlight: #232014;
+  --color-pdf-bg: #3a1616;
+  --color-pdf-text: #f08080;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 * {

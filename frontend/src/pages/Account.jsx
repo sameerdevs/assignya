@@ -407,7 +407,7 @@ export default function Account() {
               value={rawParagraph}
               onChange={(e) => setRawParagraph(e.target.value)}
             />
-            <span className="hint" style={{ color: paragraphValid ? undefined : "#c53030" }}>
+            <span className="hint" style={{ color: paragraphValid ? undefined : "var(--color-status-failed-text)" }}>
               {paragraphCharCount} / 150-2000 characters.
             </span>
             <div

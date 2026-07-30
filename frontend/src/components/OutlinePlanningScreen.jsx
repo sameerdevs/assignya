@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CompassIcon, CheckIcon, ClockIcon, SparkleIcon } from "./icons.jsx";
+import { CompassIcon, CheckIcon, SparkleIcon } from "./icons.jsx";
 
 // Granular, frequently-rotating status line — cycles independently of the
 // slower headline below so the screen always has *something* visibly
@@ -48,13 +48,6 @@ const PROGRESS_CAP = 92;
 const FIELD_REVEAL_DELAYS_MS = [900, 1900, 2900, 3900, 5000];
 const COMPLETE_PAUSE_MS = 850;
 
-function formatSeconds(totalSeconds) {
-  const s = Math.max(0, Math.round(totalSeconds));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return m > 0 ? `${m}:${String(rem).padStart(2, "0")}` : `${rem}s`;
-}
-
 function Skeleton({ width = "70%" }) {
   return <span className="outline-plan-skeleton" style={{ width }} />;
 }
@@ -82,8 +75,6 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
   const [statusIndex, setStatusIndex] = useState(0);
   const [headlineIndex, setHeadlineIndex] = useState(0);
   const [revealedCount, setRevealedCount] = useState(0);
-  const [startedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
   const [showCompleteState, setShowCompleteState] = useState(false);
   const navigateTimerRef = useRef(null);
 
@@ -125,11 +116,6 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
     return () => timers.forEach(clearTimeout);
   }, []);
 
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-
   // Completion transition: jump every field to revealed, hold at 100% with
   // a success state for a beat, then hand off to the caller to navigate —
   // instead of instantly swapping screens the moment the API resolves.
@@ -145,11 +131,6 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
   }, [completed]);
 
   const displayPercent = completed ? 100 : percent;
-  const elapsedSeconds = (now - startedAt) / 1000;
-  const showEstimate = !completed && displayPercent >= 8;
-  const estimatedRemaining = showEstimate
-    ? (elapsedSeconds / displayPercent) * (100 - displayPercent)
-    : null;
 
   const stepIndex = Math.min(STEP_LABELS.length - 1, Math.floor(displayPercent / (100 / STEP_LABELS.length)));
 
@@ -186,13 +167,6 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
             </p>
           </>
         )}
-
-        <div className="outline-plan-timer">
-          <span className="outline-plan-timer-elapsed">
-            <ClockIcon /> {formatSeconds(elapsedSeconds)} elapsed
-          </span>
-          {showEstimate && <span className="outline-plan-timer-eta">~{formatSeconds(estimatedRemaining)} left</span>}
-        </div>
 
         <div className="progress-bar-track outline-plan-bar-track">
           <div

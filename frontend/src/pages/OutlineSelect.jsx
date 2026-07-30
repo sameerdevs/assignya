@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
 import { CheckIcon, LayersIcon, StarIcon } from "../components/icons.jsx";
 
@@ -183,6 +184,15 @@ export default function OutlineSelect() {
     }
   };
 
+  // Dev-only: never calls api.createJob, so no real job is enqueued and the
+  // worker never spends an LLM call on it — navigates straight to the mock
+  // job-status screen with fake data carried via router state.
+  const handleDevSkip = () => {
+    navigate("/jobs/dev-mock", {
+      state: { devMock: true, jobPayload, outline: outlines[chosenIndex ?? 0] },
+    });
+  };
+
   return (
     <AppLayout>
       <div className="page">
@@ -225,6 +235,10 @@ export default function OutlineSelect() {
             Skip outline selection
             <span>Generate a draft automatically →</span>
           </button>
+        </div>
+
+        <div className="dev-skip-bar">
+          <DevSkipButton label="Dev skip to document processing" onClick={handleDevSkip} />
         </div>
 
         {showCompare && (

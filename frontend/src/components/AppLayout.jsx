@@ -1,6 +1,7 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { GearIcon } from "./icons.jsx";
+import { GearIcon, HelpIcon } from "./icons.jsx";
+import ThemeToggle from "./ThemeToggle.jsx";
 
 export default function AppLayout({ children }) {
   const { user, logout } = useAuth();
@@ -28,9 +29,14 @@ export default function AppLayout({ children }) {
             <span className="sidebar-dot" />
             Account
           </NavLink>
+          <Link to="/faq" target="_blank" rel="noopener noreferrer" className="sidebar-link">
+            <span className="sidebar-dot" />
+            Help / Support
+          </Link>
         </nav>
 
         <div className="sidebar-bottom">
+          <ThemeToggle showLabel className="sidebar-theme-toggle" />
           <div className="sidebar-user-box">
             <span className="sidebar-avatar">{initial}</span>
             <span className="sidebar-user-name">{firstName}</span>

@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
 import { taskSummary } from "../utils/format.js";
 
 export default function Review() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const devMock = location.state?.devMock;
   const [job, setJob] = useState(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(null);
@@ -20,6 +23,15 @@ export default function Review() {
   const [applyingSection, setApplyingSection] = useState(false);
 
   const load = async () => {
+    // Dev-only: the mock job was never created on the backend, so there's
+    // nothing to fetch — load it straight from router state instead.
+    if (devMock) {
+      const mockJob = location.state.job;
+      setJob(mockJob);
+      setDraft(mockJob.draft_content || "");
+      setToneValue(mockJob.tone_value);
+      return;
+    }
     try {
       const { job } = await api.getJob(id);
       setJob(job);
@@ -39,6 +51,7 @@ export default function Review() {
   }, [id]);
 
   const saveDraft = async () => {
+    if (devMock) return;
     setSaving(true);
     setError(null);
     try {
@@ -52,6 +65,7 @@ export default function Review() {
   };
 
   const handleRegenerateWhole = async () => {
+    if (devMock) return;
     setRegenerating(true);
     setError(null);
     try {
@@ -65,7 +79,7 @@ export default function Review() {
   };
 
   const handleRegenerateSection = async () => {
-    if (!sectionHeading.trim() || !sectionInstruction.trim()) return;
+    if (devMock || !sectionHeading.trim() || !sectionInstruction.trim()) return;
     setApplyingSection(true);
     setError(null);
     try {
@@ -86,6 +100,12 @@ export default function Review() {
   };
 
   const handleExport = async () => {
+    if (devMock) {
+      // No real job to export — just mirror the real "done" transition
+      // locally so the read-only/export-complete UI state is inspectable.
+      setJob((j) => ({ ...j, status: "done", output_file_url: null }));
+      return;
+    }
     setExporting(true);
     setError(null);
     try {
@@ -298,6 +318,12 @@ export default function Review() {
             )}
           </div>
         </div>
+
+        {devMock && (
+          <div className="dev-skip-bar">
+            <DevSkipButton label="Dev: restart from task details" onClick={() => navigate("/generate")} />
+          </div>
+        )}
       </div>
     </AppLayout>
   );
