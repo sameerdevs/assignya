@@ -1,4 +1,4 @@
-import { wordCount } from "./generate.js";
+import { wordCount, sourcePoolId } from "./generate.js";
 
 // Regex-level structural checks only, per the spec — not a semantic check
 // that the citation content is actually correct, just that it has the
@@ -18,7 +18,7 @@ const SHORT_SECTION_WORD_FLOOR = 30;
 const WORD_BAND_TOLERANCE = 0.1;
 
 function sourceIdentifiers(sourcePool) {
-  return new Set((sourcePool || []).map((s) => s.url || s.title));
+  return new Set((sourcePool || []).map((_, i) => sourcePoolId(i)));
 }
 
 /**

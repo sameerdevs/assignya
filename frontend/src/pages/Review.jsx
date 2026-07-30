@@ -4,7 +4,6 @@ import AppLayout from "../components/AppLayout.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
-import { taskSummary } from "../utils/format.js";
 
 export default function Review() {
   const { id } = useParams();
@@ -149,7 +148,7 @@ export default function Review() {
 
         <div className="card card-padded" style={{ marginBottom: 20 }}>
           <div style={{ fontWeight: 600 }}>
-            {job.title?.trim() || job.subject?.trim() || taskSummary(job.task_brief, 40)}
+            {job.title?.trim() || job.subject?.trim() || "Untitled project"}
           </div>
           <div style={{ marginTop: 3, fontSize: "0.85rem", color: "var(--color-ink-muted)", whiteSpace: "pre-wrap" }}>
             {job.subject?.trim() ? `${job.subject} · ${job.task_brief}` : job.task_brief}

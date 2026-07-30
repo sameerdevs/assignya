@@ -31,7 +31,7 @@ export const DRAFT_SCHEMA = {
         type: "object",
         properties: {
           text: { type: "string", description: "The citation formatted for the requested citation style, e.g. an APA reference-list entry." },
-          source_url: { type: "string", description: "The URL of the source pool entry this citation corresponds to." },
+          source_url: { type: "string", description: "The exact pool ID (e.g. \"S1\") of the source pool entry this citation corresponds to — copy the ID as given, never a URL or title." },
         },
         required: ["text", "source_url"],
       },

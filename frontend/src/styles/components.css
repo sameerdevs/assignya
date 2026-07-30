@@ -201,6 +201,25 @@
   margin-top: 16px;
 }
 
+.sidebar-help-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-ink);
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: background 0.15s ease;
+}
+
+.sidebar-help-btn:hover {
+  background: var(--color-surface-secondary);
+}
+
 .sidebar-signout-btn {
   background: transparent;
   border: 1px solid var(--color-border);
@@ -257,14 +276,7 @@
   .sidebar-user-name {
     display: none;
   }
-  .theme-toggle-btn-labeled {
-    width: 34px;
-    height: 34px;
-    justify-content: center;
-    padding: 0;
-    border: 1px solid var(--color-border);
-  }
-  .theme-toggle-label {
+  .sidebar-help-btn span {
     display: none;
   }
 }
@@ -525,7 +537,7 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
 }
 
 @media (max-width: 900px) {
@@ -582,7 +594,7 @@
 .filter-tabs {
   display: flex;
   gap: 6px;
-  margin-bottom: 18px;
+  margin-bottom: 24px;
   flex-wrap: wrap;
 }
 
@@ -799,7 +811,6 @@
   color: var(--color-status-failed-text);
 }
 
-/* Dashboard welcome strip */
 /* Dashboard: time-based greeting hero, the true top of the page. */
 .dash-greeting {
   margin-bottom: 32px;
@@ -810,7 +821,7 @@
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--color-ink);
-  margin: 0;
+  margin: 0 0 6px;
 }
 
 .dash-greeting p {
@@ -840,7 +851,6 @@
   text-transform: none;
   letter-spacing: normal;
 }
-
 /* Empty state */
 .empty-state {
   text-align: center;

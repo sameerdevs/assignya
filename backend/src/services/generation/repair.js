@@ -1,6 +1,6 @@
 import { completeText } from "../llmClient.js";
 import { toOpenAISchema, toGeminiSchema } from "./schema.js";
-import { wordCount } from "./generate.js";
+import { wordCount, sourcePoolId } from "./generate.js";
 import { env } from "../../config/env.js";
 
 function providerSchema() {
@@ -30,7 +30,7 @@ Never use an em dash (—) anywhere in the corrected text — rewrite any as a c
 
 Target word band: ${wordMin}-${wordMax} words. Current total: ${draft.total_word_count}.
 Citation style: ${citationStyle || "None"}.
-${sourcePool?.length ? `Allowed sources (cite ONLY from this list, using the exact url/title as source_url):\n${sourcePool.map((s, i) => `${i + 1}. ${s.title}${s.url ? ` (${s.url})` : ""}`).join("\n")}` : "No source material was provided — the citations array must be empty."}
+${sourcePool?.length ? `Allowed sources (cite ONLY from this list; every citation's "source_url" must be set to the exact ID shown, e.g. "S1", never the title or URL text):\n${sourcePool.map((s, i) => `${sourcePoolId(i)}: ${s.title}${s.url ? ` (${s.url})` : ""}`).join("\n")}` : "No source material was provided — the citations array must be empty."}
 ${selectedOutline ? `\nThe student approved this exact outline — keep the corrected draft's sections matching it (same headings/order), don't restructure while fixing the issues above:\n${selectedOutline.sections.map((s) => `${s.number} ${s.heading}`).join("\n")}\nAny section with numbered subsections must keep them as literal "### <number> <heading>" markdown sub-headings within its content (e.g. "### 3.1 Quantitative Approaches") — don't drop these while fixing other issues.\nThe "sections" array must have exactly ${selectedOutline.sections.length + 1} entries: entry [0] is ONLY the short document title (no body prose, not one of the outline sections, never numbered), then entries [1]..[${selectedOutline.sections.length}] are outline sections "1".."${selectedOutline.sections.length}" in order. If the previous draft folded outline section "1" into the title entry, split them back apart.` : ""}
 
 Previous draft:

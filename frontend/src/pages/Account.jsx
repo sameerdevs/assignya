@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout.jsx";
+import ThemeToggle from "../components/ThemeToggle.jsx";
 import { api } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { UsersIcon, SparkleIcon, DocumentPenIcon, StarIcon } from "../components/icons.jsx";
+import { UsersIcon, SparkleIcon, DocumentPenIcon, StarIcon, MoonIcon } from "../components/icons.jsx";
 
 const SENTENCE_LENGTHS = ["short", "medium", "long", "varied"];
 const REGISTERS = ["plain", "moderate", "formal", "technical"];
@@ -287,6 +288,16 @@ export default function Account() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Section — Appearance */}
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
+          <SectionHeader
+            icon={<MoonIcon width={22} height={22} />}
+            title="Appearance"
+            description="Choose how Assignya looks on this device. This is saved to this browser only."
+          />
+          <ThemeToggle showLabel />
         </div>
 
         {/* Section 2 — Writing style profile */}

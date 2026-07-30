@@ -97,12 +97,23 @@ NEVER create your own "Table of Contents" — as a table, a list, or anything el
   return parts.join("\n\n");
 }
 
+// Stable per-position ID (S1, S2, ...) each citation's source_url must echo
+// back exactly. A plain sequential ID is far more reliable for the model to
+// reproduce verbatim than asking it to copy back an arbitrary URL or title
+// string — the previous scheme caused legitimate citations (especially
+// student-supplied sources, which have no URL at all) to get flagged as
+// "fabricated or misattributed" purely from imprecise echoing, not because
+// the citation was actually invented.
+export function sourcePoolId(index) {
+  return `S${index + 1}`;
+}
+
 function sourcePoolText(sourcePool) {
   if (!sourcePool?.length) {
     return "No source material was provided. Do not include any citations or fabricate any — leave the citations array empty.";
   }
-  return `You may ONLY cite from this list of real sources — never invent a citation not on this list, and never cite anything not listed here:\n${sourcePool
-    .map((s, i) => `${i + 1}. ${s.title}${s.url ? ` (${s.url})` : ""}`)
+  return `You may ONLY cite from this list of real sources — never invent a citation not on this list, and never cite anything not listed here. Every citation's "source_url" field must be set to the exact ID shown below (e.g. "S1"), never the title or URL text itself:\n${sourcePool
+    .map((s, i) => `${sourcePoolId(i)}: ${s.title}${s.url ? ` (${s.url})` : ""}`)
     .join("\n")}`;
 }
 
