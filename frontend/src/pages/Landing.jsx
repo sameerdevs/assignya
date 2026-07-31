@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import PublicLayout from "../components/PublicLayout.jsx";
 import Reveal from "../components/Reveal.jsx";
 import ContactForm from "../components/ContactForm.jsx";
+import NewsletterForm from "../components/NewsletterForm.jsx";
 import Testimonials from "../components/Testimonials.jsx";
 import {
   ArrowRightIcon,
@@ -336,6 +337,19 @@ export default function Landing() {
           <Link to="/signup" className="btn btn-primary btn-lg">
             Create your account
           </Link>
+        </Reveal>
+      </section>
+
+      <section className="landing-section">
+        <Reveal as="div" className="landing-section-inner" style={{ textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
+          <span className="landing-label">Newsletter</span>
+          <h2 style={{ marginBottom: 8 }}>Stay in the loop</h2>
+          <p style={{ marginBottom: 20 }}>
+            Occasional emails about new features and promotions. No spam, unsubscribe anytime.
+          </p>
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <NewsletterForm />
+          </div>
         </Reveal>
       </section>
     </PublicLayout>

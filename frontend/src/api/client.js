@@ -77,4 +77,8 @@ export const api = {
     request(`/jobs/${id}/regenerate-section`, { method: "POST", body: payload }),
 
   exportJob: (id) => request(`/export/${id}`, { method: "POST" }),
+
+  getTokenUsage: () => request("/admin/token-usage"),
+
+  subscribeNewsletter: (email) => request("/newsletter/subscribe", { method: "POST", body: { email } }),
 };

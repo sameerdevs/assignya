@@ -14,6 +14,7 @@ export default function Signup() {
     password: "",
     academicLevel: "",
     aboutYou: "",
+    newsletterOptIn: false,
   });
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -130,6 +131,26 @@ export default function Signup() {
               conclusion."
             </div>
           </div>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 8,
+              marginBottom: 18,
+              fontSize: "0.85rem",
+              color: "var(--color-ink-muted)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={form.newsletterOptIn}
+              onChange={(e) => setForm((f) => ({ ...f, newsletterOptIn: e.target.checked }))}
+              style={{ marginTop: 2 }}
+            />
+            <span>Email me about new features, tips, and occasional promotions. You can unsubscribe anytime.</span>
+          </label>
 
           <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
             {submitting ? "Creating account..." : "Create account"}

@@ -30,7 +30,10 @@ function jobTitle(job) {
 }
 
 function jobSubtitle(job) {
-  const description = taskSummary(job.task_brief, 70);
+  // The AI-generated one-sentence summary (see generate.js's summarizeDraft)
+  // is only available once a draft actually exists — queued/running/failed
+  // jobs fall back to the task brief the way this always worked.
+  const description = job.summary?.trim() || taskSummary(job.task_brief, 70);
   return job.subject?.trim() ? `${job.subject} · ${description}` : description;
 }
 

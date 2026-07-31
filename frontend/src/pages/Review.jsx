@@ -150,6 +150,9 @@ export default function Review() {
           <div style={{ fontWeight: 600 }}>
             {job.title?.trim() || job.subject?.trim() || "Untitled project"}
           </div>
+          {job.summary?.trim() && (
+            <div style={{ marginTop: 4, fontSize: "0.85rem", fontStyle: "italic" }}>{job.summary}</div>
+          )}
           <div style={{ marginTop: 3, fontSize: "0.85rem", color: "var(--color-ink-muted)", whiteSpace: "pre-wrap" }}>
             {job.subject?.trim() ? `${job.subject} · ${job.task_brief}` : job.task_brief}
           </div>

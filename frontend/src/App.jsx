@@ -14,6 +14,7 @@ import OutlineSelect from "./pages/OutlineSelect.jsx";
 import JobStatus from "./pages/JobStatus.jsx";
 import Review from "./pages/Review.jsx";
 import Account from "./pages/Account.jsx";
+import AdminUsage from "./pages/AdminUsage.jsx";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -109,6 +110,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <Account />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/usage"
+          element={
+            <ProtectedRoute>
+              <AdminUsage />
             </ProtectedRoute>
           }
         />

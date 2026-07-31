@@ -73,6 +73,12 @@ function lengthOptionsFor(assignmentType) {
 const NUMBER_OF_SOURCES_OPTIONS = ["", "0", "3", "5", "8+"];
 const CITATION_STYLE_OPTIONS = ["", "APA", "MLA", "Chicago", "Harvard", "IEEE"];
 const ACADEMIC_LEVEL_OPTIONS = ["", "High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
+// Matches backend/src/routes/generation.js's ALLOWED_LANGUAGES allowlist —
+// keep the two in sync if this list changes.
+const LANGUAGE_OPTIONS = [
+  "English", "Spanish", "French", "German", "Portuguese", "Italian",
+  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Japanese", "Korean", "Russian",
+];
 const FONT_FAMILY_OPTIONS = ["", "Times New Roman", "Arial", "Calibri", "Georgia", "Cambria"];
 const FONT_SIZE_OPTIONS = ["", "10", "11", "12", "13", "14"];
 const HEADING_FONT_SIZE_OPTIONS = ["", "12", "14", "16", "18", "20", "24"];
@@ -149,6 +155,7 @@ export default function Generate() {
   // AI having to infer them from prose guidelines — a dropdown selection
   // can't be misread the way a PDF can.
   const [academicLevel, setAcademicLevel] = useState("");
+  const [language, setLanguage] = useState("English");
   const [pageLength, setPageLength] = useState("");
   const [citationStyle, setCitationStyle] = useState("");
   const [numberOfSources, setNumberOfSources] = useState("");
@@ -228,6 +235,7 @@ export default function Generate() {
       targetWordCountMax: selectedLength?.wordMax || undefined,
       citationStyle: citationStyle || undefined,
       academicLevel: academicLevel || undefined,
+      language,
       fontFamily: fontFamily || undefined,
       fontSizePt: fontSizePt || undefined,
       headingFontSizePt: headingFontSizePt || undefined,
@@ -275,6 +283,7 @@ export default function Generate() {
         academicLevel: academicLevel || undefined,
         targetWordCountMin: selectedLength?.wordMin || undefined,
         targetWordCountMax: selectedLength?.wordMax || undefined,
+        language,
       });
       // Held until OutlinePlanningScreen finishes its completion animation
       // (see handleOutlineCompleteNavigate) instead of navigating instantly.
@@ -471,6 +480,19 @@ export default function Generate() {
                     ))}
                   </select>
                 </div>
+                <div className="field">
+                  <label>Language</label>
+                  <select className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
+                    {LANGUAGE_OPTIONS.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="two-col">
                 <div className="field">
                   <label>Tone</label>
                   <div className="tone-slider-wrap">

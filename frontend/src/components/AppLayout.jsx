@@ -24,6 +24,12 @@ export default function AppLayout({ children }) {
             <span className="sidebar-dot" />
             New project
           </NavLink>
+          {/* TEMPORARY pre-launch link — remove before launch (see routes/admin.js's
+              ADMIN_EMAILS gate; a 403 for non-admins is expected, not a bug). */}
+          <NavLink to="/admin/usage" className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}>
+            <span className="sidebar-dot" />
+            Usage &amp; cost
+          </NavLink>
         </nav>
 
         <div className="sidebar-bottom">
