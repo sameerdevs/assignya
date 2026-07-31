@@ -1,6 +1,23 @@
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
+import { pool } from "../db/pool.js";
+
+// Real token usage from every provider response, so pricing/word-cap
+// decisions can be based on actual bills instead of estimates. Logging
+// failures are swallowed — a DB hiccup must never break generation.
+async function logTokenUsage({ jobId, action, provider, model, usage }) {
+  if (!usage) return;
+  try {
+    await pool.query(
+      `INSERT INTO token_logs (job_id, action, provider, model, input_tokens, output_tokens, total_tokens)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [jobId || null, action || "unknown", provider, model, usage.input || 0, usage.output || 0, usage.total || 0]
+    );
+  } catch (err) {
+    console.warn(`Failed to log token usage (${provider}/${model}, action=${action}):`, err.message);
+  }
+}
 
 // Draft generation asks for up to ~8-12k output tokens (see
 // generation/generate.js) — a preview-tier model genuinely takes well over
@@ -102,7 +119,7 @@ function extractOpenAICitations(text) {
   return [...new Set(urls)].map((url) => ({ url, title: null }));
 }
 
-async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }) {
+async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }) {
   const openai = getOpenAIClient();
   if (!openai) {
     throw new Error(
@@ -128,13 +145,22 @@ async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningE
   });
 
   const text = response.choices[0]?.message?.content || "";
+  await logTokenUsage({
+    jobId,
+    action,
+    provider: "openai",
+    model,
+    usage: response.usage
+      ? { input: response.usage.prompt_tokens, output: response.usage.completion_tokens, total: response.usage.total_tokens }
+      : null,
+  });
   if (webSearch) {
     return { text, citations: extractOpenAICitations(text) };
   }
   return text;
 }
 
-async function completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }) {
+async function completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }) {
   const gemini = getGeminiClient();
   if (!gemini) {
     throw new Error(
@@ -147,8 +173,13 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
   // reasoning — same intent as reasoning_effort on the OpenAI side. Gemini 3
   // models mandate thinking mode and reject thinkingBudget: 0 outright
   // ("Budget 0 is invalid. This model only works in thinking mode."), so
-  // the disable-thinking path only applies to pre-3.x models.
-  const isGemini3 = model.startsWith("gemini-3");
+  // the disable-thinking path only applies to pre-3.x models. "-latest"
+  // aliases (e.g. gemini-flash-latest) don't literally start with
+  // "gemini-3" but currently resolve server-side to a 3.x-generation model
+  // that mandates thinking too — a real 400 INVALID_ARGUMENT was hit in
+  // production from missing this, since the alias string alone doesn't
+  // reveal which generation it currently points to.
+  const isGemini3 = model.startsWith("gemini-3") || model.endsWith("-latest");
   const lowEffort = (reasoningEffort === "low" || reasoningEffort === "minimal") && !isGemini3;
 
   // Gemini 3 can't turn thinking off, but a small explicit budget keeps it
@@ -195,6 +226,16 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
   );
 
   const text = response.text || "";
+  const usageMeta = response.usageMetadata;
+  await logTokenUsage({
+    jobId,
+    action,
+    provider: "gemini",
+    model,
+    usage: usageMeta
+      ? { input: usageMeta.promptTokenCount, output: usageMeta.candidatesTokenCount, total: usageMeta.totalTokenCount }
+      : null,
+  });
   if (webSearch) {
     // Structural, provider-verified source list — each chunk is a page
     // Gemini actually retrieved, unlike the OpenAI path's text-scraped URLs.
@@ -226,6 +267,10 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
  *   call isn't something either provider's docs confirm works reliably, so
  *   source-gathering and structured content generation are kept as separate
  *   calls rather than combined here.
+ * - `jobId`/`action` are optional labels persisted alongside the provider's
+ *   real token usage (see logTokenUsage above) — `jobId` is null for calls
+ *   that happen before a generation_jobs row exists (style extraction,
+ *   outline options).
  */
 export async function completeText({
   system,
@@ -236,13 +281,15 @@ export async function completeText({
   jsonMode = false,
   schema,
   webSearch = false,
+  jobId = null,
+  action = "unknown",
 }) {
   const model = resolveModel(tier, webSearch);
   const label = `${env.llmProvider} request (${model})`;
   if (env.llmProvider === "gemini") {
     try {
       return await withRetry(
-        () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
+        () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }),
         label
       );
     } catch (err) {
@@ -265,13 +312,15 @@ export async function completeText({
             jsonMode,
             schema,
             webSearch,
+            jobId,
+            action,
           }),
         `${env.llmProvider} request (${env.geminiFallbackModel}, fallback)`
       );
     }
   }
   return withRetry(
-    () => completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch }),
+    () => completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }),
     label
   );
 }

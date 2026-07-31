@@ -13,7 +13,7 @@ function issueToken(userId) {
 
 authRouter.post("/signup", async (req, res, next) => {
   try {
-    const { name, email, password, academicLevel, aboutYou } = req.body;
+    const { name, email, password, academicLevel, aboutYou, newsletterOptIn } = req.body;
 
     if (!name || !email || !password || !academicLevel || !aboutYou) {
       return res.status(400).json({
@@ -37,9 +37,9 @@ authRouter.post("/signup", async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     const userResult = await pool.query(
-      `INSERT INTO users (name, email, password_hash, academic_level)
-       VALUES ($1, $2, $3, $4) RETURNING id, name, email, academic_level, created_at`,
-      [name, email, passwordHash, academicLevel || null]
+      `INSERT INTO users (name, email, password_hash, academic_level, newsletter_opt_in)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, academic_level, created_at, newsletter_opt_in`,
+      [name, email, passwordHash, academicLevel || null, newsletterOptIn === true]
     );
     const user = userResult.rows[0];
 

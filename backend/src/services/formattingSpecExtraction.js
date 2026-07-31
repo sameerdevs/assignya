@@ -70,7 +70,7 @@ function clamp(value, min, max, fallback) {
  * metadata, so this is the only way that information actually reaches the
  * document renderer instead of being prose the renderer never sees.
  */
-export async function extractFormattingSpec(guidelinesText, academicLevel) {
+export async function extractFormattingSpec(guidelinesText, academicLevel, jobId = null) {
   if (!guidelinesText?.trim()) {
     return { ...DEFAULTS };
   }
@@ -82,6 +82,8 @@ export async function extractFormattingSpec(guidelinesText, academicLevel) {
       maxTokens: 600,
       tier: "planning",
       jsonMode: true,
+      jobId,
+      action: "formatting_spec",
     });
 
     const jsonStart = raw.indexOf("{");

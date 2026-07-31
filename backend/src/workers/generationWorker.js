@@ -68,6 +68,7 @@ async function processJob(job) {
     const assignmentType = overrides.assignment_type || null;
     const thesisAngle = overrides.thesis_angle || null;
     const numberOfSources = overrides.number_of_sources || null;
+    const language = overrides.language || null;
     const selectedOutline = overrides.selected_outline || null;
     // Which visual-element types (tables, charts) the student opted into on
     // the Generate form — an empty/absent array means none, never a default
@@ -92,7 +93,7 @@ async function processJob(job) {
     // LLM's reading of free text is a guess.
     let formattingSpec = genJob.formatting_spec;
     if (!formattingSpec) {
-      const extracted = await extractFormattingSpec(genJob.formatting_guidelines, academicLevel);
+      const extracted = await extractFormattingSpec(genJob.formatting_guidelines, academicLevel, jobId);
       formattingSpec = { ...extracted, ...overrides };
       delete formattingSpec.academic_level; // not a formattingSpec field, handled separately above
       delete formattingSpec.selected_outline; // not a formattingSpec field, handled separately above
@@ -106,7 +107,7 @@ async function processJob(job) {
 
     const { wordMin, wordMax } = resolveWordBand(overrides, formattingSpec);
 
-    const { markdown, meta } = await runGenerationPipeline({
+    const { markdown, meta, summary } = await runGenerationPipeline({
       jobId,
       taskBrief: genJob.task_brief,
       subject,
@@ -125,6 +126,7 @@ async function processJob(job) {
       previousDraft,
       visualElements,
       visualElementsMax: formattingSpec?.visual_elements_max ?? visualElementsMax,
+      language,
       onProgress,
     });
 
@@ -138,8 +140,8 @@ async function processJob(job) {
     // generation_meta persists validation/repair history (see pipeline.js)
     // for later tuning and to drive the Review page's manual-review banner.
     await pool.query(
-      `UPDATE generation_jobs SET status = 'awaiting_review', draft_content = $1, generation_meta = $2 WHERE id = $3`,
-      [markdown, JSON.stringify(meta), jobId]
+      `UPDATE generation_jobs SET status = 'awaiting_review', draft_content = $1, generation_meta = $2, summary = $3 WHERE id = $4`,
+      [markdown, JSON.stringify(meta), summary, jobId]
     );
   } catch (err) {
     console.error(`Generation failed for job ${jobId}:`, err);

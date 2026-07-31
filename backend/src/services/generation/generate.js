@@ -146,7 +146,7 @@ This list is a living one and will grow as more of these tics are spotted —
 treat it as a floor, not an exhaustive list: if a phrase reads like a
 generic AI-writing tic even though it isn't listed above, avoid it anyway.`;
 
-function sharedContextBlock({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, toneValue, styleProfile }) {
+function sharedContextBlock({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, toneValue, styleProfile, language }) {
   return `Task description:
 ${taskBrief}
 
@@ -155,7 +155,8 @@ Assignment type: ${assignmentType || "not specified"}
 Thesis / angle: ${thesisAngle || "not specified — choose a reasonable angle yourself"}
 Student's academic level: ${academicLevel || "not specified"}
 Tone: ${toneLabel(toneValue)}
-Student's writing style profile (inform phrasing, never fabricate facts): ${styleDescription(styleProfile)}`;
+Student's writing style profile (inform phrasing, never fabricate facts): ${styleDescription(styleProfile)}
+${language && language !== "English" ? `Output language: write the ENTIRE document — every heading, every sentence — in ${language}, not English. Keep any student-supplied source titles/quotations in their original language if quoting directly, but all original prose must be in ${language}.` : "Output language: English."}`;
 }
 
 function buildSingleCallPrompt(context) {
@@ -197,7 +198,7 @@ ${visualElementsInstruction(visualElements, visualElementsMax)}`;
 // (see llmClient.js's geminiThinkingBudget) — this cap is just a backstop.
 const STRUCTURED_RETRY_ATTEMPTS = 2;
 
-async function requestStructured({ system, prompt, maxTokens }) {
+async function requestStructured({ system, prompt, maxTokens, jobId }) {
   let tokens = maxTokens;
   let lastError;
   for (let attempt = 0; attempt < STRUCTURED_RETRY_ATTEMPTS; attempt++) {
@@ -213,6 +214,8 @@ async function requestStructured({ system, prompt, maxTokens }) {
       tier: "main",
       schema: providerSchema(),
       reasoningEffort: "low",
+      jobId,
+      action: "draft_section",
     });
     // Only strips a fence that wraps the ENTIRE response (some models wrap
     // their whole structured reply in a ```json ... ``` block) — a global
@@ -276,7 +279,7 @@ async function generateSingleCall(context) {
   const prompt = buildSingleCallPrompt(context);
   const targetWordCount = Math.round((context.wordMin + context.wordMax) / 2);
   const maxTokens = Math.min(Math.max(Math.ceil(targetWordCount * 4), 2000), 12000);
-  const parsed = await requestStructured({ system: SYSTEM_PROMPT, prompt, maxTokens });
+  const parsed = await requestStructured({ system: SYSTEM_PROMPT, prompt, maxTokens, jobId: context.jobId });
   return assemble(normalizeSections(parsed.sections), normalizeCitations(parsed.citations));
 }
 
@@ -330,7 +333,7 @@ Only include a citation in this call's citations array if this specific section 
 ${visualElementsInstruction(visualElements, visualElementsMax)}`;
 
     const maxTokens = Math.min(Math.max(Math.ceil(perSectionWords * 4), 1200), 8000);
-    const parsed = await requestStructured({ system: SECTION_SYSTEM_PROMPT, prompt, maxTokens });
+    const parsed = await requestStructured({ system: SECTION_SYSTEM_PROMPT, prompt, maxTokens, jobId: context.jobId });
     const [section] = normalizeSections(parsed.sections);
     if (section) {
       sections.push({ heading: section.heading, content: section.content });
@@ -360,4 +363,40 @@ export async function generate(context) {
     return generateSingleCall(fullContext);
   }
   return generatePerSection(fullContext);
+}
+
+// Only the opening ~1200 words go into the summary prompt — plenty of
+// context for one sentence, and keeps this a cheap, fast call regardless of
+// how long the actual document is (a 5000-word draft shouldn't cost 4x as
+// much to summarize as a 1000-word one).
+const SUMMARY_CONTEXT_CHAR_LIMIT = 6000;
+
+/**
+ * One extra lightweight call (planning tier — cheap, fast) after a draft is
+ * fully assembled, producing a single plain-English sentence describing
+ * what the document is actually about. Shown on the dashboard list and
+ * Review page so a project is recognizable without opening it — never
+ * blocks or fails the generation job itself if it errors (see
+ * pipeline.js's caller).
+ */
+export async function summarizeDraft(draft, { language, jobId } = {}) {
+  const excerpt = draft.sections
+    .map((s) => `${s.heading}\n${s.content}`)
+    .join("\n\n")
+    .slice(0, SUMMARY_CONTEXT_CHAR_LIMIT);
+
+  const summary = await completeText({
+    system:
+      "You summarize academic documents in exactly one sentence, plain and specific " +
+      "(what it's actually about, not generic filler like 'This document discusses...'). " +
+      "Output ONLY the sentence, no quotes, no preamble.",
+    prompt: excerpt,
+    maxTokens: 80,
+    tier: "planning",
+    jobId,
+    action: "summary",
+  });
+
+  const cleaned = summary.trim().replace(/^["']|["']$/g, "");
+  return cleaned || null;
 }

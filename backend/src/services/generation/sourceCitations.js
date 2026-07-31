@@ -55,7 +55,7 @@ function parseSearchResults(text) {
  * is given this pool and told to cite only from it; validate.js checks every
  * citation in the final draft traces back to an entry here.
  */
-export async function sourceCitations({ knownSources, numberOfSources, citationStyle, subject, taskBrief }) {
+export async function sourceCitations({ knownSources, numberOfSources, citationStyle, subject, taskBrief, jobId = null }) {
   const requestedCount = CITATION_COUNT_MAP[numberOfSources] ?? 0;
   const known = parseKnownSources(knownSources);
 
@@ -79,6 +79,8 @@ export async function sourceCitations({ knownSources, numberOfSources, citationS
       maxTokens: 800,
       tier: "planning",
       webSearch: true,
+      jobId,
+      action: "source_citations",
     });
 
     // Prefer the provider's own structural grounding metadata (Gemini) when

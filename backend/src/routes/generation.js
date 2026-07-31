@@ -17,13 +17,20 @@ const TASK_BRIEF_MIN = 100;
 const TASK_BRIEF_MAX = 20000;
 const NUMBER_OF_SOURCES_OPTIONS = new Set(["0", "3", "5", "8+"]);
 const KNOWN_SOURCES_MAX = 5000;
+// Matches Generate.jsx's language dropdown — validated here too since this
+// value goes straight into the drafting prompt (see generate.js), not just
+// display copy.
+const ALLOWED_LANGUAGES = new Set([
+  "English", "Spanish", "French", "German", "Portuguese", "Italian",
+  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Japanese", "Korean", "Russian",
+]);
 
 // List jobs for the dashboard.
 generationRouter.get("/", async (req, res, next) => {
   try {
     const result = await pool.query(
       `SELECT id, title, subject, task_brief, formatting_guidelines, output_format, tone_value,
-              status, reviewed_at, output_file_url, error_message, created_at, completed_at
+              status, reviewed_at, output_file_url, error_message, created_at, completed_at, summary
        FROM generation_jobs WHERE user_id = $1 ORDER BY created_at DESC`,
       [req.userId]
     );
@@ -59,6 +66,7 @@ generationRouter.post("/outline-options", async (req, res, next) => {
       academicLevel,
       targetWordCountMin,
       targetWordCountMax,
+      language,
     } = req.body;
 
     const trimmedBrief = (taskBrief || "").trim();
@@ -83,6 +91,7 @@ generationRouter.post("/outline-options", async (req, res, next) => {
       academicLevel: academicLevel?.trim() || null,
       wordMin,
       wordMax,
+      language: ALLOWED_LANGUAGES.has(language) ? language : "English",
     });
 
     res.json({ outlines, recommendedIndex, recommendedReason });
@@ -130,6 +139,7 @@ generationRouter.post("/", async (req, res, next) => {
       instructorName,
       institutionName,
       department,
+      language,
     } = req.body;
     const format = outputFormat || "docx";
 
@@ -193,6 +203,7 @@ generationRouter.post("/", async (req, res, next) => {
     // Not formattingSpec fields — used directly by the outline/draft steps
     // to steer document structure and vocabulary (see generationWorker.js).
     if (academicLevel?.trim()) manualOverrides.academic_level = academicLevel.trim();
+    if (ALLOWED_LANGUAGES.has(language) && language !== "English") manualOverrides.language = language;
     if (subject?.trim()) manualOverrides.subject = subject.trim();
     if (assignmentType?.trim()) manualOverrides.assignment_type = assignmentType.trim();
     if (thesisAngle?.trim()) manualOverrides.thesis_angle = thesisAngle.trim();

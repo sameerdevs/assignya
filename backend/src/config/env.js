@@ -25,16 +25,18 @@ export const env = {
   openaiSearchModel: process.env.OPENAI_SEARCH_MODEL || "gpt-4o-mini-search-preview",
 
   geminiApiKey: process.env.GEMINI_API_KEY,
-  // "preview" models can have tighter rate limits than stable releases —
-  // fine for comparing output quality, worth revisiting before relying on
-  // it for real traffic.
-  geminiModel: process.env.GEMINI_MODEL || "gemini-3.1-pro-preview",
+  // Flash tier, not the Pro preview model — Pro costs ~40% more per output
+  // token and is noticeably slower, which was directly responsible for a
+  // real 120s request timeout during drafting. Flash is measurably cheaper
+  // and faster while still producing usable long-form drafts (it was
+  // already trusted as the fallback below before this became the default).
+  geminiModel: process.env.GEMINI_MODEL || "gemini-flash-latest",
   geminiPlanningModel: process.env.GEMINI_PLANNING_MODEL || "gemini-3.5-flash",
-  // Preview models get hit hardest by "model overloaded" 503s during demand
-  // spikes. A stable, widely-available model to fall back to (once, after
-  // the primary model's own retries are exhausted) so a capacity blip on
-  // the preview model doesn't fail the whole request — see llmClient.js.
-  geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-latest",
+  // A different, stable model to fall back to (once, after the primary
+  // model's own retries are exhausted) so a capacity blip on the primary
+  // doesn't fail the whole request — see llmClient.js. Must never equal
+  // geminiModel above (llmClient.js skips the fallback attempt if it does).
+  geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash",
 
   libreofficePath: process.env.LIBREOFFICE_PATH || "soffice",
   // Comma-separated list of allowed frontend origins for CORS (e.g. your
@@ -63,4 +65,13 @@ export const env = {
   smtpPass: process.env.SMTP_PASS || null,
   smtpFrom: process.env.SMTP_FROM || null,
   contactEmailTo: process.env.CONTACT_EMAIL_TO || "contact@assignya.com",
+
+  // Comma-separated allowlist of user emails permitted to read the
+  // /api/admin/token-usage endpoint (see routes/admin.js) — business/cost
+  // data, not something every signed-in student should see. Empty means
+  // nobody can access it (fails closed).
+  adminEmails: (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
 };

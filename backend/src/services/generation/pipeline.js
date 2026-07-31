@@ -1,5 +1,5 @@
 import { sourceCitations } from "./sourceCitations.js";
-import { generate } from "./generate.js";
+import { generate, summarizeDraft } from "./generate.js";
 import { validate } from "./validate.js";
 import { repair } from "./repair.js";
 import { renderToMarkdown } from "./render.js";
@@ -47,6 +47,7 @@ export async function runGenerationPipeline({
   previousDraft,
   visualElements,
   visualElementsMax,
+  language,
   // Called at each pipeline stage with (stage, percent) so the caller (the
   // worker) can persist progress for the frontend to poll — purely
   // observational, never affects control flow. Defaults to a no-op so tests
@@ -62,9 +63,11 @@ export async function runGenerationPipeline({
     citationStyle,
     subject,
     taskBrief,
+    jobId,
   });
 
   const context = {
+    jobId,
     taskBrief,
     subject,
     assignmentType,
@@ -80,6 +83,7 @@ export async function runGenerationPipeline({
     previousDraft,
     visualElements,
     visualElementsMax,
+    language,
   };
 
   onProgress("writing_draft", 30);
@@ -109,6 +113,8 @@ export async function runGenerationPipeline({
       wordMax,
       citationStyle,
       selectedOutline,
+      language,
+      jobId,
     });
     result = validate(draft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
     attempts.push({ attemptNumber, failures: result.failures, timestamp: new Date().toISOString() });
@@ -130,8 +136,18 @@ export async function runGenerationPipeline({
   onProgress("finalizing", 95);
   const markdown = renderToMarkdown(best.draft);
 
+  // Best-effort — a summary failure must never fail the whole generation
+  // job over a purely cosmetic dashboard label.
+  let summary = null;
+  try {
+    summary = await summarizeDraft(best.draft, { language, jobId });
+  } catch (err) {
+    console.warn(`[generation ${jobId || "?"}] summary generation failed (non-fatal): ${err.message}`);
+  }
+
   return {
     markdown,
+    summary,
     meta: {
       attempts,
       flaggedForReview,

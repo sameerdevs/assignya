@@ -8,6 +8,8 @@ import { generationRouter } from "./routes/generation.js";
 import { reviewRouter } from "./routes/review.js";
 import { exportRouter } from "./routes/export.js";
 import { contactRouter } from "./routes/contact.js";
+import { adminRouter } from "./routes/admin.js";
+import { newsletterRouter } from "./routes/newsletter.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { preLaunchGate } from "./middleware/preLaunchGate.js";
 import { startGenerationWorker } from "./workers/generationWorker.js";
@@ -31,6 +33,8 @@ app.use("/api/jobs", generationRouter);
 app.use("/api/jobs", reviewRouter); // PATCH/regenerate-section share the /jobs/:id namespace
 app.use("/api/export", exportRouter);
 app.use("/api/contact", contactRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/newsletter", newsletterRouter);
 
 app.use(errorHandler);
 

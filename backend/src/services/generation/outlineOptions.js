@@ -21,7 +21,7 @@ actual topic (e.g. Introduction/Background), not a summary of the document.
 Never use an em dash (—) anywhere in the text — use a comma, colon, or
 parentheses instead.`;
 
-function buildPrompt({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, wordMin, wordMax, template }) {
+function buildPrompt({ taskBrief, subject, assignmentType, thesisAngle, academicLevel, wordMin, wordMax, template, language }) {
   return `Task description:
 ${taskBrief}
 
@@ -30,6 +30,7 @@ Assignment type: ${assignmentType || "not specified"}
 Thesis / angle: ${thesisAngle || "not specified — each outline may take its own angle"}
 Student's academic level: ${academicLevel || "not specified"}
 Target length: ${wordMin}-${wordMax} words.
+${language && language !== "English" ? `Write every heading and description in ${language}, not English — the full document that follows this outline will be written in ${language}.` : ""}
 
 Structure guidance for this assignment type: ${template.promptFragment}
 This document should have roughly ${template.expectedSections.min}-${template.expectedSections.max} top-level sections.`;
@@ -48,6 +49,7 @@ async function requestOutlineOptions(prompt) {
     // produces syntactically invalid JSON even under schema-constrained
     // decoding (a token-budget cutoff still truncates content mid-structure).
     maxTokens: 8000,
+    action: "outline",
     tier: "planning",
     schema: providerSchema(),
   });

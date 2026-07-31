@@ -65,6 +65,9 @@ reviewRouter.post("/:id/regenerate-section", async (req, res, next) => {
         `Section to revise: "${sectionHeading}"\n` +
         `Instruction: ${instruction}`,
       maxTokens: 2000,
+      tier: "main",
+      jobId: job.id,
+      action: "section_rewrite",
     });
 
     // Naive section replace: find the heading line and the next heading of

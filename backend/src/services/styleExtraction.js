@@ -25,6 +25,8 @@ export async function extractStyleAttributes(rawParagraph) {
     system: SYSTEM_PROMPT,
     prompt: rawParagraph,
     maxTokens: 500,
+    tier: "planning",
+    action: "style_extraction",
   });
 
   try {

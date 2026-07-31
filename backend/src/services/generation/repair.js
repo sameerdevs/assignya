@@ -18,7 +18,7 @@ function describeFailure(f) {
   return `- ${f.code}: ${f.message}`;
 }
 
-function buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline }) {
+function buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline, language }) {
   const currentDraftSummary = draft.sections
     .map((s) => `## ${s.heading}\n${s.content}`)
     .join("\n\n");
@@ -27,6 +27,7 @@ function buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, cita
 ${failures.map(describeFailure).join("\n")}
 
 Never use an em dash (—) anywhere in the corrected text — rewrite any as a comma, colon, or parentheses.
+${language && language !== "English" ? `The corrected document must stay entirely in ${language} — do not revert any part of it to English.` : ""}
 
 Target word band: ${wordMin}-${wordMax} words. Current total: ${draft.total_word_count}.
 Citation style: ${citationStyle || "None"}.
@@ -44,8 +45,8 @@ Return the corrected full document.`;
  * rather than asking the model to "try again" blind. Only called for
  * error-severity failures — pipeline.js decides when to stop retrying.
  */
-export async function repair({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline }) {
-  const prompt = buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline });
+export async function repair({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline, language, jobId = null }) {
+  const prompt = buildRepairPrompt({ draft, failures, sourcePool, wordMin, wordMax, citationStyle, selectedOutline, language });
   const maxTokens = Math.min(Math.max(Math.ceil(draft.total_word_count * 4.5), 2000), 14000);
 
   const raw = await completeText({
@@ -55,6 +56,8 @@ export async function repair({ draft, failures, sourcePool, wordMin, wordMax, ci
     tier: "main",
     schema: providerSchema(),
     reasoningEffort: "low",
+    jobId,
+    action: "repair",
   });
 
   const cleaned = raw.replace(/```json|```/g, "");
