@@ -1967,7 +1967,7 @@ input[type="range"] {
    here is explicitly re-set for this dark ground; nothing is left to
    inherit the light-section defaults (which would be unreadable here). */
 .landing-section-about {
-  background: var(--about-violet);
+  background: var(--landing-ink);
 }
 
 .landing-section-about .landing-label {

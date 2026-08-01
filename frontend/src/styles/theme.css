@@ -40,12 +40,6 @@
   --brand-gradient: linear-gradient(100deg, var(--brand-blue), var(--brand-purple));
   --landing-ink: #0a0e1f;
   --landing-ink-soft: #141a33;
-  /* A third, distinct chapter-color for the About section — deep violet,
-     visually different from both the blue-black hero/pricing and the
-     plain white sections, but still clearly part of the same blue→purple
-     brand family. */
-  --about-violet: #271c4d;
-  --about-violet-soft: #352a63;
 
   --radius-sm: 6px;
   --radius-md: 10px;
