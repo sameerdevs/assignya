@@ -502,6 +502,30 @@
   font-weight: 500;
 }
 
+.newsletter-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.newsletter-input {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 0;
+}
+
+.newsletter-error {
+  width: 100%;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--color-status-failed-text);
+}
+
 .error-banner {
   background: var(--color-status-failed-bg);
   color: var(--color-status-failed-text);

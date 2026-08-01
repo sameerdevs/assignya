@@ -32,20 +32,19 @@ export default function NewsletterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>
+    <form onSubmit={handleSubmit} className="newsletter-form">
       <input
-        className="input"
+        className="input newsletter-input"
         type="email"
         placeholder="you@example.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        style={{ maxWidth: 260 }}
         aria-label="Email address"
       />
       <button className="btn btn-primary" type="submit" disabled={status === "submitting"}>
         {status === "submitting" ? "Subscribing..." : "Subscribe"}
       </button>
-      {error && <span style={{ fontSize: "0.8rem", color: "var(--color-status-failed-text)", width: "100%" }}>{error}</span>}
+      {error && <span className="newsletter-error">{error}</span>}
     </form>
   );
 }

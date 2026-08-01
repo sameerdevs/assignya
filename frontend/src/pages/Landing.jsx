@@ -345,7 +345,8 @@ export default function Landing() {
           <span className="landing-label">Newsletter</span>
           <h2 style={{ marginBottom: 8 }}>Stay in the loop</h2>
           <p style={{ marginBottom: 20 }}>
-            Occasional emails about new features and promotions. No spam, unsubscribe anytime.
+            Be the first to know about new features, and get <strong>exclusive discounts and promotions</strong>{" "}
+            sent straight to your inbox. No spam, unsubscribe anytime.
           </p>
           <div style={{ display: "flex", justifyContent: "center" }}>
             <NewsletterForm />
