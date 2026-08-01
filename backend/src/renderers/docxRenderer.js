@@ -223,7 +223,12 @@ export function extractTitle(blocks) {
   const idx = blocks.findIndex((b) => b.type === "heading" && b.level === 1);
   if (idx === -1) return { title: "Academic Draft", blocks };
   const title = blocks[idx].text;
-  const remaining = [...blocks.slice(0, idx), ...blocks.slice(idx + 1)];
+  // Drop everything before the title heading too (not just the heading
+  // itself) — the model sometimes writes a one-line abstract/subtitle
+  // ahead of its own H1, which otherwise survives as a stray first line of
+  // the body, floating above the real first section instead of on the
+  // cover page where a title/subtitle belongs.
+  const remaining = blocks.slice(idx + 1);
   return { title, blocks: remaining };
 }
 
