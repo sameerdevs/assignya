@@ -37,36 +37,30 @@ const ASSIGNMENT_TYPE_OPTIONS = [
   "Other",
 ];
 
-// Length bands are fixed, dropdown-only page ranges (no free-text/custom
-// entry) — this is the actual abuse control against someone requesting a
-// 50-page document, and different assignment types genuinely call for
-// different bands (a Reflection Paper at 10 pages or a Case Study at 1 page
-// are both incoherent outputs, not just unusual requests). Word counts are
-// derived from the range midpoint at this conversion so the backend still
-// gets a concrete target.
+// Same page bands for every assignment type now (previously capped lower
+// for some types, e.g. Essay topped out at 5-7 pages) — a student who
+// genuinely needs a 12-page essay shouldn't be blocked by the type/length
+// pairing. The abuse control against an absurd request (someone typing
+// 10,000 pages) is meant to live in the account's word-balance/package
+// limit at generation time, not in what this dropdown lets you pick — so
+// the sanity caps below (MAX_CUSTOM_PAGES/MAX_CUSTOM_WORDS) are just a
+// last-resort UI-level bound until that limit is actually enforced.
 const WORDS_PER_PAGE = 400;
-const DEFAULT_LENGTH_PAGES = [[1, 2], [3, 5], [5, 7], [7, 10], [10, 12], [12, 15]];
-const LENGTH_PAGES_BY_TYPE = {
-  Essay: [[1, 2], [3, 5], [5, 7]],
-  Report: [[3, 5], [5, 7], [7, 10], [10, 12]],
-  "Case Study": [[3, 5], [5, 7], [7, 10]],
-  "Literature Review": [[5, 7], [7, 10], [10, 12]],
-  "Reflection Paper": [[1, 2], [2, 3]],
-  "Lab Report": [[1, 2], [3, 5], [5, 7]],
-  "Research Proposal": [[3, 5], [7, 10], [10, 12]],
-  "Presentation Outline": [[1, 2], [2, 3]],
-};
+const LENGTH_PAGE_BANDS = [[1, 2], [3, 5], [5, 7], [7, 10], [10, 12], [12, 15]];
+const CUSTOM_PAGES_KEY = "custom";
+const MAX_CUSTOM_PAGES = 60;
+const MAX_CUSTOM_WORDS = 24000;
 
-function lengthOptionsFor(assignmentType) {
-  const ranges = LENGTH_PAGES_BY_TYPE[assignmentType] || DEFAULT_LENGTH_PAGES;
+function lengthOptionsFor() {
   return [
     { key: "", label: "Let AI determine", wordMin: null, wordMax: null },
-    ...ranges.map(([min, max]) => ({
+    ...LENGTH_PAGE_BANDS.map(([min, max]) => ({
       key: `${min}-${max}`,
       label: `${min}-${max} pages`,
       wordMin: Math.round(min * WORDS_PER_PAGE),
       wordMax: Math.round(max * WORDS_PER_PAGE),
     })),
+    { key: CUSTOM_PAGES_KEY, label: "Custom page count...", wordMin: null, wordMax: null },
   ];
 }
 
@@ -164,7 +158,13 @@ export default function Generate() {
   // can't be misread the way a PDF can.
   const [academicLevel, setAcademicLevel] = useState("");
   const [language, setLanguage] = useState("English");
+  // Two mutually exclusive ways to specify length — a page-band dropdown
+  // (with a "Custom" option for an exact page count) or a directly typed
+  // word count. Never both at once (see the radio toggle in the JSX).
+  const [lengthMode, setLengthMode] = useState("pages");
   const [pageLength, setPageLength] = useState("");
+  const [customPageCount, setCustomPageCount] = useState("");
+  const [customWordCount, setCustomWordCount] = useState("");
   const [citationStyle, setCitationStyle] = useState("");
   const [numberOfSources, setNumberOfSources] = useState("");
   const [knownSources, setKnownSources] = useState("");
@@ -201,16 +201,29 @@ export default function Generate() {
     setVisualElements((prev) => (prev.includes(key) ? prev.filter((v) => v !== key) : [...prev, key]));
   };
 
-  const lengthOptions = lengthOptionsFor(assignmentType);
+  const lengthOptions = lengthOptionsFor();
 
   const handleAssignmentTypeChange = (value) => {
     setAssignmentType(value);
-    // The previously selected length band may not exist for the new type
-    // (e.g. switching from Research Proposal's 5000 to Reflection Paper,
-    // which tops out at 750) — reset rather than silently keep an invalid
-    // selection.
-    const stillValid = lengthOptionsFor(value).some((o) => o.key === pageLength);
-    if (!stillValid) setPageLength("");
+  };
+
+  // Single source of truth for the {wordMin, wordMax} the job actually gets,
+  // across whichever of the three length inputs (band, custom pages, custom
+  // words) the student is currently using — every call site below reads
+  // through this instead of re-deriving it from pageLength directly.
+  const getTargetWordRange = () => {
+    if (lengthMode === "words") {
+      const words = Math.min(Math.max(Number(customWordCount) || 0, 0), MAX_CUSTOM_WORDS);
+      return words > 0 ? { wordMin: words, wordMax: words } : { wordMin: null, wordMax: null };
+    }
+    if (pageLength === CUSTOM_PAGES_KEY) {
+      const pages = Math.min(Math.max(Number(customPageCount) || 0, 0), MAX_CUSTOM_PAGES);
+      return pages > 0
+        ? { wordMin: Math.round(pages * WORDS_PER_PAGE), wordMax: Math.round(pages * WORDS_PER_PAGE) }
+        : { wordMin: null, wordMax: null };
+    }
+    const selected = lengthOptions.find((o) => o.key === pageLength);
+    return { wordMin: selected?.wordMin || null, wordMax: selected?.wordMax || null };
   };
 
   const validateBrief = () => {
@@ -228,7 +241,7 @@ export default function Generate() {
       : trimmedBrief;
 
   const buildJobPayload = (trimmedBrief, selectedOutline) => {
-    const selectedLength = lengthOptions.find((o) => o.key === pageLength);
+    const { wordMin, wordMax } = getTargetWordRange();
     return {
       title,
       taskBrief: briefWithInstructions(trimmedBrief),
@@ -240,8 +253,8 @@ export default function Generate() {
       researchMode: researchMode || undefined,
       numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
       knownSources: citationStyle && knownSources.trim() ? knownSources.trim() : undefined,
-      targetWordCountMin: selectedLength?.wordMin || undefined,
-      targetWordCountMax: selectedLength?.wordMax || undefined,
+      targetWordCountMin: wordMin || undefined,
+      targetWordCountMax: wordMax || undefined,
       citationStyle: citationStyle || undefined,
       academicLevel: academicLevel || undefined,
       language,
@@ -280,7 +293,7 @@ export default function Generate() {
     const trimmedBrief = validateBrief();
     if (!trimmedBrief) return;
 
-    const selectedLength = lengthOptions.find((o) => o.key === pageLength);
+    const { wordMin, wordMax } = getTargetWordRange();
     setLoadingOutlines(true);
     setOutlineCompleted(false);
     try {
@@ -290,8 +303,8 @@ export default function Generate() {
         assignmentType: assignmentType || undefined,
         thesisAngle: thesisAngle.trim() || undefined,
         academicLevel: academicLevel || undefined,
-        targetWordCountMin: selectedLength?.wordMin || undefined,
-        targetWordCountMax: selectedLength?.wordMax || undefined,
+        targetWordCountMin: wordMin || undefined,
+        targetWordCountMax: wordMax || undefined,
         language,
       });
       // Held until OutlinePlanningScreen finishes its completion animation
@@ -348,10 +361,10 @@ export default function Generate() {
   };
 
   if (loadingOutlines) {
-    const selectedLength = lengthOptions.find((o) => o.key === pageLength);
+    const { wordMin, wordMax } = getTargetWordRange();
     const outlineFields = {
       assignmentType: assignmentType || "Not specified",
-      wordCount: selectedLength?.wordMin ? `${selectedLength.wordMin}-${selectedLength.wordMax} words` : "Not specified",
+      wordCount: wordMin ? `${wordMin}${wordMax && wordMax !== wordMin ? `-${wordMax}` : ""} words` : "Not specified",
       citationStyle: citationStyle || "Not specified",
       academicLevel: academicLevel || "Not specified",
       topic: thesisAngle.trim() || taskSummary(taskBrief, 60),
@@ -687,14 +700,65 @@ export default function Generate() {
 
                 <div className="field">
                   <label>Target Length</label>
-                  <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
-                    {lengthOptions.map((o) => (
-                      <option key={o.key} value={o.key}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="hint">Options depend on the assignment type selected in step 1.</span>
+                  <div style={{ display: "flex", gap: 20, marginBottom: 8 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: "normal" }}>
+                      <input
+                        type="radio"
+                        name="lengthMode"
+                        checked={lengthMode === "pages"}
+                        onChange={() => setLengthMode("pages")}
+                      />
+                      By page count
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: "normal" }}>
+                      <input
+                        type="radio"
+                        name="lengthMode"
+                        checked={lengthMode === "words"}
+                        onChange={() => setLengthMode("words")}
+                      />
+                      By exact word count
+                    </label>
+                  </div>
+
+                  {lengthMode === "pages" ? (
+                    <>
+                      <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
+                        {lengthOptions.map((o) => (
+                          <option key={o.key} value={o.key}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                      {pageLength === CUSTOM_PAGES_KEY && (
+                        <input
+                          className="input"
+                          type="number"
+                          min={1}
+                          max={MAX_CUSTOM_PAGES}
+                          placeholder={`e.g. 20 (up to ${MAX_CUSTOM_PAGES})`}
+                          value={customPageCount}
+                          onChange={(e) => setCustomPageCount(e.target.value)}
+                          style={{ marginTop: 8 }}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      max={MAX_CUSTOM_WORDS}
+                      placeholder={`e.g. 2500 (up to ${MAX_CUSTOM_WORDS.toLocaleString()})`}
+                      value={customWordCount}
+                      onChange={(e) => setCustomWordCount(e.target.value)}
+                    />
+                  )}
+                  <span className="hint">
+                    {lengthMode === "pages"
+                      ? "Pick a range, or choose Custom to enter an exact page count."
+                      : "Type the exact word count you need instead of picking a page range."}
+                  </span>
                 </div>
 
                 <div className="field">
