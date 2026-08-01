@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { theme } = useTheme();
+  const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -30,7 +33,7 @@ export default function Login() {
       <ThemeToggle className="auth-theme-toggle" />
       <div className="card auth-card">
         <Link to="/" className="auth-logo-link">
-          <img src="/assignya-wordmark.png" alt="Assignya" className="auth-logo-img" />
+          <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
         </Link>
         <div className="auth-header">
           <h1>Welcome back</h1>
