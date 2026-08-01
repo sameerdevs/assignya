@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext.jsx";
-import ThemeToggle from "./ThemeToggle.jsx";
 
 // An in-page-section link (About, How it works, Pricing) that actually
 // works from anywhere: a plain same-page anchor click when already on the
@@ -73,7 +72,6 @@ export default function PublicLayout({ children }) {
         </div>
 
         <div className="public-nav-actions">
-          <ThemeToggle />
           <Link to="/login" className="nav-link">
             Log in
           </Link>

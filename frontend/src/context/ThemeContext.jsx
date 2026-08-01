@@ -6,7 +6,9 @@ const ThemeContext = createContext(null);
 function getInitialTheme() {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored === "light" || stored === "dark") return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  // Default to light regardless of OS preference — dark mode is opt-in via
+  // the toggle (Login/Signup, Account settings), not auto-detected.
+  return "light";
 }
 
 export function ThemeProvider({ children }) {
