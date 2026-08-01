@@ -361,13 +361,17 @@ export async function renderDocx({
   const bodyChildrenPerBlock = await Promise.all(
     blocks.map(async (block, idx) => {
       if (block.type === "heading") {
+        // References always starts its own page (see render.js — it's
+        // always appended as a single "## References" heading), regardless
+        // of how the preceding section happens to fall on the page.
+        const isReferences = block.text?.trim() === "References";
         return new Paragraph({
           heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
           children: [
             new Bookmark({ id: headingBookmarkId(idx), children: inlineRunsToTextRuns(block.text) }),
           ],
           spacing: { line: lineSpacing },
-          pageBreakBefore: idx === 0,
+          pageBreakBefore: idx === 0 || isReferences,
         });
       }
       if (block.type === "list") {
