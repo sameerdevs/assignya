@@ -21,7 +21,9 @@ function getTransporter() {
 // Best-effort — a failed send should never take down the caller (e.g. the
 // contact form still saves to the DB either way, see routes/contact.js).
 // Returns whether it actually sent, so callers can log/surface accordingly.
-export async function sendMail({ subject, text, replyTo }) {
+// `to` defaults to the contact inbox (the only recipient this was originally
+// built for); callers emailing an actual user (e.g. password reset) pass it.
+export async function sendMail({ subject, text, replyTo, to }) {
   const t = getTransporter();
   if (!t) {
     console.warn("sendMail: SMTP not configured (SMTP_HOST/SMTP_USER/SMTP_PASS unset) — skipping send.");
@@ -30,7 +32,7 @@ export async function sendMail({ subject, text, replyTo }) {
   try {
     await t.sendMail({
       from: env.smtpFrom || env.smtpUser,
-      to: env.contactEmailTo,
+      to: to || env.contactEmailTo,
       replyTo,
       subject,
       text,

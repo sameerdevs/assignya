@@ -45,6 +45,13 @@ export const env = {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
+  // Base URL used to build links that get emailed out (password reset).
+  // Falls back to the first allowed frontend origin, then localhost for dev.
+  appUrl: (
+    process.env.APP_URL ||
+    (process.env.FRONTEND_URL || "").split(",")[0] ||
+    "http://localhost:5173"
+  ).trim(),
   // When true, the API process also drains the generation queue in-process
   // instead of relying on a separate worker service. Used on hosts (e.g.
   // Render's free tier) that don't support a standalone background worker.

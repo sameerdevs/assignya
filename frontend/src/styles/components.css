@@ -463,6 +463,45 @@
   line-height: 1.5;
 }
 
+.password-field-wrapper {
+  position: relative;
+}
+
+.password-field-wrapper .input {
+  padding-right: 42px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  color: var(--color-ink);
+}
+
+.field-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.forgot-password-link {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
 .error-banner {
   background: var(--color-status-failed-bg);
   color: var(--color-status-failed-text);
@@ -481,6 +520,16 @@
   padding: 10px 14px;
   font-size: 0.85rem;
   margin-bottom: 16px;
+}
+
+.success-banner {
+  background: var(--color-status-done-bg);
+  color: var(--color-status-done-text);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
+  line-height: 1.5;
 }
 
 /* Status badges */

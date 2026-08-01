@@ -53,6 +53,8 @@ async function request(path, { method = "GET", body, isForm = false } = {}) {
 export const api = {
   signup: (payload) => request("/auth/signup", { method: "POST", body: payload }),
   login: (payload) => request("/auth/login", { method: "POST", body: payload }),
+  requestPasswordReset: (email) => request("/auth/forgot-password", { method: "POST", body: { email } }),
+  resetPassword: (payload) => request("/auth/reset-password", { method: "POST", body: payload }),
 
   me: () => request("/account/me"),
   updateMe: (payload) => request("/account/me", { method: "PUT", body: payload }),

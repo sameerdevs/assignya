@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
+import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 
@@ -19,6 +20,7 @@ export default function Signup() {
     aboutYou: "",
     newsletterOptIn: false,
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -90,14 +92,24 @@ export default function Signup() {
 
           <div className="field">
             <label>Password <span className="required-asterisk">*</span></label>
-            <input
-              className="input"
-              type="password"
-              required
-              minLength={8}
-              value={form.password}
-              onChange={update("password")}
-            />
+            <div className="password-field-wrapper">
+              <input
+                className="input"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                value={form.password}
+                onChange={update("password")}
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+              </button>
+            </div>
             <span className="hint">At least 8 characters.</span>
           </div>
 
