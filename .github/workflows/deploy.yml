@@ -1,0 +1,43 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  deploy-frontend:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_oHhnDXgOKLS6EABzB5QkiK6t
+      VERCEL_PROJECT_ID: prj_fwCtCjHA0gLjRhYPGNyJAXGN3dZn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - working-directory: frontend
+        run: |
+          npx vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx vercel build --prod --token="$VERCEL_TOKEN"
+          npx vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  deploy-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Render deploy key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.RENDER_SSH_KEY }}" > ~/.ssh/render_deploy_key
+          chmod 600 ~/.ssh/render_deploy_key
+          ssh-keyscan -H ssh.oregon.render.com >> ~/.ssh/known_hosts
+      - name: Push to Render
+        run: |
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/render_deploy_key
+          git remote add render srv-d9ikjdnavr4c73b13rh0@ssh.oregon.render.com
+          git push render HEAD:main --force
