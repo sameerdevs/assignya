@@ -37,7 +37,19 @@ function SectionLink({ id, children }) {
 export default function PublicLayout({ children }) {
   const location = useLocation();
   const { theme } = useTheme();
-  const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
+
+  // The public marketing site is locked to light, regardless of whatever
+  // theme is stored for the actual app (Login/Account/Dashboard) — it's not
+  // just "the default", there's no toggle here at all to switch back. Force
+  // the shared <html data-theme> attribute to "light" while any public page
+  // is mounted, and put back the real app theme on unmount so Login/Account
+  // etc. still render correctly.
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", "light");
+    return () => {
+      document.documentElement.setAttribute("data-theme", theme);
+    };
+  }, [theme]);
 
   // Landing on "/#about" etc. directly (or arriving via SectionLink's
   // navigate) needs to scroll to that section once the page has actually
@@ -58,7 +70,7 @@ export default function PublicLayout({ children }) {
     <div className="public-shell">
       <div className="public-topbar">
         <Link to="/" className="brand" style={{ textDecoration: "none" }}>
-          <img src={wordmarkSrc} alt="Assignya" className="brand-wordmark-img" />
+          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" />
         </Link>
 
         <div className="public-nav-center">
