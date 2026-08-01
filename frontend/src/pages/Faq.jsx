@@ -54,7 +54,7 @@ export default function Faq() {
       <div className="page">
         <div className="page-header">
           <div>
-            <h1>Frequently asked questions</h1>
+            <h1>Frequently Asked Questions</h1>
             <p>Everything students usually ask before and after signing up.</p>
           </div>
         </div>

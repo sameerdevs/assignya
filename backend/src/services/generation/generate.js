@@ -380,10 +380,14 @@ const SUMMARY_CONTEXT_CHAR_LIMIT = 6000;
  * pipeline.js's caller).
  */
 export async function summarizeDraft(draft, { language, jobId } = {}) {
-  const excerpt = draft.sections
-    .map((s) => `${s.heading}\n${s.content}`)
-    .join("\n\n")
-    .slice(0, SUMMARY_CONTEXT_CHAR_LIMIT);
+  // Accepts either the structured draft (pipeline.js, before markdown
+  // rendering) or an already-rendered markdown string (generation.js's
+  // lazy backfill for jobs that predate this feature).
+  const excerpt = (
+    typeof draft === "string"
+      ? draft
+      : draft.sections.map((s) => `${s.heading}\n${s.content}`).join("\n\n")
+  ).slice(0, SUMMARY_CONTEXT_CHAR_LIMIT);
 
   const summary = await completeText({
     system:
@@ -392,6 +396,12 @@ export async function summarizeDraft(draft, { language, jobId } = {}) {
       "Output ONLY the sentence, no quotes, no preamble.",
     prompt: excerpt,
     maxTokens: 80,
+    // This is a single throwaway sentence — no multi-step reasoning needed.
+    // Without this, Gemini 3/latest models (which can't disable thinking)
+    // burn most or all of the 80-token budget on hidden reasoning before
+    // writing anything visible, truncating the summary mid-word (see the
+    // thinking-budget writeup in llmClient.js's completeWithGemini).
+    reasoningEffort: "low",
     tier: "planning",
     jobId,
     action: "summary",

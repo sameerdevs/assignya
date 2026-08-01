@@ -22,52 +22,52 @@ import {
 const STEPS = [
   {
     icon: EditIcon,
-    title: "Describe your assignment",
-    body: "Paste the brief, pick your subject and assignment type, and set formatting preferences — citation style, length, font, and more.",
+    title: "Describe Your Assignment",
+    body: "Paste the task requirements, pick your subject and assignment type, and set formatting preferences: citation style, length, font, and more.",
   },
   {
     icon: CompassIcon,
-    title: "Pick a structure",
-    body: "We propose three outline options first. Choose the one closest to what you want before any prose gets written.",
+    title: "Pick a Structure",
+    body: "We propose three outline options first. Choose the one closest to what you want before any writing gets done.",
   },
   {
     icon: DocumentPenIcon,
-    title: "Review and export",
+    title: "Review and Export",
     body: "Get a full first draft matched to your writing style. Edit it, ask for section rewrites, then export to Word or PDF.",
   },
 ];
 
 const PILLARS = [
-  { icon: TargetIcon, title: "Built for real deadlines", body: "Designed around the actual crunch of a due date, not a hypothetical writing workflow." },
-  { icon: ShieldIcon, title: "Transparent by default", body: "Every export carries a built-in AI-disclosure marker. Nothing pretends to be unaided work." },
-  { icon: UsersIcon, title: "Reviewed by you, always", body: "A draft only ever ships after you've read, edited, and approved it — never a one-click submission." },
-  { icon: GraduationCapIcon, title: "A drafting aid, not a shortcut", body: "The goal is a stronger starting point for your own work, not a replacement for it." },
+  { icon: TargetIcon, title: "Built for Real Deadlines", body: "When time is running out, Assignya delivers a polished first draft in minutes, not hours." },
+  { icon: ShieldIcon, title: "Smart Source Integration", body: "Relevant academic sources are incorporated into your draft, complete with properly formatted citations." },
+  { icon: UsersIcon, title: "You're Always in Control", body: "Review, edit, and approve every draft before exporting. Nothing is final until you say it is." },
+  { icon: GraduationCapIcon, title: "Understands Your Requirements", body: "Every draft is generated around your assignment instructions, formatting requirements, and expectations." },
 ];
 
 const BENEFITS = [
   {
-    title: "Save hours under deadline pressure",
-    body: "No more staring at a blank page — get a structured, formatted first draft in minutes, not hours.",
+    title: "Save Hours, Not Minutes",
+    body: "Go from assignment brief to a polished first draft in minutes, even when the deadline is close.",
   },
   {
-    title: "Sounds like you, not a bot",
-    body: "Every draft is matched to your own sentence length, vocabulary, and tone from a writing sample you provide.",
+    title: "Sounds Like You",
+    body: "Every draft reflects your writing style, vocabulary, and tone for a natural result.",
   },
   {
-    title: "Structure before you commit",
-    body: "Approve one of three outlines before any prose is written, so a wrong direction costs nothing.",
+    title: "Understands Your Requirements",
+    body: "Your assignment instructions guide every section, structure, and formatting decision.",
   },
   {
-    title: "Real, verifiable citations",
-    body: "Every source is traced back to something real — fabricated references are never included by design.",
+    title: "Ready to Submit",
+    body: "Generate polished drafts that are ready for your final review instead of starting from scratch.",
   },
   {
-    title: "Transparent by default",
-    body: "Every export carries a built-in AI-disclosure marker, consistent with EU AI Act Article 50(2) requirements.",
+    title: "Real Citations Only",
+    body: "Every source is traceable, properly cited, and included where it belongs.",
   },
   {
-    title: "Export-ready formatting",
-    body: "Word or PDF, already set to your font, spacing, margins, and citation style — no cleanup needed.",
+    title: "Export-Ready Formatting",
+    body: "Word or PDF, already set to your font, spacing, margins, and citation style, no cleanup needed.",
   },
 ];
 
@@ -96,9 +96,9 @@ const PRICING_TIERS = [
 ];
 
 const CONTACT_BENEFITS = [
-  { icon: ClockIcon, title: "Fast response", body: "We typically reply within 24 hours, often sooner." },
-  { icon: UsersIcon, title: "A real person replies", body: "No bots — your message goes straight to our team." },
-  { icon: ShieldIcon, title: "Prefer email?", body: "Reach us directly at info@assignya.com any time." },
+  { icon: ClockIcon, title: "Quick Responses", body: "Most emails receive a reply within one business day." },
+  { icon: UsersIcon, title: "Talk to the Team", body: "Every message is read by someone from the Assignya team." },
+  { icon: ShieldIcon, title: "Email Us Directly", body: "Reach us anytime at info@assignya.com." },
 ];
 
 // A short decorative rule between major sections — explicit visual
@@ -122,22 +122,27 @@ export default function Landing() {
         <div className="landing-hero-grid">
           <div>
             <span className="landing-eyebrow">
-              <SparkleIcon /> AI-assisted academic drafting
+              <SparkleIcon />
+              <span className="landing-eyebrow-text">Turn deadlines into done.</span>
             </span>
             <h1>
               A first draft that already sounds like <em>you</em> wrote it.
             </h1>
             <p className="landing-hero-lede">
               Assignya turns your assignment brief into a structured, formatted first draft in
-              minutes &mdash; matched to your own writing style, built from an outline you
+              minutes, matched to your own writing style, built from an outline you
               approve, and always reviewed by you before anything gets exported.
+            </p>
+            <p className="landing-hero-deadline-note">
+              <span className="landing-hero-deadline-note-icon">&#9203;</span> Your deadline
+              won&rsquo;t wait. Neither does Assignya.
             </p>
             <div className="landing-hero-actions">
               <Link to="/signup" className="btn btn-primary btn-lg">
-                Get started
+                Get Started
               </Link>
               <a href="#how-it-works" className="btn btn-ghost btn-lg">
-                See how it works
+                See How It Works
               </a>
             </div>
           </div>
@@ -159,10 +164,10 @@ export default function Landing() {
               <div className="hero-mockup-line" style={{ width: "80%" }} />
             </div>
             <span className="hero-mockup-badge hero-mockup-badge-check">
-              <CheckIcon /> Draft ready
+              <CheckIcon /> Draft Ready
             </span>
             <span className="hero-mockup-badge hero-mockup-badge-ai">
-              <SparkleIcon /> Matched to your style
+              <SparkleIcon /> Matched to Your Style
             </span>
           </div>
         </div>
@@ -172,7 +177,7 @@ export default function Landing() {
 
       <section className="landing-section" id="how-it-works">
         <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">How it works</span>
+          <span className="landing-label">How It Works</span>
           <h2>Three steps, always with you in control.</h2>
         </Reveal>
         <div className="landing-section-inner">
@@ -206,20 +211,13 @@ export default function Landing() {
             <span className="landing-label">
               <GraduationCapIcon width={16} height={16} /> About Assignya
             </span>
-            <h2 style={{ textAlign: "left" }}>Not a shortcut. A starting point.</h2>
+            <h2 style={{ textAlign: "left" }}>Built for deadlines. Designed for students.</h2>
             <div className="landing-about-copy">
               <p>
-                Assignya exists because the hardest part of most assignments isn't the thinking
-                &mdash; it's turning that thinking into a structured first draft under deadline
-                pressure. A blank page is the biggest obstacle between a student and a good grade,
-                more often than the actual material is.
-              </p>
-              <p>
-                So we built a tool that does the part machines are actually good at &mdash;
-                turning a brief and an approved outline into a well-formatted, style-matched
-                draft &mdash; and leaves the part that matters most, judgment, editing, and final
-                responsibility, with the student. Every draft is a starting point you review and
-                make your own, not a finished submission.
+                Assignya produces a polished, structured first draft that's designed to be
+                submission-ready after your review. Instead of spending hours researching,
+                structuring, formatting, and writing, you'll have a professionally organized draft
+                in minutes.
               </p>
             </div>
           </Reveal>
@@ -241,8 +239,8 @@ export default function Landing() {
 
       <section className="landing-section">
         <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">Why students choose Assignya</span>
-          <h2>6 benefits for students using Assignya</h2>
+          <span className="landing-label">Benefits</span>
+          <h2>Why Students Choose Assignya</h2>
         </Reveal>
         <div className="landing-section-inner">
           <div className="landing-benefits">
@@ -260,8 +258,8 @@ export default function Landing() {
 
       <section className="landing-section">
         <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">Student stories</span>
-          <h2>What students are saying</h2>
+          <span className="landing-label">Student Stories</span>
+          <h2>What Students Are Saying</h2>
         </Reveal>
         <Reveal as="div" delay={100} className="landing-section-inner">
           <Testimonials />
@@ -273,8 +271,8 @@ export default function Landing() {
       <section className="landing-section landing-section-dark" id="pricing">
         <Reveal as="div" className="landing-section-inner centered">
           <span className="landing-label">Pricing</span>
-          <h2>Simple pricing, coming soon.</h2>
-          <p className="landing-section-lede">Final pricing is being finalized &mdash; here's the shape of it.</p>
+          <h2>Simple Pricing, Coming Soon.</h2>
+          <p className="landing-section-lede">Final pricing is being finalized. Here's the shape of it.</p>
         </Reveal>
         <Reveal as="div" delay={100} className="landing-section-inner">
           <div className="landing-pricing">
@@ -283,7 +281,7 @@ export default function Landing() {
                 key={tier.name}
                 className={`card card-padded landing-pricing-card ${tier.highlighted ? "highlighted" : ""}`}
               >
-                {tier.highlighted && <span className="landing-pricing-badge">Most popular</span>}
+                {tier.highlighted && <span className="landing-pricing-badge">Most Popular</span>}
                 <h3>{tier.name}</h3>
                 <p className="landing-pricing-tagline">{tier.tagline}</p>
                 <div className="landing-pricing-price">{tier.price}</div>
@@ -293,7 +291,7 @@ export default function Landing() {
                   ))}
                 </ul>
                 <Link to="/signup" className={`btn ${tier.highlighted ? "btn-primary" : "btn-ghost"} btn-block`}>
-                  Sign up
+                  Sign Up
                 </Link>
               </div>
             ))}
@@ -307,9 +305,10 @@ export default function Landing() {
         <div className="landing-section-inner landing-contact-grid">
           <Reveal as="div" className="landing-contact-info">
             <span className="landing-label">Contact</span>
-            <h2 style={{ textAlign: "left" }}>Get in touch</h2>
+            <h2 style={{ textAlign: "left" }}>We Are Here to Help</h2>
             <p className="landing-contact-lede">
-              Questions, feedback, or something broken? Send us a message and we&rsquo;ll get back to you.
+              Have a question, found a bug, or need help? Send us a message and we&rsquo;ll get back to
+              you.
             </p>
             <div className="landing-contact-benefits">
               {CONTACT_BENEFITS.map((b) => (
@@ -335,7 +334,7 @@ export default function Landing() {
         <Reveal as="div" className="landing-cta-inner">
           <h2>Ready to start your next draft?</h2>
           <Link to="/signup" className="btn btn-primary btn-lg">
-            Create your account
+            Create Your Account
           </Link>
         </Reveal>
       </section>
@@ -343,7 +342,7 @@ export default function Landing() {
       <section className="landing-section">
         <Reveal as="div" className="landing-section-inner" style={{ textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
           <span className="landing-label">Newsletter</span>
-          <h2 style={{ marginBottom: 8 }}>Stay in the loop</h2>
+          <h2 style={{ marginBottom: 8 }}>Stay in the Loop</h2>
           <p style={{ marginBottom: 20 }}>
             Be the first to know about new features, and get <strong>exclusive discounts and promotions</strong>{" "}
             sent straight to your inbox. No spam, unsubscribe anytime.

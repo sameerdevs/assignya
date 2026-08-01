@@ -93,7 +93,7 @@ export default function JobStatus() {
               {retrying ? "Retrying..." : "Retry"}
             </button>
             <Link to="/generate" className="btn btn-secondary">
-              Start a new project
+              Start a New Project
             </Link>
           </div>
         </div>

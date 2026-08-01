@@ -55,7 +55,7 @@ export default function Signup() {
           <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
         </Link>
         <div className="auth-header">
-          <h1>Create your account</h1>
+          <h1>Create Your Account</h1>
         </div>
 
         {error && <div className="error-banner">{error}</div>}
@@ -63,11 +63,11 @@ export default function Signup() {
         <form onSubmit={handleSubmit}>
           <div className="two-col">
             <div className="field">
-              <label>Full name <span className="required-asterisk">*</span></label>
+              <label>Full Name <span className="required-asterisk">*</span></label>
               <input className="input" required value={form.name} onChange={update("name")} />
             </div>
             <div className="field">
-              <label>Academic level <span className="required-asterisk">*</span></label>
+              <label>Academic Level <span className="required-asterisk">*</span></label>
               <select className="select" required value={form.academicLevel} onChange={update("academicLevel")}>
                 <option value="">Select</option>
                 {ACADEMIC_LEVELS.map((level) => (
@@ -115,7 +115,7 @@ export default function Signup() {
 
           <div className="field">
             <label>
-              Tell us about your writing (150-2000 characters) <span className="required-asterisk">*</span>
+              Tell Us About Your Writing (150-2000 characters) <span className="required-asterisk">*</span>
             </label>
             <textarea
               className="textarea"
@@ -168,12 +168,12 @@ export default function Signup() {
           </label>
 
           <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
-            {submitting ? "Creating account..." : "Create account"}
+            {submitting ? "Creating account..." : "Create Account"}
           </button>
         </form>
 
         <p style={{ textAlign: "center", marginTop: 18, fontSize: "0.85rem" }}>
-          Already have an account? <Link to="/login">Sign in</Link>
+          Already have an account? <Link to="/login">Sign In</Link>
         </p>
       </div>
     </div>

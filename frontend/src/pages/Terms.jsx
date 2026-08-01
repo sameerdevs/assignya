@@ -43,8 +43,8 @@ export default function Terms() {
 
           <h2>3. Payment and billing</h2>
           <p>
-            [Pricing model and billing terms &mdash; one-time payment, subscription renewal terms,
-            and refund policy &mdash; to be finalized here once pricing is set. Payments are
+            [Pricing model and billing terms (one-time payment, subscription renewal terms,
+            and refund policy) to be finalized here once pricing is set. Payments are
             processed by Stripe; we do not store your full card details.]
           </p>
 
@@ -79,7 +79,7 @@ export default function Terms() {
           <p>
             The Service is provided "as is." We do not guarantee that generated content will be
             factually accurate, free of errors, or suitable for any specific purpose. AI-generated
-            text can be wrong or fabricate sources &mdash; always verify citations independently.
+            text can be wrong or fabricate sources. Always verify citations independently.
           </p>
 
           <h2>8. Limitation of liability</h2>

@@ -80,7 +80,7 @@ function CompareModal({ outlines, recommendedIndex, onClose }) {
     <div className="outline-compare-overlay" onClick={onClose}>
       <div className="outline-compare-modal" onClick={(e) => e.stopPropagation()}>
         <div className="outline-compare-header">
-          <h3>Compare all outlines</h3>
+          <h3>Compare All Outlines</h3>
           <button className="outline-compare-close" onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -149,9 +149,9 @@ export default function OutlineSelect() {
       <AppLayout>
         <div className="page">
           <div className="card card-padded">
-            <p>No outline options to show — start a new project first.</p>
+            <p>No outline options to show. Start a new project first.</p>
             <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => navigate("/generate")}>
-              Back to New project
+              Back to New Project
             </button>
           </div>
         </div>
@@ -205,7 +205,7 @@ export default function OutlineSelect() {
           </p>
           <button type="button" className="outline-compare-trigger" onClick={() => setShowCompare(true)}>
             <LayersIcon width={16} height={16} />
-            Compare all outlines
+            Compare All Outlines
           </button>
         </div>
 
@@ -232,7 +232,7 @@ export default function OutlineSelect() {
 
         <div className="outline-skip-wrap">
           <button type="button" className="outline-skip-link" onClick={handleSkip} disabled={submitting}>
-            Skip outline selection
+            Skip Outline Selection
             <span>Generate a draft automatically →</span>
           </button>
         </div>

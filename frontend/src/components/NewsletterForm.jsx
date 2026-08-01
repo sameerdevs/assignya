@@ -28,7 +28,7 @@ export default function NewsletterForm() {
   };
 
   if (status === "done") {
-    return <p style={{ fontSize: "0.9rem" }}>You&rsquo;re subscribed — thanks for joining.</p>;
+    return <p style={{ fontSize: "0.9rem" }}>You&rsquo;re subscribed, thanks for joining.</p>;
   }
 
   return (

@@ -47,11 +47,11 @@ export default function ResetPassword() {
             <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
           </Link>
           <div className="auth-header">
-            <h1>Invalid reset link</h1>
+            <h1>Invalid Reset Link</h1>
             <p>This password reset link is missing required information.</p>
           </div>
           <p style={{ textAlign: "center", marginTop: 18, fontSize: "0.85rem" }}>
-            <Link to="/forgot-password">Request a new link</Link>
+            <Link to="/forgot-password">Request a New Link</Link>
           </p>
         </div>
       </div>
@@ -66,7 +66,7 @@ export default function ResetPassword() {
           <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
         </Link>
         <div className="auth-header">
-          <h1>Choose a new password</h1>
+          <h1>Choose a New Password</h1>
           <p>Resetting the password for {email}.</p>
         </div>
 
@@ -76,13 +76,13 @@ export default function ResetPassword() {
           <>
             <div className="success-banner">Your password has been updated.</div>
             <button className="btn btn-primary btn-block" onClick={() => navigate("/login")}>
-              Go to sign in
+              Go to Sign In
             </button>
           </>
         ) : (
           <form onSubmit={handleSubmit}>
             <div className="field">
-              <label>New password</label>
+              <label>New Password</label>
               <div className="password-field-wrapper">
                 <input
                   className="input"
@@ -104,7 +104,7 @@ export default function ResetPassword() {
               <span className="hint">At least 8 characters.</span>
             </div>
             <div className="field">
-              <label>Confirm new password</label>
+              <label>Confirm New Password</label>
               <input
                 className="input"
                 type={showPassword ? "text" : "password"}
@@ -115,7 +115,7 @@ export default function ResetPassword() {
               />
             </div>
             <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
-              {submitting ? "Updating..." : "Update password"}
+              {submitting ? "Updating..." : "Update Password"}
             </button>
           </form>
         )}

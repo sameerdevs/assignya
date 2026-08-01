@@ -68,6 +68,9 @@ async function processJob(job) {
     const assignmentType = overrides.assignment_type || null;
     const thesisAngle = overrides.thesis_angle || null;
     const numberOfSources = overrides.number_of_sources || null;
+    // Defaults to true (search allowed) for jobs created before this
+    // toggle existed — matches the app's prior, only behavior.
+    const allowSearch = overrides.research_mode !== "instructions";
     const language = overrides.language || null;
     const selectedOutline = overrides.selected_outline || null;
     // Which visual-element types (tables, charts) the student opted into on
@@ -121,6 +124,7 @@ async function processJob(job) {
       citationStyle: formattingSpec?.citation_style,
       numberOfSources,
       knownSources: genJob.known_sources,
+      allowSearch,
       selectedOutline,
       sectionInstruction,
       previousDraft,

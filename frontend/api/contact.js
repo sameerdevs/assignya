@@ -3,10 +3,13 @@ import nodemailer from "nodemailer";
 const NAME_MAX = 120;
 const EMAIL_MAX = 200;
 const PHONE_MAX = 30;
+const SUBJECT_MAX = 150;
 const MESSAGE_MIN = 10;
 const MESSAGE_MAX = 4000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[+\d][\d\s()-]{5,29}$/;
+const ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024;
+const DATA_URL_PATTERN = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/;
 
 // Mirrors the grouped options in src/components/ContactForm.jsx — kept as a
 // flat list here since validation only needs membership, not group labels.
@@ -24,7 +27,7 @@ const CONTACT_TOPICS = [
   "Document failed to export",
   "Formatting incorrect in exported file",
   "Can't download my file",
-  "Other — describe below",
+  "Other: describe below",
 ];
 
 let transporter = null;
@@ -51,11 +54,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed." });
   }
 
-  const { name, email, phone, topic, message } = req.body || {};
+  const { name, email, phone, topic, subject, message, attachment } = req.body || {};
   const trimmedName = (name || "").trim();
   const trimmedEmail = (email || "").trim();
   const trimmedPhone = (phone || "").trim();
   const trimmedTopic = (topic || "").trim();
+  const trimmedSubject = (subject || "").trim();
   const trimmedMessage = (message || "").trim();
 
   if (!trimmedName || trimmedName.length > NAME_MAX) {
@@ -70,10 +74,33 @@ export default async function handler(req, res) {
   if (!CONTACT_TOPICS.includes(trimmedTopic)) {
     return res.status(400).json({ error: "Please select a topic." });
   }
+  if (!trimmedSubject || trimmedSubject.length > SUBJECT_MAX) {
+    return res.status(400).json({ error: `Subject is required and must be under ${SUBJECT_MAX} characters.` });
+  }
   if (trimmedMessage.length < MESSAGE_MIN || trimmedMessage.length > MESSAGE_MAX) {
     return res
       .status(400)
       .json({ error: `Message must be between ${MESSAGE_MIN} and ${MESSAGE_MAX} characters.` });
+  }
+
+  let attachmentPart = null;
+  if (attachment) {
+    const match = DATA_URL_PATTERN.exec(attachment.dataUrl || "");
+    if (!match) {
+      return res.status(400).json({ error: "Attachment must be a valid image." });
+    }
+    const [, mimeType, base64Data] = match;
+    // Base64 payload size ≈ 3/4 of its string length — reject before ever
+    // buffering the full decoded bytes.
+    if (base64Data.length * 0.75 > ATTACHMENT_MAX_BYTES) {
+      return res.status(400).json({ error: "Attachment must be under 3MB." });
+    }
+    attachmentPart = {
+      filename: (attachment.name || "attachment").slice(0, 200),
+      content: base64Data,
+      encoding: "base64",
+      contentType: mimeType,
+    };
   }
 
   const t = getTransporter();
@@ -87,8 +114,9 @@ export default async function handler(req, res) {
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to: process.env.CONTACT_EMAIL_TO || "contact@assignya.com",
       replyTo: trimmedEmail,
-      subject: `[Assignya contact] ${trimmedTopic}`,
-      text: `From: ${trimmedName} <${trimmedEmail}>${trimmedPhone ? `\nPhone: ${trimmedPhone}` : ""}\nTopic: ${trimmedTopic}\n\n${trimmedMessage}`,
+      subject: `[Assignya contact] ${trimmedSubject}`,
+      text: `From: ${trimmedName} <${trimmedEmail}>${trimmedPhone ? `\nPhone: ${trimmedPhone}` : ""}\nTopic: ${trimmedTopic}\nSubject: ${trimmedSubject}\n\n${trimmedMessage}`,
+      attachments: attachmentPart ? [attachmentPart] : undefined,
     });
   } catch (err) {
     console.error("contact function: sendMail failed:", err.message);

@@ -89,10 +89,10 @@ export default function AdminUsage() {
     <AppLayout>
       <div className="page-header">
         <div>
-          <h1>Token usage &amp; cost</h1>
+          <h1>Token Usage &amp; Cost</h1>
           <p>
             Real token counts logged from every LLM call, so you can price packages off actual usage instead of
-            estimates. Not visible to students — remove this route before launch.
+            estimates. Not visible to students; remove this route before launch.
           </p>
         </div>
       </div>
@@ -105,12 +105,12 @@ export default function AdminUsage() {
         <>
           <div className="card card-padded" style={{ marginBottom: 24 }}>
             <p className="hint" style={{ margin: "0 0 12px" }}>
-              Each model in use gets its own rate — usage is currently spread across more than one model, so a
+              Each model in use gets its own rate, since usage is currently spread across more than one model, so a
               single price would misprice whichever rows aren't on that exact model. Set these to your actual
               provider pricing; cost figures below recompute live.
             </p>
             {modelsInUse.length === 0 && (
-              <p className="hint" style={{ margin: 0 }}>No measured usage yet — rates will appear here once a real generation runs.</p>
+              <p className="hint" style={{ margin: 0 }}>No measured usage yet. Rates will appear here once a real generation runs.</p>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {modelsInUse.map(([model, provider]) => {
@@ -174,7 +174,7 @@ export default function AdminUsage() {
             <>
               <div className="warning-banner" style={{ marginTop: 4 }}>
                 {fmtNumber(estimated.distinct_jobs)} project(s) created before token logging shipped have no real
-                per-call data — those are backfilled below as rough ~4-chars-per-token estimates from the stored
+                per-call data. Those are backfilled below as rough ~4-chars-per-token estimates from the stored
                 brief/draft length, not measured usage. Kept separate so they never distort the real numbers above.
               </div>
               <div className="stat-row" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: 32 }}>
@@ -195,7 +195,7 @@ export default function AdminUsage() {
           )}
 
           <div className="card card-padded" style={{ marginBottom: 24, overflowX: "auto" }}>
-            <h3 style={{ marginBottom: 12 }}>By action</h3>
+            <h3 style={{ marginBottom: 12 }}>By Action</h3>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
               <thead>
                 <tr style={{ textAlign: "left", borderBottom: "1px solid var(--color-border)" }}>
@@ -225,7 +225,7 @@ export default function AdminUsage() {
                 {measuredRows.length === 0 && (
                   <tr>
                     <td colSpan={7} style={{ padding: "12px 8px", color: "var(--color-ink-muted)" }}>
-                      No real usage logged yet — run a generation to populate this table.
+                      No real usage logged yet. Run a generation to populate this table.
                     </td>
                   </tr>
                 )}
@@ -250,7 +250,7 @@ export default function AdminUsage() {
           </div>
 
           <div className="card card-padded" style={{ overflowX: "auto" }}>
-            <h3 style={{ marginBottom: 12 }}>Most recent calls</h3>
+            <h3 style={{ marginBottom: 12 }}>Most Recent Calls</h3>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
               <thead>
                 <tr style={{ textAlign: "left", borderBottom: "1px solid var(--color-border)" }}>

@@ -55,7 +55,18 @@ function parseSearchResults(text) {
  * is given this pool and told to cite only from it; validate.js checks every
  * citation in the final draft traces back to an entry here.
  */
-export async function sourceCitations({ knownSources, numberOfSources, citationStyle, subject, taskBrief, jobId = null }) {
+export async function sourceCitations({
+  knownSources,
+  numberOfSources,
+  citationStyle,
+  subject,
+  taskBrief,
+  jobId = null,
+  // "Research mode" on the Generate form — false means "use only my
+  // instructions": the draft is built strictly from knownSources, never
+  // anything found independently, even if that's short of the requested count.
+  allowSearch = true,
+}) {
   const requestedCount = CITATION_COUNT_MAP[numberOfSources] ?? 0;
   const known = parseKnownSources(knownSources);
 
@@ -63,7 +74,7 @@ export async function sourceCitations({ knownSources, numberOfSources, citationS
     return { citations: [], usedSearch: false };
   }
 
-  const stillNeeded = Math.max(requestedCount - known.length, 0);
+  const stillNeeded = allowSearch ? Math.max(requestedCount - known.length, 0) : 0;
   if (stillNeeded === 0) {
     return { citations: known, usedSearch: false };
   }

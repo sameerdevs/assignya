@@ -100,9 +100,9 @@ const ALIGNMENT_OPTIONS = [
 ];
 
 const STEPS = [
-  { key: 1, label: "Task details" },
+  { key: 1, label: "Task Details" },
   { key: 2, label: "References" },
-  { key: 3, label: "Formatting & guidelines" },
+  { key: 3, label: "Formatting & Guidelines" },
 ];
 
 function StepIndicator({ step }) {
@@ -137,6 +137,14 @@ export default function Generate() {
   const [subject, setSubject] = useState("");
   const [assignmentType, setAssignmentType] = useState("");
   const [thesisAngle, setThesisAngle] = useState("");
+  // "" (Let AI determine, default) and "search" both allow generation to
+  // look up additional real sources via web search when the student's own
+  // known sources don't cover the requested count (see backend
+  // sourceCitations.js) — functionally identical, "search" just states the
+  // choice explicitly. "instructions" turns that off entirely: the draft is
+  // built only from what the student provided, never anything found
+  // independently.
+  const [researchMode, setResearchMode] = useState("");
   const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [outputFormat, setOutputFormat] = useState("docx");
   const [toneValue, setToneValue] = useState(4);
@@ -229,6 +237,7 @@ export default function Generate() {
       subject: subject || undefined,
       assignmentType: assignmentType || undefined,
       thesisAngle: thesisAngle.trim() || undefined,
+      researchMode: researchMode || undefined,
       numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
       knownSources: citationStyle && knownSources.trim() ? knownSources.trim() : undefined,
       targetWordCountMin: selectedLength?.wordMin || undefined,
@@ -365,10 +374,13 @@ export default function Generate() {
       <div className="page">
         <div className="page-header">
           <div>
-            <h1>New project</h1>
+            <h1>New Project</h1>
             <p>
               We'll generate a first draft from your task details. You'll review and edit it
               before anything is exported.
+            </p>
+            <p className="hint" style={{ marginTop: 6 }}>
+              Fields marked <span className="required-asterisk">*</span> are required.
             </p>
           </div>
         </div>
@@ -384,7 +396,7 @@ export default function Generate() {
           {step === 1 && (
             <>
               <div className="field">
-                <label>Project name (optional)</label>
+                <label>Project Name</label>
                 <input
                   className="input"
                   placeholder="e.g. ITIL Service Management Report"
@@ -399,7 +411,7 @@ export default function Generate() {
 
               <div className="two-col">
                 <div className="field">
-                  <label>Subject / field</label>
+                  <label>Subject / Field</label>
                   <select className="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
                     {SUBJECT_OPTIONS.map((v) => (
                       <option key={v} value={v}>
@@ -409,7 +421,7 @@ export default function Generate() {
                   </select>
                 </div>
                 <div className="field">
-                  <label>Assignment type</label>
+                  <label>Assignment Type</label>
                   <select
                     className="select"
                     value={assignmentType}
@@ -426,23 +438,21 @@ export default function Generate() {
 
               <div className="field">
                 <label>
-                  Task description / question <span className="required-asterisk">*</span>
+                  Task Description / Question <span className="required-asterisk">*</span>
                 </label>
                 <textarea
                   className="textarea"
                   required
                   minLength={TASK_BRIEF_MIN}
-                  placeholder="Describe what you need — the assignment prompt, the question to answer, the scenario to analyze..."
+                  placeholder="Describe what you need: the assignment prompt, the question to answer, the scenario to analyze..."
                   value={taskBrief}
                   onChange={(e) => setTaskBrief(e.target.value)}
                 />
-                <span className="hint">
-                  {taskBrief.trim().length} characters (minimum {TASK_BRIEF_MIN}, no maximum)
-                </span>
+                <span className="hint">The more detail you provide, the better your draft.</span>
               </div>
 
               <div className="field">
-                <label>Thesis / angle (optional)</label>
+                <label>Thesis / Angle</label>
                 <input
                   className="input"
                   placeholder="e.g. Argue that remote work increases long-term productivity despite short-term costs"
@@ -454,7 +464,7 @@ export default function Generate() {
               </div>
 
               <div className="field">
-                <label>Additional instructions (optional)</label>
+                <label>Additional Instructions</label>
                 <textarea
                   className="textarea"
                   style={{ minHeight: 70 }}
@@ -464,14 +474,14 @@ export default function Generate() {
                 />
                 <span className="hint">
                   If your task presents a choice between multiple options, use this field to tell us
-                  which one to address — otherwise the draft will pick one and flag its choice
+                  which one to address, otherwise the draft will pick one and flag its choice
                   clearly at the top for you to confirm or change during review.
                 </span>
               </div>
 
               <div className="two-col">
                 <div className="field">
-                  <label>Academic level</label>
+                  <label>Academic Level</label>
                   <select className="select" value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)}>
                     {ACADEMIC_LEVEL_OPTIONS.map((v) => (
                       <option key={v} value={v}>
@@ -493,6 +503,25 @@ export default function Generate() {
               </div>
 
               <div className="two-col">
+                <div className="field">
+                  <label>Research Mode</label>
+                  <select
+                    className="select"
+                    value={researchMode}
+                    onChange={(e) => setResearchMode(e.target.value)}
+                  >
+                    <option value="">Let AI determine</option>
+                    <option value="instructions">Use only my instructions</option>
+                    <option value="search">Find additional academic sources</option>
+                  </select>
+                  <span className="hint">
+                    {researchMode === "instructions"
+                      ? "The draft is built strictly from what you provide, nothing else is looked up."
+                      : researchMode === "search"
+                        ? "We'll search for real sources if your known sources don't cover the number requested."
+                        : "We'll decide whether extra sources are needed and search for them if so."}
+                  </span>
+                </div>
                 <div className="field">
                   <label>Tone</label>
                   <div className="tone-slider-wrap">
@@ -518,14 +547,14 @@ export default function Generate() {
 
           {step === 2 && (
             <>
-              <h4 style={{ marginBottom: 4 }}>References & sources</h4>
+              <h4 style={{ marginBottom: 4 }}>References & Sources</h4>
               <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
                 Leave everything here on "Let AI determine" if you don't have a citation
                 requirement.
               </p>
 
               <div className="field">
-                <label>Citation style</label>
+                <label>Citation Style</label>
                 <select className="select" value={citationStyle} onChange={(e) => setCitationStyle(e.target.value)}>
                   {CITATION_STYLE_OPTIONS.map((v) => (
                     <option key={v} value={v}>
@@ -538,23 +567,23 @@ export default function Generate() {
               {citationStyle && (
                 <>
                   <div className="field">
-                    <label>Known sources (optional)</label>
+                    <label>Known Sources</label>
                     <textarea
                       className="textarea"
                       style={{ minHeight: 70 }}
-                      placeholder={"Paste specific sources you want used, one per line — e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
+                      placeholder={"Paste specific sources you want used, one per line, e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
                       value={knownSources}
                       onChange={(e) => setKnownSources(e.target.value)}
                     />
                     <span className="hint">
                       Real sources you already have and want cited. If you don't have enough to hit
                       the number below, we'll search for real, currently-accessible sources to fill
-                      the gap — we never invent a citation.
+                      the gap. We never invent a citation.
                     </span>
                   </div>
 
                   <div className="field">
-                    <label>Number of sources to reference</label>
+                    <label>Number of Sources to Reference</label>
                     <select
                       className="select"
                       value={numberOfSources}
@@ -579,15 +608,15 @@ export default function Generate() {
           {step === 3 && (
             <>
               <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
-                <h4 style={{ marginBottom: 4 }}>Cover page details (optional)</h4>
+                <h4 style={{ marginBottom: 4 }}>Cover Page Details</h4>
                 <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
-                  Different institutions expect different things on the cover page — fill in
+                  Different institutions expect different things on the cover page. Fill in
                   whatever your instructor requires and skip the rest.
                 </p>
 
                 <div className="two-col">
                   <div className="field">
-                    <label>Institution / university name</label>
+                    <label>Institution / University Name</label>
                     <input
                       className="input"
                       placeholder="e.g. University of Toronto"
@@ -596,7 +625,7 @@ export default function Generate() {
                     />
                   </div>
                   <div className="field">
-                    <label>Department / faculty</label>
+                    <label>Department / Faculty</label>
                     <input
                       className="input"
                       placeholder="e.g. Faculty of Business"
@@ -608,7 +637,7 @@ export default function Generate() {
 
                 <div className="two-col">
                   <div className="field">
-                    <label>Course name</label>
+                    <label>Course Name</label>
                     <input
                       className="input"
                       placeholder="e.g. Data Structures"
@@ -617,7 +646,7 @@ export default function Generate() {
                     />
                   </div>
                   <div className="field">
-                    <label>Course code</label>
+                    <label>Course Code</label>
                     <input
                       className="input"
                       placeholder="e.g. CS301"
@@ -629,7 +658,7 @@ export default function Generate() {
 
                 <div className="two-col">
                   <div className="field">
-                    <label>Instructor / professor name</label>
+                    <label>Instructor / Professor Name</label>
                     <input
                       className="input"
                       placeholder="e.g. Dr. Jane Smith"
@@ -650,14 +679,14 @@ export default function Generate() {
               </div>
 
               <div className="card-padded" style={{ background: "var(--color-surface-secondary)", borderRadius: "var(--radius-md)", marginBottom: 18 }}>
-                <h4 style={{ marginBottom: 4 }}>Precise formatting (recommended)</h4>
+                <h4 style={{ marginBottom: 4 }}>Precise Formatting (Recommended)</h4>
                 <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
                   These override anything the AI would otherwise have to guess from your guidelines
-                  text — set what you know, leave the rest on "Let AI determine."
+                  text: set what you know, leave the rest on "Let AI determine."
                 </p>
 
                 <div className="field">
-                  <label>Target length</label>
+                  <label>Target Length</label>
                   <select className="select" value={pageLength} onChange={(e) => setPageLength(e.target.value)}>
                     {lengthOptions.map((o) => (
                       <option key={o.key} value={o.key}>
@@ -669,7 +698,7 @@ export default function Generate() {
                 </div>
 
                 <div className="field">
-                  <label>Font family</label>
+                  <label>Font Family</label>
                   <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
                     {FONT_FAMILY_OPTIONS.map((v) => (
                       <option key={v} value={v}>
@@ -681,7 +710,7 @@ export default function Generate() {
 
                 <div className="two-col">
                   <div className="field">
-                    <label>Font size (body text)</label>
+                    <label>Font Size (Body Text)</label>
                     <select className="select" value={fontSizePt} onChange={(e) => setFontSizePt(e.target.value)}>
                       {FONT_SIZE_OPTIONS.map((v) => (
                         <option key={v} value={v}>
@@ -691,7 +720,7 @@ export default function Generate() {
                     </select>
                   </div>
                   <div className="field">
-                    <label>Font size (headings)</label>
+                    <label>Font Size (Headings)</label>
                     <select
                       className="select"
                       value={headingFontSizePt}
@@ -707,7 +736,7 @@ export default function Generate() {
                 </div>
 
                 <div className="field">
-                  <label>Line spacing</label>
+                  <label>Line Spacing</label>
                   <select className="select" value={lineSpacing} onChange={(e) => setLineSpacing(e.target.value)}>
                     {LINE_SPACING_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -750,7 +779,7 @@ export default function Generate() {
 
                 <div className="two-col">
                   <div className="field">
-                    <label>Text alignment</label>
+                    <label>Text Alignment</label>
                     <select className="select" value={alignment} onChange={(e) => setAlignment(e.target.value)}>
                       {ALIGNMENT_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -760,7 +789,7 @@ export default function Generate() {
                     </select>
                   </div>
                   <div className="field">
-                    <label>Page numbers</label>
+                    <label>Page Numbers</label>
                     <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
                       <input
                         type="checkbox"
@@ -776,7 +805,7 @@ export default function Generate() {
               </div>
 
               <div className="card-padded" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", marginBottom: 20 }}>
-                <label style={{ display: "block", marginBottom: 4 }}>Visual elements (optional)</label>
+                <label style={{ display: "block", marginBottom: 4 }}>Visual Elements</label>
                 <span className="hint" style={{ display: "block", marginBottom: 14 }}>
                   Check any you're comfortable including. The AI will only add them where they genuinely
                   help (a comparison, a numeric trend) and only from the types you check here, never
@@ -803,7 +832,7 @@ export default function Generate() {
                       onChange={() => toggleVisualElement("charts")}
                     />
                     <span>
-                      <strong>Charts / graphs</strong>
+                      <strong>Charts / Graphs</strong>
                       <span className="hint" style={{ display: "block", margin: 0 }}>
                         For numeric trends or breakdowns.
                       </span>
@@ -812,7 +841,7 @@ export default function Generate() {
                 </div>
                 {visualElements.length > 0 && (
                   <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
-                    <label>Max visual elements in the document</label>
+                    <label>Max Visual Elements in the Document</label>
                     <select
                       className="select"
                       value={visualElementsMax}
@@ -825,7 +854,7 @@ export default function Generate() {
                       ))}
                     </select>
                     <span className="hint">
-                      Hard limit on tables + charts combined, across the whole document — the AI may use
+                      Hard limit on tables + charts combined, across the whole document. The AI may use
                       fewer than this if it doesn't find that many worth including.
                     </span>
                   </div>
@@ -833,7 +862,7 @@ export default function Generate() {
               </div>
 
               <div className="field">
-                <label>Output format</label>
+                <label>Output Format</label>
                 <select
                   className="select"
                   value={outputFormat}
@@ -865,7 +894,7 @@ export default function Generate() {
                 disabled={loadingOutlines}
                 onClick={handleGenerateOutlines}
               >
-                {loadingOutlines ? "Planning outline options..." : "See outline options"}
+                {loadingOutlines ? "Planning outline options..." : "See Outline Options"}
               </button>
             )}
           </div>

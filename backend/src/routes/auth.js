@@ -134,7 +134,7 @@ authRouter.post("/forgot-password", async (req, res, next) => {
         subject: "Reset your Assignya password",
         text: `Hi ${user.name || "there"},
 
-We received a request to reset your Assignya password. Click the link below to choose a new one — it expires in 1 hour:
+We received a request to reset your Assignya password. Click the link below to choose a new one. It expires in 1 hour:
 
 ${resetUrl}
 

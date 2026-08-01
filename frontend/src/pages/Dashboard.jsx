@@ -12,8 +12,8 @@ const ACTIVE_STATUSES = new Set(["queued", "running"]);
 
 const FILTERS = [
   { key: "all", label: "All" },
-  { key: "active", label: "In progress", statuses: ACTIVE_STATUSES },
-  { key: "awaiting_review", label: "Needs review", statuses: new Set(["awaiting_review"]) },
+  { key: "active", label: "In Progress", statuses: ACTIVE_STATUSES },
+  { key: "awaiting_review", label: "Needs Review", statuses: new Set(["awaiting_review"]) },
   { key: "done", label: "Done", statuses: new Set(["done"]) },
   { key: "failed", label: "Failed", statuses: new Set(["failed"]) },
 ];
@@ -181,11 +181,11 @@ export default function Dashboard() {
 
         <div className="page-header dash-projects-header">
           <div>
-            <h2>Your projects</h2>
+            <h2>Your Projects</h2>
             <p>Drafts you've started, in progress, or ready to export.</p>
           </div>
           <Link to="/generate" className="btn btn-primary">
-            + New project
+            + New Project
           </Link>
         </div>
 
@@ -196,13 +196,13 @@ export default function Dashboard() {
         {jobs && jobs.length === 0 && (
           <div className="empty-state">
             <div className="empty-state-icon">✦</div>
-            <h3>Start your first draft</h3>
+            <h3>Start Your First Draft</h3>
             <p>
               Upload an assignment brief and formatting guidelines, and we'll put together a
               first draft for you to review and edit.
             </p>
             <Link to="/generate" className="btn btn-primary">
-              Create a project
+              Create a Project
             </Link>
           </div>
         )}

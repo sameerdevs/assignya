@@ -29,7 +29,7 @@ export const CONTACT_TOPICS = [
   "Document failed to export",
   "Formatting incorrect in exported file",
   "Can't download my file",
-  "Other — describe below",
+  "Other: describe below",
 ];
 
 // Public — no auth. This is the landing page's contact form, reachable

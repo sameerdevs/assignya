@@ -3,6 +3,7 @@ import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
 import { generateOutlineOptions } from "../services/generation/outlineOptions.js";
+import { summarizeDraft } from "../services/generation/generate.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
@@ -46,8 +47,27 @@ generationRouter.get("/:id", async (req, res, next) => {
       `SELECT * FROM generation_jobs WHERE id = $1 AND user_id = $2`,
       [req.params.id, req.userId]
     );
-    if (!result.rows[0]) return res.status(404).json({ error: "Job not found." });
-    res.json({ job: result.rows[0] });
+    const job = result.rows[0];
+    if (!job) return res.status(404).json({ error: "Job not found." });
+
+    // Jobs generated before one-line summaries shipped (or where that call
+    // failed at generation time) have no summary — the Review page would
+    // otherwise fall back to a raw, truncated task-brief snippet. Backfill
+    // it lazily on first view instead. Best-effort: never blocks the
+    // response, and only runs once a draft actually exists to summarize.
+    if (!job.summary?.trim() && job.draft_content?.trim()) {
+      try {
+        const summary = await summarizeDraft(job.draft_content, { jobId: job.id });
+        if (summary) {
+          await pool.query("UPDATE generation_jobs SET summary = $1 WHERE id = $2", [summary, job.id]);
+          job.summary = summary;
+        }
+      } catch (err) {
+        console.warn(`[job ${job.id}] lazy summary backfill failed (non-fatal): ${err.message}`);
+      }
+    }
+
+    res.json({ job });
   } catch (err) {
     next(err);
   }
@@ -116,6 +136,7 @@ generationRouter.post("/", async (req, res, next) => {
       subject,
       assignmentType,
       thesisAngle,
+      researchMode,
       numberOfSources,
       knownSources,
       selectedOutline,
@@ -207,6 +228,9 @@ generationRouter.post("/", async (req, res, next) => {
     if (subject?.trim()) manualOverrides.subject = subject.trim();
     if (assignmentType?.trim()) manualOverrides.assignment_type = assignmentType.trim();
     if (thesisAngle?.trim()) manualOverrides.thesis_angle = thesisAngle.trim();
+    if (researchMode === "instructions" || researchMode === "search") {
+      manualOverrides.research_mode = researchMode;
+    }
     // Controls citation *formatting density* only — there is no retrieval
     // step, so this is never treated as a request for real, verified
     // sources (the form surfaces that caveat directly to the student).

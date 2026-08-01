@@ -359,7 +359,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: none;
+  /* transparent, not none — reserves the same 1px as bordered variants
+     (.btn-secondary, .landing-hero .btn-ghost) so mixed button groups don't
+     end up 2px taller/shorter depending on which variant has a real border. */
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 11px 20px;
   font-weight: 600;
@@ -1605,18 +1608,26 @@ input[type="range"] {
 .landing-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-family: var(--font-landing-body);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #d7d3ff;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 7px 14px;
+  gap: 10px;
+  padding: 10px 26px;
   border-radius: 999px;
+  background: rgba(155, 92, 246, 0.14);
+  border: 1px solid rgba(155, 92, 246, 0.4);
   margin-bottom: 24px;
+}
+
+.landing-eyebrow svg {
+  color: var(--brand-purple);
+  flex-shrink: 0;
+}
+
+.landing-eyebrow-text {
+  font-family: var(--font-landing-body);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
 }
 
 .landing-hero h1 {
@@ -1643,7 +1654,22 @@ input[type="range"] {
   line-height: 1.6;
   color: rgba(255, 255, 255, 0.72);
   max-width: 52ch;
-  margin-bottom: 36px;
+  margin-bottom: 14px;
+}
+
+.landing-hero-deadline-note-icon {
+  display: inline-block;
+  margin-left: -4px;
+}
+
+.landing-hero-deadline-note {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 500;
+  font-style: italic;
+  color: #cba2ff;
+  max-width: 52ch;
+  margin-bottom: 32px;
 }
 
 .landing-hero-actions {
@@ -2263,7 +2289,7 @@ input[type="range"] {
 
 .landing-contact-benefit {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 14px;
 }
 
@@ -2293,6 +2319,39 @@ input[type="range"] {
   font-size: 0.85rem;
   color: var(--color-ink-muted);
   line-height: 1.5;
+}
+
+.contact-attachment-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-secondary);
+  font-size: 0.85rem;
+}
+
+.contact-attachment-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-attachment-chip button {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.contact-attachment-chip button:hover {
+  color: var(--color-ink);
 }
 
 .landing-contact-card {

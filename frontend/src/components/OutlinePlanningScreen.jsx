@@ -138,11 +138,11 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
     <div className="outline-plan-grid">
       <div className="outline-plan-side">
         <div className="outline-plan-card outline-plan-summary">
-          <h4>Assignment summary</h4>
-          <SummaryRow label="Assignment type" value={fields.assignmentType} revealed={revealedCount >= 1} />
-          <SummaryRow label="Word count" value={fields.wordCount} revealed={revealedCount >= 2} />
-          <SummaryRow label="Citation style" value={fields.citationStyle} revealed={revealedCount >= 3} />
-          <SummaryRow label="Academic level" value={fields.academicLevel} revealed={revealedCount >= 4} />
+          <h4>Assignment Summary</h4>
+          <SummaryRow label="Assignment Type" value={fields.assignmentType} revealed={revealedCount >= 1} />
+          <SummaryRow label="Word Count" value={fields.wordCount} revealed={revealedCount >= 2} />
+          <SummaryRow label="Citation Style" value={fields.citationStyle} revealed={revealedCount >= 3} />
+          <SummaryRow label="Academic Level" value={fields.academicLevel} revealed={revealedCount >= 4} />
           <SummaryRow label="Topic" value={fields.topic} revealed={revealedCount >= 5} />
         </div>
       </div>
@@ -154,7 +154,7 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
 
         {showCompleteState ? (
           <>
-            <h2>Outline options ready!</h2>
+            <h2>Outline Options Ready!</h2>
             <p className="outline-plan-message">Opening your outlines...</p>
           </>
         ) : (
@@ -176,13 +176,13 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
         </div>
 
         <div className="outline-plan-step-label">
-          {showCompleteState ? "Done" : `Step ${stepIndex + 1} of ${STEP_LABELS.length} — ${STEP_LABELS[stepIndex]}`}
+          {showCompleteState ? "Done" : `Step ${stepIndex + 1} of ${STEP_LABELS.length}: ${STEP_LABELS[stepIndex]}`}
         </div>
       </div>
 
       <div className="outline-plan-side">
         <div className="outline-plan-card">
-          <h4>What you'll receive</h4>
+          <h4>What You'll Receive</h4>
           <ul className="outline-plan-receive-list">
             {["Three outline options", "Recommended structure", "Fully editable sections", "Ready for draft generation"].map(
               (item, idx) => (
@@ -196,7 +196,7 @@ export default function OutlinePlanningScreen({ fields, completed, onCompleteNav
         </div>
         <div className="outline-plan-card outline-plan-trust-note">
           <SparkleIcon />
-          <span>No prose is written yet — these are section plans only.</span>
+          <span>No prose is written yet, these are section plans only.</span>
         </div>
       </div>
     </div>

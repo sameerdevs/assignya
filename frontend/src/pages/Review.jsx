@@ -4,6 +4,7 @@ import AppLayout from "../components/AppLayout.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
+import { taskSummary } from "../utils/format.js";
 
 export default function Review() {
   const { id } = useParams();
@@ -136,7 +137,7 @@ export default function Review() {
       <div className="page" style={{ maxWidth: 1120 }}>
         <div className="page-header">
           <div>
-            <h1>{isDone ? "Your draft" : "Review & edit your draft"}</h1>
+            <h1>{isDone ? "Your Draft" : "Review & Edit Your Draft"}</h1>
             <p>
               {isDone
                 ? "This project has already been exported. The text below is read-only."
@@ -150,11 +151,10 @@ export default function Review() {
           <div style={{ fontWeight: 600 }}>
             {job.title?.trim() || job.subject?.trim() || "Untitled project"}
           </div>
-          {job.summary?.trim() && (
-            <div style={{ marginTop: 4, fontSize: "0.85rem", fontStyle: "italic" }}>{job.summary}</div>
-          )}
-          <div style={{ marginTop: 3, fontSize: "0.85rem", color: "var(--color-ink-muted)", whiteSpace: "pre-wrap" }}>
-            {job.subject?.trim() ? `${job.subject} · ${job.task_brief}` : job.task_brief}
+          <div style={{ marginTop: 4, fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
+            {job.subject?.trim()
+              ? `${job.subject} · ${job.summary?.trim() || taskSummary(job.task_brief, 90)}`
+              : job.summary?.trim() || taskSummary(job.task_brief, 90)}
           </div>
           <div style={{ marginTop: 6, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
             Created {new Date(job.created_at).toLocaleDateString()}
@@ -162,12 +162,6 @@ export default function Review() {
         </div>
 
         {error && <div className="error-banner">{error}</div>}
-        {job.generation_meta?.flaggedForReview && (
-          <div className="warning-banner">
-            This draft didn't fully pass automated checks after a few attempts and needs a closer
-            look before you rely on it: {job.generation_meta.flagReason || "see generation details for specifics."}
-          </div>
-        )}
 
         <div className="review-layout">
           <div className="card card-padded">
@@ -181,7 +175,7 @@ export default function Review() {
             {!isDone && (
               <div style={{ marginTop: 12, display: "flex", gap: 10, justifyContent: "flex-end" }}>
                 <button className="btn btn-secondary" onClick={saveDraft} disabled={saving}>
-                  {saving ? "Saving..." : "Save edits"}
+                  {saving ? "Saving..." : "Save Edits"}
                 </button>
               </div>
             )}
@@ -209,14 +203,14 @@ export default function Review() {
                   onClick={handleExport}
                   disabled={exporting}
                 >
-                  {exporting ? "Re-exporting..." : "Re-export"}
+                  {exporting ? "Re-exporting..." : "Re-Export"}
                 </button>
               </div>
             ) : (
               <>
                 {spec && (
                   <div className="card card-padded sidebar-section sidebar-section-info">
-                    <h4>Detected formatting</h4>
+                    <h4>Detected Formatting</h4>
                     <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>
                       Extracted from your guidelines and applied automatically on export.
                     </p>
@@ -242,7 +236,7 @@ export default function Review() {
                     </div>
                     <p className="hint" style={{ marginTop: 10 }}>
                       Looks wrong? Edit the formatting guidelines on a new project, or adjust the
-                      draft directly — this panel doesn't feed back into detection automatically.
+                      draft directly. This panel doesn't feed back into detection automatically.
                     </p>
                   </div>
                 )}
@@ -263,7 +257,7 @@ export default function Review() {
                 </div>
 
                 <div className="card card-padded sidebar-section sidebar-section-tone">
-                  <h4>Adjust tone &amp; regenerate</h4>
+                  <h4>Adjust Tone &amp; Regenerate</h4>
                   <div className="tone-slider-wrap">
                     <input
                       type="range"
@@ -283,14 +277,14 @@ export default function Review() {
                     onClick={handleRegenerateWhole}
                     disabled={regenerating}
                   >
-                    {regenerating ? "Regenerating..." : "Regenerate whole draft"}
+                    {regenerating ? "Regenerating..." : "Regenerate Whole Draft"}
                   </button>
                 </div>
 
                 <div className="card card-padded sidebar-section sidebar-section-rewrite">
-                  <h4>Rewrite a section</h4>
+                  <h4>Rewrite a Section</h4>
                   <div className="field">
-                    <label>Section heading (exact text)</label>
+                    <label>Section Heading (exact text)</label>
                     <input
                       className="input"
                       placeholder="## Introduction"
@@ -313,7 +307,7 @@ export default function Review() {
                     onClick={handleRegenerateSection}
                     disabled={applyingSection}
                   >
-                    {applyingSection ? "Applying..." : "Apply to section"}
+                    {applyingSection ? "Applying..." : "Apply to Section"}
                   </button>
                 </div>
               </>

@@ -31,7 +31,7 @@ export default function Privacy() {
             <li><strong>Profile information:</strong> academic level and a writing sample you provide, used to match draft style to your own.</li>
             <li><strong>Content you submit:</strong> assignment briefs, formatting guidelines, and any other text you enter to generate a draft.</li>
             <li><strong>Generated content:</strong> the drafts produced for you and your edits to them.</li>
-            <li><strong>Payment information:</strong> processed directly by our payment provider (Stripe) &mdash; we do not store your card details on our own servers.</li>
+            <li><strong>Payment information:</strong> processed directly by our payment provider (Stripe). We do not store your card details on our own servers.</li>
             <li><strong>Usage data:</strong> basic technical logs (IP address, browser type, timestamps) for security and abuse prevention.</li>
             <li><strong>Contact form submissions:</strong> your name, email, and message if you contact us.</li>
           </ul>
@@ -83,7 +83,7 @@ export default function Privacy() {
           <h2>6. Cookies</h2>
           <p>
             We use only the cookies/local storage strictly necessary to keep you signed in.
-            [Update this section if analytics or marketing cookies are added &mdash; those require
+            [Update this section if analytics or marketing cookies are added: those require
             a consent banner before they run.]
           </p>
 

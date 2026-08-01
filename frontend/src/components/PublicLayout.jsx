@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext.jsx";
 
-// An in-page-section link (About, How it works, Pricing) that actually
+// An in-page-section link (About, How It Works, Pricing) that actually
 // works from anywhere: a plain same-page anchor click when already on the
 // landing page (native smooth-scroll, no navigation), or a route change to
 // "/" followed by a scroll-into-view once the landing page has mounted,
@@ -75,7 +75,7 @@ export default function PublicLayout({ children }) {
 
         <div className="public-nav-center">
           <SectionLink id="about">About</SectionLink>
-          <SectionLink id="how-it-works">How it works</SectionLink>
+          <SectionLink id="how-it-works">How It Works</SectionLink>
           <SectionLink id="pricing">Pricing</SectionLink>
           <SectionLink id="contact">Contact</SectionLink>
           <Link to="/faq" target="_blank" rel="noopener noreferrer" className="nav-link">
@@ -85,10 +85,10 @@ export default function PublicLayout({ children }) {
 
         <div className="public-nav-actions">
           <Link to="/login" className="nav-link">
-            Log in
+            Log In
           </Link>
           <Link to="/signup" className="btn btn-primary">
-            Sign up
+            Sign Up
           </Link>
         </div>
       </div>
@@ -99,15 +99,15 @@ export default function PublicLayout({ children }) {
         <div className="public-footer-inner">
           <div className="public-footer-brand">
             <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" />
-            <p>An AI-assisted drafting tool for students. Every draft is reviewed and edited before export.</p>
+            <p>Turn deadlines into done.</p>
           </div>
           <div className="public-footer-links">
             <div>
               <h4>Product</h4>
               <Link to="/#about">About</Link>
-              <Link to="/#how-it-works">How it works</Link>
+              <Link to="/#how-it-works">How It Works</Link>
               <Link to="/#pricing">Pricing</Link>
-              <Link to="/signup">Sign up</Link>
+              <Link to="/signup">Sign Up</Link>
             </div>
             <div>
               <h4>Company</h4>

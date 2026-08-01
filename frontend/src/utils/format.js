@@ -27,7 +27,7 @@ export function friendlyGenerationError(rawMessage) {
   if (msg.includes("overloaded") || msg.includes("high demand") || msg.includes("503") || msg.includes("unavailable")) {
     return {
       title: "Our AI provider was temporarily overloaded while writing this draft.",
-      suggestion: "Wait a minute or two, then click Retry — this almost always succeeds on the next attempt.",
+      suggestion: "Wait a minute or two, then click Retry. This almost always succeeds on the next attempt.",
     };
   }
   if (msg.includes("rate limit") || msg.includes("429")) {
@@ -39,14 +39,14 @@ export function friendlyGenerationError(rawMessage) {
   if (msg.includes("api_key") || msg.includes("api key")) {
     return {
       title: "Assignya isn't fully configured to generate drafts right now.",
-      suggestion: "This isn't something retrying will fix — please contact support.",
+      suggestion: "This isn't something retrying will fix. Please contact support.",
     };
   }
   if (msg.includes("json") || msg.includes("parseable")) {
     return {
       title: "Assignya had trouble structuring this draft correctly.",
       suggestion:
-        "Click Retry — this usually succeeds on the next attempt. If it keeps failing, try shortening your task description or making it more specific, since very long or unusual briefs make this more likely.",
+        "Click Retry. This usually succeeds on the next attempt. If it keeps failing, try shortening your task description or making it more specific, since very long or unusual briefs make this more likely.",
     };
   }
   return {

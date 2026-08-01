@@ -42,6 +42,7 @@ export async function runGenerationPipeline({
   citationStyle,
   numberOfSources,
   knownSources,
+  allowSearch,
   selectedOutline,
   sectionInstruction,
   previousDraft,
@@ -64,6 +65,7 @@ export async function runGenerationPipeline({
     subject,
     taskBrief,
     jobId,
+    allowSearch,
   });
 
   const context = {

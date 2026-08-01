@@ -38,7 +38,7 @@ export default function Login() {
           <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
         </Link>
         <div className="auth-header">
-          <h1>Welcome back</h1>
+          <h1>Welcome Back</h1>
           <p>Sign in to continue drafting.</p>
         </div>
 
@@ -59,7 +59,7 @@ export default function Login() {
             <div className="field-label-row">
               <label>Password</label>
               <Link to="/forgot-password" className="forgot-password-link">
-                Forgot password?
+                Forgot Password?
               </Link>
             </div>
             <div className="password-field-wrapper">
@@ -81,12 +81,12 @@ export default function Login() {
             </div>
           </div>
           <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
-            {submitting ? "Signing in..." : "Sign in"}
+            {submitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
 
         <p style={{ textAlign: "center", marginTop: 18, fontSize: "0.85rem" }}>
-          New here? <Link to="/signup">Create an account</Link>
+          New here? <Link to="/signup">Create an Account</Link>
         </p>
       </div>
     </div>

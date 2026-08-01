@@ -34,7 +34,7 @@ export default function ForgotPassword() {
           <img src={wordmarkSrc} alt="Assignya" className="auth-logo-img" />
         </Link>
         <div className="auth-header">
-          <h1>Reset your password</h1>
+          <h1>Reset Your Password</h1>
           <p>Enter your email and we'll send you a reset link.</p>
         </div>
 
@@ -42,7 +42,7 @@ export default function ForgotPassword() {
 
         {sent ? (
           <div className="success-banner">
-            If an account exists for <strong>{email}</strong>, we've sent a password reset link — check your
+            If an account exists for <strong>{email}</strong>, we've sent a password reset link. Check your
             inbox (and spam folder). The link expires in 1 hour.
           </div>
         ) : (
@@ -58,7 +58,7 @@ export default function ForgotPassword() {
               />
             </div>
             <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
-              {submitting ? "Sending..." : "Send reset link"}
+              {submitting ? "Sending..." : "Send Reset Link"}
             </button>
           </form>
         )}

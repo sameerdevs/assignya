@@ -36,12 +36,12 @@ const STAGE_MESSAGE_INTERVAL_MS = 2200;
 // driven (see pipeline.js), the same honest-simulation approach the rest of
 // this app already uses for anything without a more granular backend signal.
 const QUALITY_CHECKS = [
-  { label: "Following your selected outline", at: 20 },
-  { label: "Matching your writing style", at: 35 },
-  { label: "Maintaining academic tone", at: 50 },
-  { label: "Validating citations", at: 68 },
-  { label: "Checking formatting", at: 85 },
-  { label: "Final quality review", at: 97 },
+  { label: "Following Your Selected Outline", at: 20 },
+  { label: "Matching Your Writing Style", at: 35 },
+  { label: "Maintaining Academic Tone", at: 50 },
+  { label: "Validating Citations", at: 68 },
+  { label: "Checking Formatting", at: 85 },
+  { label: "Final Quality Review", at: 97 },
 ];
 
 const TIPS = [
@@ -159,7 +159,7 @@ export default function DraftGenerationScreen({ job, stageKey, percent }) {
         <div className="outline-plan-icon">
           <DocumentPenIcon />
         </div>
-        <h2>Generating your draft</h2>
+        <h2>Generating Your Draft</h2>
         <p key={messageIndex} className="outline-plan-message outline-plan-status-fade">
           {messages[messageIndex]}
         </p>
@@ -169,7 +169,7 @@ export default function DraftGenerationScreen({ job, stageKey, percent }) {
         </div>
 
         <div className="outline-plan-step-label">
-          {stepPosition >= 0 ? `Step ${stepPosition + 1} of ${steps.length} — ${steps[stepPosition].label}` : "Starting..."}
+          {stepPosition >= 0 ? `Step ${stepPosition + 1} of ${steps.length}: ${steps[stepPosition].label}` : "Starting..."}
         </div>
 
         <div className="draft-gen-steps">

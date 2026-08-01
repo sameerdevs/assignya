@@ -168,7 +168,7 @@ export default function Account() {
       <div className="page">
         <div className="page-header">
           <div>
-            <h1>Account settings</h1>
+            <h1>Account Settings</h1>
             <p>Manage your profile and see exactly how your drafts are personalized to your writing.</p>
           </div>
         </div>
@@ -197,11 +197,11 @@ export default function Account() {
 
           <div className="two-col">
             <div className="field">
-              <label>Full name</label>
+              <label>Full Name</label>
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="field">
-              <label>Academic level</label>
+              <label>Academic Level</label>
               <select className="select" value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)}>
                 {ACADEMIC_LEVELS.map((level) => (
                   <option key={level} value={level}>
@@ -224,18 +224,18 @@ export default function Account() {
             onClick={handleSaveProfile}
             disabled={savingProfile || !profileDirty}
           >
-            {savingProfile ? "Saving..." : "Save profile"}
+            {savingProfile ? "Saving..." : "Save Profile"}
           </button>
 
           <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid var(--color-border)" }}>
             {!showPasswordForm ? (
               <button className="btn btn-secondary" onClick={() => setShowPasswordForm(true)}>
-                Change password
+                Change Password
               </button>
             ) : (
               <div>
                 <div className="field">
-                  <label>Current password</label>
+                  <label>Current Password</label>
                   <input
                     className="input"
                     type="password"
@@ -245,7 +245,7 @@ export default function Account() {
                 </div>
                 <div className="two-col">
                   <div className="field">
-                    <label>New password</label>
+                    <label>New Password</label>
                     <input
                       className="input"
                       type="password"
@@ -256,7 +256,7 @@ export default function Account() {
                     <span className="hint">At least 8 characters.</span>
                   </div>
                   <div className="field">
-                    <label>Confirm new password</label>
+                    <label>Confirm New Password</label>
                     <input
                       className="input"
                       type="password"
@@ -271,7 +271,7 @@ export default function Account() {
                     onClick={handleChangePassword}
                     disabled={changingPassword || !currentPassword || !newPassword}
                   >
-                    {changingPassword ? "Updating..." : "Update password"}
+                    {changingPassword ? "Updating..." : "Update Password"}
                   </button>
                   <button
                     className="btn btn-secondary"
@@ -305,12 +305,12 @@ export default function Account() {
           <div className="card card-padded" style={{ marginBottom: 20 }}>
             <SectionHeader
               icon={<SparkleIcon width={22} height={22} />}
-              title="Writing style profile"
+              title="Writing Style Profile"
               description="These settings tell Assignya how to write drafts that sound like you. They're extracted automatically from your writing sample below, but you can also adjust them manually."
             />
 
             <div className="style-attr-row">
-              <label>Sentence length</label>
+              <label>Sentence Length</label>
               <select
                 className="select"
                 value={attrs.sentence_length || "varied"}
@@ -326,7 +326,7 @@ export default function Account() {
             </div>
 
             <div className="style-attr-row">
-              <label>Vocabulary register</label>
+              <label>Vocabulary Register</label>
               <select
                 className="select"
                 value={attrs.vocabulary_register || "moderate"}
@@ -342,7 +342,7 @@ export default function Account() {
             </div>
 
             <div className="style-attr-row">
-              <label>Writing tone</label>
+              <label>Writing Tone</label>
               <select
                 className="select"
                 value={attrs.writing_tone || "balanced"}
@@ -358,7 +358,7 @@ export default function Account() {
             </div>
 
             <div className="style-attr-row">
-              <label>Argument structure</label>
+              <label>Argument Structure</label>
               <select
                 className="select"
                 value={attrs.argument_structure || "point-by-point"}
@@ -374,7 +374,7 @@ export default function Account() {
             </div>
 
             <div className="style-attr-row">
-              <label>Favored connector words (comma-separated, up to 6)</label>
+              <label>Favored Connector Words (comma-separated, up to 6)</label>
               <input
                 className="input"
                 value={connectorInput}
@@ -384,7 +384,7 @@ export default function Account() {
             </div>
 
             <div className="style-attr-row">
-              <label>Field of study</label>
+              <label>Field of Study</label>
               <input
                 className="input"
                 value={attrs.field_of_study || ""}
@@ -394,7 +394,7 @@ export default function Account() {
             </div>
 
             <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save style profile"}
+              {saving ? "Saving..." : "Save Style Profile"}
             </button>
             {profile?.updated_at && (
               <p style={{ marginTop: 12, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
@@ -408,7 +408,7 @@ export default function Account() {
         <div className="card card-padded" style={{ marginBottom: 20 }}>
           <SectionHeader
             icon={<DocumentPenIcon width={22} height={22} />}
-            title="Writing sample"
+            title="Writing Sample"
             description="The source text your style profile above was extracted from. Rewrite it and re-analyze to update those settings with a fresh extraction."
           />
           <div className="field">
@@ -443,7 +443,7 @@ export default function Account() {
             onClick={handleReExtract}
             disabled={reExtracting || !paragraphValid}
           >
-            {reExtracting ? "Re-analyzing..." : "Re-analyze paragraph"}
+            {reExtracting ? "Re-analyzing..." : "Re-Analyze Paragraph"}
           </button>
         </div>
 
@@ -451,7 +451,7 @@ export default function Account() {
         <div className="card card-padded">
           <SectionHeader
             icon={<StarIcon width={22} height={22} />}
-            title="Plan & usage"
+            title="Plan & Usage"
             description="Assignya is currently free for every student. Paid plans are coming soon."
           />
           <div className="two-col">
@@ -460,7 +460,7 @@ export default function Account() {
               <p style={{ margin: 0, fontWeight: 600 }}>Free</p>
             </div>
             <div className="field">
-              <label>Drafts generated this month</label>
+              <label>Drafts Generated This Month</label>
               <p style={{ margin: 0, fontWeight: 600 }}>
                 {usage ? usage.draftsThisMonth : "..."}
               </p>

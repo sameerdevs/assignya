@@ -2,6 +2,21 @@ import { useState } from "react";
 import { CheckIcon } from "./icons.jsx";
 
 const MESSAGE_MIN = 10;
+// Vercel's serverless functions cap the whole request body at 4.5MB, and
+// base64 adds ~37% overhead on top of the raw file — 3MB raw becomes ~4.1MB
+// encoded, leaving headroom for the rest of the JSON payload.
+const ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024;
+
+// Reads a File into a base64 data URL for sending as JSON — avoids needing a
+// multipart parser in the Vercel function (see api/contact.js).
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Failed to read the attached file."));
+    reader.readAsDataURL(file);
+  });
+}
 
 // Runs as a Vercel Serverless Function alongside the frontend — independent
 // of the Render backend, so the contact form keeps working even if Render is down.
@@ -34,7 +49,7 @@ export const TOPIC_GROUPS = [
   },
   {
     label: "Other",
-    options: ["Other — describe below"],
+    options: ["Other: describe below"],
   },
 ];
 
@@ -43,10 +58,28 @@ export default function ContactForm() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [topic, setTopic] = useState("");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [attachment, setAttachment] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
+
+  const handleAttachmentChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file after removing it
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Attachment must be an image.");
+      return;
+    }
+    if (file.size > ATTACHMENT_MAX_BYTES) {
+      setError("Attachment must be under 3MB.");
+      return;
+    }
+    setError(null);
+    setAttachment(file);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -55,12 +88,19 @@ export default function ContactForm() {
       setError("Please select an issue.");
       return;
     }
+    if (!subject.trim()) {
+      setError("Please enter a subject.");
+      return;
+    }
     if (message.trim().length < MESSAGE_MIN) {
       setError(`Message must be at least ${MESSAGE_MIN} characters.`);
       return;
     }
     setSubmitting(true);
     try {
+      const attachmentPayload = attachment
+        ? { name: attachment.name, type: attachment.type, dataUrl: await fileToDataUrl(attachment) }
+        : null;
       const res = await fetch(CONTACT_FUNCTION_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -69,7 +109,9 @@ export default function ContactForm() {
           email: email.trim(),
           phone: phone.trim(),
           topic,
+          subject: subject.trim(),
           message: message.trim(),
+          attachment: attachmentPayload,
         }),
       });
       if (!res.ok) {
@@ -90,8 +132,8 @@ export default function ContactForm() {
         <span className="landing-contact-sent-icon">
           <CheckIcon />
         </span>
-        <h3>Message sent</h3>
-        <p>Thanks &mdash; we&rsquo;ll get back to you at {email || "the email you provided"} soon.</p>
+        <h3>Message Sent</h3>
+        <p>Thanks, we&rsquo;ll get back to you at {email || "the email you provided"} soon.</p>
       </div>
     );
   }
@@ -99,6 +141,10 @@ export default function ContactForm() {
   return (
     <form className="landing-contact-card" onSubmit={handleSubmit}>
       {error && <div className="error-banner">{error}</div>}
+
+      <p className="hint" style={{ marginBottom: 16 }}>
+        Fields marked <span className="required-asterisk">*</span> are required.
+      </p>
 
       <div className="landing-contact-row">
         <div className="field">
@@ -124,7 +170,7 @@ export default function ContactForm() {
 
       <div className="field">
         <label>
-          What&rsquo;s the issue? <span className="required-asterisk">*</span>
+          What&rsquo;s the Issue? <span className="required-asterisk">*</span>
         </label>
         <select className="select" value={topic} onChange={(e) => setTopic(e.target.value)} required>
           <option value="" disabled>
@@ -143,13 +189,26 @@ export default function ContactForm() {
       </div>
 
       <div className="field">
-        <label>Phone (optional)</label>
+        <label>Phone</label>
         <input
           className="input"
           type="tel"
           placeholder="+1 555 000 0000"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
+        />
+      </div>
+
+      <div className="field">
+        <label>
+          Subject <span className="required-asterisk">*</span>
+        </label>
+        <input
+          className="input"
+          placeholder="A short summary of your issue"
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          required
         />
       </div>
 
@@ -169,8 +228,23 @@ export default function ContactForm() {
         </span>
       </div>
 
+      <div className="field">
+        <label>Attachment</label>
+        {attachment ? (
+          <div className="contact-attachment-chip">
+            <span>{attachment.name}</span>
+            <button type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment">
+              &times;
+            </button>
+          </div>
+        ) : (
+          <input className="input" type="file" accept="image/*" onChange={handleAttachmentChange} />
+        )}
+        <span className="hint">Screenshot of the issue, if you have one. Images only, up to 3MB.</span>
+      </div>
+
       <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={submitting}>
-        {submitting ? "Sending..." : "Send message"}
+        {submitting ? "Sending..." : "Send Message"}
       </button>
     </form>
   );
