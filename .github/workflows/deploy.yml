@@ -21,8 +21,7 @@ jobs:
         run: |
           mkdir -p .vercel
           printf '{"projectId":"%s","orgId":"%s"}' "$VERCEL_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
-          npx --yes vercel@58.4.4 build --prod --token="$VERCEL_TOKEN"
-          npx --yes vercel@58.4.4 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@58.4.4 deploy --prod --yes --token="$VERCEL_TOKEN"
 
   deploy-backend:
     runs-on: ubuntu-latest
