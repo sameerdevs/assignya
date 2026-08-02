@@ -12,6 +12,7 @@ import {
   CompassIcon,
   DocumentPenIcon,
   EditIcon,
+  GlobeIcon,
   GraduationCapIcon,
   ShieldIcon,
   SparkleIcon,
@@ -233,6 +234,24 @@ export default function Landing() {
             ))}
           </div>
         </div>
+      </section>
+
+      <SectionDivider />
+
+      <section className="landing-section">
+        <Reveal as="div" className="landing-section-inner centered">
+          <span className="landing-label">
+            <GlobeIcon width={16} height={16} /> Multiple Languages
+          </span>
+          <h2>Generate Documents in Multiple Languages</h2>
+          <p className="landing-section-lede">
+            Produce professionally structured academic documents in your preferred language while
+            maintaining consistent formatting, citations, and writing quality.
+          </p>
+          <p className="landing-section-lede">
+            Don&rsquo;t see your language on the list? Let us know and we&rsquo;ll get it added for you.
+          </p>
+        </Reveal>
       </section>
 
       <SectionDivider />
