@@ -1818,10 +1818,7 @@ input[type="range"] {
 /* ---------- Generic section shell ---------- */
 .landing-section {
   padding: 96px 32px;
-}
-
-.landing-section-alt {
-  background: var(--landing-alt-bg);
+  background: var(--color-surface);
 }
 
 .landing-section-inner {
@@ -1865,38 +1862,6 @@ input[type="range"] {
 .landing-section-inner.centered .landing-section-lede {
   margin-left: auto;
   margin-right: auto;
-}
-
-/* ---------- Section divider ---------- */
-.section-divider {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  max-width: 320px;
-  margin: 0 auto;
-  padding: 0 32px;
-  position: relative;
-  top: 0;
-  height: 0;
-  transform: translateY(-1px);
-  z-index: 5;
-}
-
-.section-divider-line {
-  flex: 1;
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--brand-blue), transparent);
-}
-
-.section-divider-dot {
-  width: 9px;
-  height: 9px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--brand-gradient);
-  box-shadow: 0 0 0 5px var(--color-surface), 0 0 16px rgba(155, 92, 246, 0.5);
 }
 
 /* ---------- How it works: flowchart ---------- */
@@ -2090,6 +2055,10 @@ input[type="range"] {
 }
 
 .landing-section-about .landing-about-pillar p {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.landing-section-about .landing-benefit p {
   color: rgba(255, 255, 255, 0.62);
 }
 

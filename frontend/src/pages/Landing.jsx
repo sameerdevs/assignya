@@ -118,19 +118,6 @@ const CONTACT_BENEFITS = [
   { icon: ShieldIcon, title: "Email Us Directly", body: "Reach us anytime at info@assignya.com." },
 ];
 
-// A short decorative rule between major sections — explicit visual
-// segmentation (as opposed to relying on alternating background tints
-// alone) so the page reads as distinct chapters, not one continuous scroll.
-function SectionDivider() {
-  return (
-    <div className="section-divider" aria-hidden="true">
-      <span className="section-divider-line" />
-      <span className="section-divider-dot" />
-      <span className="section-divider-line" />
-    </div>
-  );
-}
-
 export default function Landing() {
   const [activeLanguage, setActiveLanguage] = useState(0);
   const preview = LANGUAGE_PREVIEWS[activeLanguage];
@@ -195,8 +182,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <SectionDivider />
-
       <section className="landing-section" id="how-it-works">
         <Reveal as="div" className="landing-section-inner centered">
           <span className="landing-label">How It Works</span>
@@ -224,8 +209,6 @@ export default function Landing() {
           </div>
         </div>
       </section>
-
-      <SectionDivider />
 
       <section className="landing-section landing-section-about" id="about">
         <div className="landing-section-inner landing-about-grid">
@@ -257,9 +240,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <SectionDivider />
-
-      <section className="landing-section landing-section-alt">
+      <section className="landing-section">
         <div className="landing-section-inner landing-languages-grid">
           <Reveal as="div">
             <span className="landing-label">
@@ -311,9 +292,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <SectionDivider />
-
-      <section className="landing-section">
+      <section className="landing-section landing-section-about">
         <Reveal as="div" className="landing-section-inner centered">
           <span className="landing-label">Benefits</span>
           <h2>Why Students Choose Assignya</h2>
@@ -330,9 +309,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <SectionDivider />
-
-      <section className="landing-section landing-section-alt">
+      <section className="landing-section">
         <Reveal as="div" className="landing-section-inner centered">
           <span className="landing-label">Student Stories</span>
           <h2>What Students Are Saying</h2>
@@ -341,8 +318,6 @@ export default function Landing() {
           <Testimonials />
         </Reveal>
       </section>
-
-      <SectionDivider />
 
       <section className="landing-section landing-section-dark" id="pricing">
         <Reveal as="div" className="landing-section-inner centered">
@@ -374,8 +349,6 @@ export default function Landing() {
           </div>
         </Reveal>
       </section>
-
-      <SectionDivider />
 
       <section className="landing-section" id="contact">
         <div className="landing-section-inner landing-contact-grid">
@@ -415,7 +388,7 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      <section className="landing-section landing-section-alt">
+      <section className="landing-section">
         <Reveal as="div" className="landing-section-inner" style={{ textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
           <span className="landing-label">Newsletter</span>
           <h2 style={{ marginBottom: 8 }}>Stay in the Loop</h2>

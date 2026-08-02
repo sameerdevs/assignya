@@ -43,11 +43,6 @@
   --landing-ink: #0a0e1f;
   --landing-ink-soft: #141a33;
 
-  /* Marketing-site-only section background — a very light blue tint used to
-     alternate with white so scroll rhythm reads as distinct bands without
-     touching --color-surface-secondary (shared with the authenticated app). */
-  --landing-alt-bg: #f6f8ff;
-
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
