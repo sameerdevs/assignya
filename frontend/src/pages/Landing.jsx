@@ -159,10 +159,6 @@ export default function Landing() {
               minutes, matched to your own writing style, built from an outline you
               approve, and always reviewed by you before anything gets exported.
             </p>
-            <p className="landing-hero-deadline-note">
-              <span className="landing-hero-deadline-note-icon">&#9203;</span> Your deadline
-              won&rsquo;t wait. Neither does Assignya.
-            </p>
             <div className="landing-hero-actions">
               <Link to="/signup" className="btn btn-primary btn-lg">
                 Get Started
