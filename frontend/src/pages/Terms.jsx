@@ -1,3 +1,4 @@
+import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 
 // Placeholders in [BRACKETS] mark spots that need your actual legal entity
@@ -7,7 +8,9 @@ import PublicLayout from "../components/PublicLayout.jsx";
 // pricing is set, entity name/address).
 export default function Terms() {
   return (
-    <PublicLayout>
+    <>
+      <Seo title="Terms & Conditions - Assignya" description="The terms that govern use of Assignya's academic drafting tool." path="/terms" />
+      <PublicLayout>
       <div className="page legal-page">
         <div className="page-header">
           <div>
@@ -114,6 +117,7 @@ export default function Terms() {
           </p>
         </div>
       </div>
-    </PublicLayout>
+      </PublicLayout>
+    </>
   );
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
+import Seo from "../components/Seo.jsx";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
@@ -49,6 +50,11 @@ export default function Signup() {
 
   return (
     <div className="auth-shell">
+      <Seo
+        title="Create Your Account - Assignya"
+        description="Sign up for Assignya and turn your assignment brief into a structured, style-matched first draft in minutes."
+        path="/signup"
+      />
       <ThemeToggle className="auth-theme-toggle" />
       <div className="card auth-card">
         <Link to="/" className="auth-logo-link">

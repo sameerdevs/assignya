@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import { api } from "../api/client.js";
 
 // Per-model $/1M-token rates, not one blanket rate — usage now spans
@@ -102,6 +103,7 @@ export default function AdminUsage() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/admin/usage" />
       <div className="page-header">
         <div>
           <h1>Token Usage &amp; Cost</h1>

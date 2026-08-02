@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
 import { CheckIcon, LayersIcon, StarIcon } from "../components/icons.jsx";
@@ -195,6 +196,7 @@ export default function OutlineSelect() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/generate/outline" />
       <div className="page">
         <div className="outline-select-header">
           <h1>Choose Your Draft Structure</h1>

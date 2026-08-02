@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation, Link } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import DraftGenerationScreen from "../components/DraftGenerationScreen.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
@@ -106,6 +107,7 @@ export default function JobStatus() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/jobs" />
       <div className="page" style={{ maxWidth: 1280 }}>
         {error && <div className="error-banner">{error}</div>}
         <DraftGenerationScreen job={job} stageKey={stageKey} percent={percent} />

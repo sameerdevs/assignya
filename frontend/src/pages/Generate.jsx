@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import OutlinePlanningScreen from "../components/OutlinePlanningScreen.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
@@ -406,6 +407,7 @@ export default function Generate() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/generate" />
       <div className="page">
         <div className="page-header">
           <div>

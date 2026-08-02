@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import { api } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -165,6 +166,7 @@ export default function Account() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/account" />
       <div className="page">
         <div className="page-header">
           <div>

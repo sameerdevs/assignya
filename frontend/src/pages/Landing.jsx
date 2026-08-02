@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
+import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 import Reveal from "../components/Reveal.jsx";
 import ContactForm from "../components/ContactForm.jsx";
@@ -116,7 +117,13 @@ function SectionDivider() {
 
 export default function Landing() {
   return (
-    <PublicLayout>
+    <>
+      <Seo
+        title="Assignya - AI-Assisted Academic Draft Assistant for Students"
+        description="Turn your assignment brief into a structured, style-matched first draft in minutes. Pick an outline, review every section, then export to Word or PDF."
+        path="/"
+      />
+      <PublicLayout>
       <section className="landing-hero">
         <div className="landing-hero-glow" aria-hidden="true" />
         <div className="landing-hero-grid">
@@ -352,6 +359,7 @@ export default function Landing() {
           </div>
         </Reveal>
       </section>
-    </PublicLayout>
+      </PublicLayout>
+    </>
   );
 }

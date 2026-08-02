@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -171,6 +172,7 @@ export default function Dashboard() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/dashboard" />
       <div className="page">
         <div className="dash-greeting">
           <h1>

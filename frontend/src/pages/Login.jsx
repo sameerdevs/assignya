@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
+import Seo from "../components/Seo.jsx";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 
 export default function Login() {
@@ -32,6 +33,7 @@ export default function Login() {
 
   return (
     <div className="auth-shell">
+      <Seo title="Log In - Assignya" description="Sign in to continue drafting with Assignya." path="/login" />
       <ThemeToggle className="auth-theme-toggle" />
       <div className="card auth-card">
         <Link to="/" className="auth-logo-link">

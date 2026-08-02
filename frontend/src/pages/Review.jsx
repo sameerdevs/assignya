@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
+import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
@@ -134,6 +135,7 @@ export default function Review() {
 
   return (
     <AppLayout>
+      <Seo noindex path="/review" />
       <div className="page" style={{ maxWidth: 1120 }}>
         <div className="page-header">
           <div>
