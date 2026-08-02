@@ -163,10 +163,13 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks: titledBlocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
-  const maxVisualElements = Number.isFinite(formattingSpec?.visual_elements_max)
-    ? formattingSpec.visual_elements_max
+  const maxTables = Number.isFinite(formattingSpec?.tables_max)
+    ? formattingSpec.tables_max
     : DEFAULT_MAX_VISUAL_ELEMENTS;
-  const blocks = sanitizeVisualBlocks(titledBlocks, maxVisualElements);
+  const maxCharts = Number.isFinite(formattingSpec?.charts_max)
+    ? formattingSpec.charts_max
+    : DEFAULT_MAX_VISUAL_ELEMENTS;
+  const blocks = sanitizeVisualBlocks(titledBlocks, maxTables, maxCharts);
   const { regularFont, boldFont, fontSize, headingFontSize, headingFontSizeExplicit, lineGap, margin, align, pageNumbers } =
     resolvePdfFormatting(formattingSpec);
 
@@ -223,6 +226,11 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
 
   for (const block of blocks) {
     if (block.type === "heading") {
+      // References always starts its own page (see render.js — it's
+      // always appended as a single "## References" heading), regardless
+      // of how the preceding section happens to fall on the page.
+      if (block.text?.trim() === "References") doc.addPage();
+
       // Only H1/H2 go in the TOC — keeps it to a page and matches what a
       // student would expect to see listed (sections, not every subheading).
       if (block.level <= 2) {
@@ -255,15 +263,18 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
     doc.text(plainText, { lineGap, paragraphGap: 6, align });
   }
 
-  // --- Page numbers (bottom center of every page) ---
+  // --- Page numbers (bottom center of every page except the cover) ---
+  // The cover page (the very first buffered page) stays unnumbered, and the
+  // table of contents — the next page — displays "1", matching the docx
+  // export's convention (see docxRenderer.js's titlePage/pageNumbers.start).
   if (pageNumbers) {
     const range = doc.bufferedPageRange();
-    for (let i = range.start; i < range.start + range.count; i++) {
+    for (let i = range.start + 1; i < range.start + range.count; i++) {
       doc.switchToPage(i);
       doc
         .font(regularFont)
         .fontSize(fontSize - 2)
-        .text(String(i - range.start + 1), 0, doc.page.height - margin / 2, {
+        .text(String(i - range.start), 0, doc.page.height - margin / 2, {
           align: "center",
           width: doc.page.width,
         });
