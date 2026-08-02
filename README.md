@@ -12,9 +12,6 @@ export is only reachable after an explicit review step.
   set (enforced by a DB `CHECK` constraint, not just app logic), and the only
   route that can set `status = done` is the explicit export action
   ([backend/src/routes/export.js](backend/src/routes/export.js)).
-- **No detection-evasion features.** The tone slider adjusts drafting style
-  only. There is no detector-score preview or "humanization" pass anywhere in
-  the codebase.
 - **AI-generation disclosure metadata.** Every exported file carries a
   machine-readable disclosure marker: a custom XML property in `.docx`
   ([docxRenderer.js](backend/src/renderers/docxRenderer.js)) and a stamped
