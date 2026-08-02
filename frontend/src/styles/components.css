@@ -1901,7 +1901,10 @@ input[type="range"] {
   font-family: var(--font-display);
   font-size: 1.6rem;
   font-weight: 500;
-  color: var(--color-border-strong);
+  /* --color-border-strong reads fine as a hairline/border but fails WCAG
+     contrast (~1.6:1 on white) as real text — swapped for --color-ink-muted
+     (~6.25:1), which still reads as subtle/secondary next to the heading. */
+  color: var(--color-ink-muted);
   transition: color 0.25s ease;
 }
 
@@ -2685,11 +2688,13 @@ input[type="range"] {
   gap: 56px;
 }
 
-.public-footer-links h4 {
+.public-footer-links h2 {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.4);
+  /* 0.4 opacity measured ~3.8:1 against the footer's dark background —
+     under WCAG AA's 4.5:1 floor for small text. 0.55 clears it with margin. */
+  color: rgba(255, 255, 255, 0.55);
   margin-bottom: 14px;
 }
 

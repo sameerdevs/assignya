@@ -148,17 +148,18 @@ export default function ContactForm() {
 
       <div className="landing-contact-row">
         <div className="field">
-          <label>
+          <label htmlFor="contact-name">
             Name <span className="required-asterisk">*</span>
           </label>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+          <input id="contact-name" className="input" value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
 
         <div className="field">
-          <label>
+          <label htmlFor="contact-email">
             Email <span className="required-asterisk">*</span>
           </label>
           <input
+            id="contact-email"
             className="input"
             type="email"
             value={email}
@@ -169,10 +170,10 @@ export default function ContactForm() {
       </div>
 
       <div className="field">
-        <label>
+        <label htmlFor="contact-topic">
           What&rsquo;s the Issue? <span className="required-asterisk">*</span>
         </label>
-        <select className="select" value={topic} onChange={(e) => setTopic(e.target.value)} required>
+        <select id="contact-topic" className="select" value={topic} onChange={(e) => setTopic(e.target.value)} required>
           <option value="" disabled>
             Select an issue
           </option>
@@ -189,8 +190,9 @@ export default function ContactForm() {
       </div>
 
       <div className="field">
-        <label>Phone</label>
+        <label htmlFor="contact-phone">Phone</label>
         <input
+          id="contact-phone"
           className="input"
           type="tel"
           placeholder="+1 555 000 0000"
@@ -200,10 +202,11 @@ export default function ContactForm() {
       </div>
 
       <div className="field">
-        <label>
+        <label htmlFor="contact-subject">
           Subject <span className="required-asterisk">*</span>
         </label>
         <input
+          id="contact-subject"
           className="input"
           placeholder="A short summary of your issue"
           value={subject}
@@ -213,10 +216,11 @@ export default function ContactForm() {
       </div>
 
       <div className="field">
-        <label>
+        <label htmlFor="contact-message">
           Message <span className="required-asterisk">*</span>
         </label>
         <textarea
+          id="contact-message"
           className="textarea"
           placeholder="Describe your issue in as much detail as possible: what you were doing, what you expected, and what happened instead."
           value={message}
@@ -229,7 +233,7 @@ export default function ContactForm() {
       </div>
 
       <div className="field">
-        <label>Attachment</label>
+        <label htmlFor="contact-attachment">Attachment</label>
         {attachment ? (
           <div className="contact-attachment-chip">
             <span>{attachment.name}</span>
@@ -238,7 +242,7 @@ export default function ContactForm() {
             </button>
           </div>
         ) : (
-          <input className="input" type="file" accept="image/*" onChange={handleAttachmentChange} />
+          <input id="contact-attachment" className="input" type="file" accept="image/*" onChange={handleAttachmentChange} />
         )}
         <span className="hint">Screenshot of the issue, if you have one. Images only, up to 3MB.</span>
       </div>

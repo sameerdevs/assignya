@@ -234,7 +234,7 @@ export default function Landing() {
                 <span className="landing-about-pillar-icon">
                   <p.icon />
                 </span>
-                <h4>{p.title}</h4>
+                <h3>{p.title}</h3>
                 <p>{p.body}</p>
               </Reveal>
             ))}
@@ -324,7 +324,7 @@ export default function Landing() {
                     <b.icon />
                   </span>
                   <div>
-                    <h4>{b.title}</h4>
+                    <h3>{b.title}</h3>
                     <p>{b.body}</p>
                   </div>
                 </div>
