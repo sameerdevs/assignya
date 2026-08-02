@@ -16,6 +16,12 @@ const TASK_BRIEF_MIN = 100;
 // safety net only (against an accidental multi-megabyte paste), not a
 // content limit; it's far past anything a genuine task brief would hit.
 const TASK_BRIEF_MAX = 20000;
+// Matches Generate.jsx's MAX_CUSTOM_WORDS — the actual abuse control against
+// an absurd request (e.g. someone typing 10,000 pages) has to live here,
+// server-side, since the frontend's own cap is trivially bypassable via a
+// direct API call. Long-term this should be superseded by a real
+// package/word-balance limit, but until that exists this is the backstop.
+const MAX_TARGET_WORD_COUNT = 24000;
 const NUMBER_OF_SOURCES_OPTIONS = new Set(["0", "3", "5", "8+"]);
 const KNOWN_SOURCES_MAX = 5000;
 // Matches Generate.jsx's language dropdown — validated here too since this
@@ -100,10 +106,10 @@ generationRouter.post("/outline-options", async (req, res, next) => {
     }
 
     const wordMin = Number.isFinite(Number(targetWordCountMin)) && Number(targetWordCountMin) > 0
-      ? Number(targetWordCountMin)
+      ? Math.min(Number(targetWordCountMin), MAX_TARGET_WORD_COUNT)
       : 1500;
     const wordMax = Number.isFinite(Number(targetWordCountMax)) && Number(targetWordCountMax) >= wordMin
-      ? Number(targetWordCountMax)
+      ? Math.min(Number(targetWordCountMax), MAX_TARGET_WORD_COUNT)
       : Math.round(wordMin * 1.3);
 
     const { outlines, recommendedIndex, recommendedReason } = await generateOutlineOptions({
@@ -157,7 +163,8 @@ generationRouter.post("/", async (req, res, next) => {
       alignment,
       pageNumbers,
       visualElements,
-      visualElementsMax,
+      tablesMax,
+      chartsMax,
       studentId,
       courseName,
       courseCode,
@@ -202,15 +209,17 @@ generationRouter.post("/", async (req, res, next) => {
       Number(targetWordCountMin) > 0 &&
       Number(targetWordCountMax) >= Number(targetWordCountMin)
     ) {
-      manualOverrides.target_word_count_min = Number(targetWordCountMin);
-      manualOverrides.target_word_count_max = Number(targetWordCountMax);
+      manualOverrides.target_word_count_min = Math.min(Number(targetWordCountMin), MAX_TARGET_WORD_COUNT);
+      manualOverrides.target_word_count_max = Math.min(Number(targetWordCountMax), MAX_TARGET_WORD_COUNT);
       // Also set the single-value field for the Review page's "Detected
       // Formatting" panel, which only knows about formattingSpec.target_word_count
       // (a display-only concept, separate from the min/max band the
       // generation pipeline actually validates against).
-      manualOverrides.target_word_count = Math.round((Number(targetWordCountMin) + Number(targetWordCountMax)) / 2);
+      manualOverrides.target_word_count = Math.round(
+        (manualOverrides.target_word_count_min + manualOverrides.target_word_count_max) / 2
+      );
     } else if (Number.isFinite(Number(targetWordCount)) && Number(targetWordCount) > 0) {
-      manualOverrides.target_word_count = Number(targetWordCount);
+      manualOverrides.target_word_count = Math.min(Number(targetWordCount), MAX_TARGET_WORD_COUNT);
     }
     if (citationStyle?.trim()) manualOverrides.citation_style = citationStyle.trim();
     if (fontFamily?.trim()) manualOverrides.font_family = fontFamily.trim();
@@ -266,14 +275,24 @@ generationRouter.post("/", async (req, res, next) => {
       const filtered = visualElements.filter((v) => ALLOWED_VISUAL_ELEMENTS.has(v));
       if (filtered.length > 0) {
         manualOverrides.visual_elements = filtered;
-        // Bounded 1-10 regardless of what's sent — the UI only offers 1-5,
+        // Bounded 0-10 regardless of what's sent — the UI only offers 0-5,
         // this is just a floor/ceiling against a direct API call trying to
-        // set something absurd (or 0/negative, which sanitizeVisualBlocks
-        // would otherwise treat as "no limit").
-        const requestedMax = Number(visualElementsMax);
-        manualOverrides.visual_elements_max = Number.isFinite(requestedMax)
-          ? Math.min(Math.max(Math.round(requestedMax), 1), 10)
-          : 3;
+        // set something absurd. Each type's cap only applies if that type
+        // was actually checked; an unchecked type's cap is left unset
+        // (interpreted as 0 by sanitizeVisualBlocks) so it can't sneak
+        // charts in via chartsMax alone without "charts" in the array.
+        if (filtered.includes("tables")) {
+          const requestedTablesMax = Number(tablesMax);
+          manualOverrides.tables_max = Number.isFinite(requestedTablesMax)
+            ? Math.min(Math.max(Math.round(requestedTablesMax), 0), 10)
+            : 3;
+        }
+        if (filtered.includes("charts")) {
+          const requestedChartsMax = Number(chartsMax);
+          manualOverrides.charts_max = Number.isFinite(requestedChartsMax)
+            ? Math.min(Math.max(Math.round(requestedChartsMax), 0), 10)
+            : 3;
+        }
       }
     }
 

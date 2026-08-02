@@ -19,6 +19,19 @@ const KNOWN_RATES = {
 };
 const FALLBACK_RATE = { inputPer1M: 2, outputPer1M: 12 };
 
+// The 3 Gemini models actually wired up in production (see env.js /
+// llmClient.js): geminiModel (main draft, gemini-3.1-pro-preview),
+// geminiPlanningModel (outline/planning tier), and geminiFallbackModel
+// (retried on a transient failure — currently the same model string as
+// planning, but tracked as its own row since that's an independent env
+// var and can be pointed elsewhere). Pinned here so their rates are always
+// visible/editable even before any usage against them has been logged.
+const PINNED_GEMINI_MODELS = [
+  ["gemini-3.1-pro-preview", "gemini"],
+  ["gemini-3.5-flash", "gemini"],
+  ["gemini-flash-latest", "gemini"],
+];
+
 function loadRates() {
   try {
     const saved = JSON.parse(localStorage.getItem(RATE_STORAGE_KEY));
@@ -67,10 +80,12 @@ export default function AdminUsage() {
   const measuredRows = data?.byAction.filter((r) => !r.is_estimated) || [];
   const estimatedRows = data?.byAction.filter((r) => r.is_estimated) || [];
 
-  // Distinct models actually present, each gets its own editable rate row
-  // instead of one blanket price applied to everything.
+  // Distinct models to show a rate row for: the 3 pinned Gemini models
+  // (always shown, even with zero usage so far) plus anything else actually
+  // seen in measured usage (e.g. OpenAI models, or a Gemini model outside
+  // the pinned 3 if an env var override points somewhere else).
   const modelsInUse = useMemo(() => {
-    const seen = new Map();
+    const seen = new Map(PINNED_GEMINI_MODELS);
     for (const row of measuredRows) {
       if (!seen.has(row.model)) seen.set(row.model, row.provider);
     }
@@ -105,13 +120,10 @@ export default function AdminUsage() {
         <>
           <div className="card card-padded" style={{ marginBottom: 24 }}>
             <p className="hint" style={{ margin: "0 0 12px" }}>
-              Each model in use gets its own rate, since usage is currently spread across more than one model, so a
-              single price would misprice whichever rows aren't on that exact model. Set these to your actual
-              provider pricing; cost figures below recompute live.
+              The 3 Gemini models wired up in production (main draft, planning, and fallback) always show a rate
+              row here, even before any usage is logged against them, plus anything else actually seen in measured
+              usage. Set these to your actual provider pricing; cost figures below recompute live.
             </p>
-            {modelsInUse.length === 0 && (
-              <p className="hint" style={{ margin: 0 }}>No measured usage yet. Rates will appear here once a real generation runs.</p>
-            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {modelsInUse.map(([model, provider]) => {
                 const rate = getRate(model);

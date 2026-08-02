@@ -18,7 +18,7 @@ export default function Signup() {
     password: "",
     academicLevel: "",
     aboutYou: "",
-    newsletterOptIn: false,
+    newsletterOptIn: true,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);

@@ -170,11 +170,14 @@ const TOC_HEADING_PATTERN = /^table of contents$/i;
  *  1. Drops any heading literally titled "Table of Contents" and the table
  *     immediately following it (the export system always builds the real
  *     one separately — see docxRenderer.js's buildTableOfContents).
- *  2. Caps the total number of table+chart blocks to `maxVisualElements`,
- *     dropping the excess (keeping the earliest ones, which are more
- *     likely to be near their relevant content than late ones bolted on).
+ *  2. Caps tables to `maxTables` and charts to `maxCharts` independently
+ *     (dropping the excess of each, keeping the earliest ones — more likely
+ *     to be near their relevant content than late ones bolted on) — separate
+ *     limits since the student picks each count independently on the
+ *     Generate form; a shared combined cap would let one type crowd out
+ *     the other's explicitly requested budget.
  */
-export function sanitizeVisualBlocks(blocks, maxVisualElements) {
+export function sanitizeVisualBlocks(blocks, maxTables, maxCharts) {
   const withoutFakeToc = [];
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
@@ -188,12 +191,21 @@ export function sanitizeVisualBlocks(blocks, maxVisualElements) {
     withoutFakeToc.push(block);
   }
 
-  if (!Number.isFinite(maxVisualElements) || maxVisualElements < 0) return withoutFakeToc;
+  const tablesBounded = Number.isFinite(maxTables) && maxTables >= 0;
+  const chartsBounded = Number.isFinite(maxCharts) && maxCharts >= 0;
+  if (!tablesBounded && !chartsBounded) return withoutFakeToc;
 
-  let visualCount = 0;
+  let tableCount = 0;
+  let chartCount = 0;
   return withoutFakeToc.filter((block) => {
-    if (block.type !== "table" && block.type !== "chart") return true;
-    visualCount += 1;
-    return visualCount <= maxVisualElements;
+    if (block.type === "table") {
+      tableCount += 1;
+      return !tablesBounded || tableCount <= maxTables;
+    }
+    if (block.type === "chart") {
+      chartCount += 1;
+      return !chartsBounded || chartCount <= maxCharts;
+    }
+    return true;
   });
 }
