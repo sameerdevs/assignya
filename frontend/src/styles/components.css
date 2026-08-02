@@ -1660,6 +1660,7 @@ input[type="range"] {
 .landing-hero-deadline-note-icon {
   display: inline-block;
   margin-left: -4px;
+  font-style: normal;
 }
 
 .landing-hero-deadline-note {
