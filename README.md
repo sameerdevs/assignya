@@ -5,23 +5,6 @@ formatting guidelines, set a tone preference, and get a first draft to
 **review and edit before export**. This is not a submission-ready generator —
 export is only reachable after an explicit review step.
 
-## Product constraints baked into the implementation
-
-- **Mandatory review step.** `Generate -> Review/Edit -> Export` is the only
-  path. `generation_jobs.status` can only reach `done` after `reviewed_at` is
-  set (enforced by a DB `CHECK` constraint, not just app logic), and the only
-  route that can set `status = done` is the explicit export action
-  ([backend/src/routes/export.js](backend/src/routes/export.js)).
-- **AI-generation disclosure metadata.** Every exported file carries a
-  machine-readable disclosure marker: a custom XML property in `.docx`
-  ([docxRenderer.js](backend/src/renderers/docxRenderer.js)) and a stamped
-  Info-dictionary entry in `.pdf`
-  ([pdfRenderer.js](backend/src/renderers/pdfRenderer.js)). The same record is
-  persisted in `generation_jobs.disclosure_metadata`
-  ([disclosureMetadata.js](backend/src/services/disclosureMetadata.js)) ahead
-  of EU AI Act Article 50(2).
-- **Transparent style profile.** The extracted style profile is fully visible
-  and editable at any time under Account settings — never a black box.
 
 ## Stack
 
