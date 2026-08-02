@@ -21,8 +21,8 @@ import { parseMarkdownBlocks, parseInlineRuns, sanitizeVisualBlocks } from "./ma
 import { renderChartPng, chartToTableBlock } from "./chartImage.js";
 
 // Hard fallback cap used whenever a job doesn't carry an explicit
-// visual_elements_max (older jobs, or the student left it on the default) —
-// see Generate.jsx's "Max visual elements" control and
+// tables_max/charts_max (older jobs, or the student left it on the
+// default) — see Generate.jsx's "Max tables"/"Max charts" controls and
 // sanitizeVisualBlocks() in markdownParser.js for the enforcement itself.
 const DEFAULT_MAX_VISUAL_ELEMENTS = 3;
 
@@ -358,10 +358,13 @@ export async function renderDocx({
   const allBlocks = parseMarkdownBlocks(markdown);
   const { title: extractedTitle, blocks: titledBlocks } = extractTitle(allBlocks);
   const title = documentTitle?.trim() || extractedTitle;
-  const maxVisualElements = Number.isFinite(formattingSpec?.visual_elements_max)
-    ? formattingSpec.visual_elements_max
+  const maxTables = Number.isFinite(formattingSpec?.tables_max)
+    ? formattingSpec.tables_max
     : DEFAULT_MAX_VISUAL_ELEMENTS;
-  const blocks = sanitizeVisualBlocks(titledBlocks, maxVisualElements);
+  const maxCharts = Number.isFinite(formattingSpec?.charts_max)
+    ? formattingSpec.charts_max
+    : DEFAULT_MAX_VISUAL_ELEMENTS;
+  const blocks = sanitizeVisualBlocks(titledBlocks, maxTables, maxCharts);
 
   const bodyChildrenPerBlock = await Promise.all(
     blocks.map(async (block, idx) => {
@@ -426,12 +429,22 @@ export async function renderDocx({
     sections: [
       {
         properties: {
+          // titlePage lets the cover page (the section's first page) use
+          // its own, separate "firstPage" footer instead of "default" —
+          // left empty below so the cover page stays unnumbered. Combined
+          // with pageNumbers.start: 0, the cover page counts as page 0
+          // (never shown), so the very next page (the table of contents)
+          // is the first one to actually display a number, and it shows
+          // "1" rather than "2".
+          titlePage: true,
           page: {
             margin: { top: marginTwips, bottom: marginTwips, left: marginTwips, right: marginTwips },
+            pageNumbers: { start: 0 },
           },
         },
         footers: pageNumbers
           ? {
+              firstPage: new Footer({ children: [new Paragraph({ children: [] })] }),
               default: new Footer({
                 children: [
                   new Paragraph({

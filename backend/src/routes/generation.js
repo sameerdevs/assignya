@@ -159,7 +159,8 @@ generationRouter.post("/", async (req, res, next) => {
       alignment,
       pageNumbers,
       visualElements,
-      visualElementsMax,
+      tablesMax,
+      chartsMax,
       studentId,
       courseName,
       courseCode,
@@ -264,14 +265,24 @@ generationRouter.post("/", async (req, res, next) => {
       const filtered = visualElements.filter((v) => ALLOWED_VISUAL_ELEMENTS.has(v));
       if (filtered.length > 0) {
         manualOverrides.visual_elements = filtered;
-        // Bounded 1-10 regardless of what's sent — the UI only offers 1-5,
+        // Bounded 0-10 regardless of what's sent — the UI only offers 0-5,
         // this is just a floor/ceiling against a direct API call trying to
-        // set something absurd (or 0/negative, which sanitizeVisualBlocks
-        // would otherwise treat as "no limit").
-        const requestedMax = Number(visualElementsMax);
-        manualOverrides.visual_elements_max = Number.isFinite(requestedMax)
-          ? Math.min(Math.max(Math.round(requestedMax), 1), 10)
-          : 3;
+        // set something absurd. Each type's cap only applies if that type
+        // was actually checked; an unchecked type's cap is left unset
+        // (interpreted as 0 by sanitizeVisualBlocks) so it can't sneak
+        // charts in via chartsMax alone without "charts" in the array.
+        if (filtered.includes("tables")) {
+          const requestedTablesMax = Number(tablesMax);
+          manualOverrides.tables_max = Number.isFinite(requestedTablesMax)
+            ? Math.min(Math.max(Math.round(requestedTablesMax), 0), 10)
+            : 3;
+        }
+        if (filtered.includes("charts")) {
+          const requestedChartsMax = Number(chartsMax);
+          manualOverrides.charts_max = Number.isFinite(requestedChartsMax)
+            ? Math.min(Math.max(Math.round(requestedChartsMax), 0), 10)
+            : 3;
+        }
       }
     }
 

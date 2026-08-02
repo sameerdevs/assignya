@@ -129,7 +129,9 @@ export default function Generate() {
   const [title, setTitle] = useState("");
   const [taskBrief, setTaskBrief] = useState("");
   const [subject, setSubject] = useState("");
+  const [subjectOther, setSubjectOther] = useState("");
   const [assignmentType, setAssignmentType] = useState("");
+  const [assignmentTypeOther, setAssignmentTypeOther] = useState("");
   const [thesisAngle, setThesisAngle] = useState("");
   // "" (Let AI determine, default) and "search" both allow generation to
   // look up additional real sources via web search when the student's own
@@ -180,11 +182,13 @@ export default function Generate() {
   // it's never a request to force one in. See generate.js's
   // visualElementsInstruction for the prompt side of this contract.
   const [visualElements, setVisualElements] = useState([]);
-  // How many tables+charts, combined, are allowed across the whole
-  // document — enforced as a hard cap at export time (see
-  // sanitizeVisualBlocks in markdownParser.js), not just a prompt request,
-  // so it can't be exceeded regardless of what the model produces.
-  const [visualElementsMax, setVisualElementsMax] = useState(3);
+  // How many tables, and how many charts, are allowed across the whole
+  // document — set independently per type, enforced as a hard cap at
+  // export time (see sanitizeVisualBlocks in markdownParser.js), not just
+  // a prompt request, so it can't be exceeded regardless of what the model
+  // produces.
+  const [tablesMax, setTablesMax] = useState(3);
+  const [chartsMax, setChartsMax] = useState(3);
 
   // Cover-page identity fields — pure pass-through, never inferred, just
   // printed on the cover page above the title if filled in (see
@@ -206,6 +210,14 @@ export default function Generate() {
   const handleAssignmentTypeChange = (value) => {
     setAssignmentType(value);
   };
+
+  // "Other" in either dropdown is a request for a free-text value, not a
+  // literal field value — resolve to what the student actually typed
+  // (falling back to the literal "Other" only if they left it blank)
+  // wherever these get sent to the API.
+  const resolvedSubject = subject === "Other" ? subjectOther.trim() || "Other" : subject;
+  const resolvedAssignmentType =
+    assignmentType === "Other" ? assignmentTypeOther.trim() || "Other" : assignmentType;
 
   // Single source of truth for the {wordMin, wordMax} the job actually gets,
   // across whichever of the three length inputs (band, custom pages, custom
@@ -247,8 +259,8 @@ export default function Generate() {
       taskBrief: briefWithInstructions(trimmedBrief),
       outputFormat,
       toneValue: String(toneValue),
-      subject: subject || undefined,
-      assignmentType: assignmentType || undefined,
+      subject: resolvedSubject || undefined,
+      assignmentType: resolvedAssignmentType || undefined,
       thesisAngle: thesisAngle.trim() || undefined,
       researchMode: researchMode || undefined,
       numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
@@ -266,7 +278,8 @@ export default function Generate() {
       alignment,
       pageNumbers,
       visualElements,
-      visualElementsMax: visualElements.length > 0 ? visualElementsMax : undefined,
+      tablesMax: visualElements.includes("tables") ? tablesMax : undefined,
+      chartsMax: visualElements.includes("charts") ? chartsMax : undefined,
       selectedOutline: selectedOutline || undefined,
       studentId: studentId.trim() || undefined,
       courseName: courseName.trim() || undefined,
@@ -299,8 +312,8 @@ export default function Generate() {
     try {
       const { outlines, recommendedIndex, recommendedReason } = await api.getOutlineOptions({
         taskBrief: briefWithInstructions(trimmedBrief),
-        subject: subject || undefined,
-        assignmentType: assignmentType || undefined,
+        subject: resolvedSubject || undefined,
+        assignmentType: resolvedAssignmentType || undefined,
         thesisAngle: thesisAngle.trim() || undefined,
         academicLevel: academicLevel || undefined,
         targetWordCountMin: wordMin || undefined,
@@ -363,7 +376,7 @@ export default function Generate() {
   if (loadingOutlines) {
     const { wordMin, wordMax } = getTargetWordRange();
     const outlineFields = {
-      assignmentType: assignmentType || "Not specified",
+      assignmentType: resolvedAssignmentType || "Not specified",
       wordCount: wordMin ? `${wordMin}${wordMax && wordMax !== wordMin ? `-${wordMax}` : ""} words` : "Not specified",
       citationStyle: citationStyle || "Not specified",
       academicLevel: academicLevel || "Not specified",
@@ -432,6 +445,15 @@ export default function Generate() {
                       </option>
                     ))}
                   </select>
+                  {subject === "Other" && (
+                    <input
+                      className="input"
+                      placeholder="e.g. Environmental Science"
+                      value={subjectOther}
+                      onChange={(e) => setSubjectOther(e.target.value)}
+                      style={{ marginTop: 8 }}
+                    />
+                  )}
                 </div>
                 <div className="field">
                   <label>Assignment Type</label>
@@ -446,6 +468,15 @@ export default function Generate() {
                       </option>
                     ))}
                   </select>
+                  {assignmentType === "Other" && (
+                    <input
+                      className="input"
+                      placeholder="e.g. Annotated Bibliography"
+                      value={assignmentTypeOther}
+                      onChange={(e) => setAssignmentTypeOther(e.target.value)}
+                      style={{ marginTop: 8 }}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -903,23 +934,43 @@ export default function Generate() {
                     </span>
                   </label>
                 </div>
-                {visualElements.length > 0 && (
-                  <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
-                    <label>Max Visual Elements in the Document</label>
-                    <select
-                      className="select"
-                      value={visualElementsMax}
-                      onChange={(e) => setVisualElementsMax(Number(e.target.value))}
-                    >
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="hint">
-                      Hard limit on tables + charts combined, across the whole document. The AI may use
-                      fewer than this if it doesn't find that many worth including.
+                {(visualElements.includes("tables") || visualElements.includes("charts")) && (
+                  <div className="two-col" style={{ marginTop: 16 }}>
+                    {visualElements.includes("tables") && (
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label>Max Tables</label>
+                        <select
+                          className="select"
+                          value={tablesMax}
+                          onChange={(e) => setTablesMax(Number(e.target.value))}
+                        >
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {visualElements.includes("charts") && (
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label>Max Charts / Graphs</label>
+                        <select
+                          className="select"
+                          value={chartsMax}
+                          onChange={(e) => setChartsMax(Number(e.target.value))}
+                        >
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <span className="hint" style={{ gridColumn: "1 / -1" }}>
+                      Hard limits, set independently — the AI may use fewer than either max if it doesn't find
+                      that many worth including.
                     </span>
                   </div>
                 )}
