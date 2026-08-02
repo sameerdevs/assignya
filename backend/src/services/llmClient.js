@@ -94,12 +94,15 @@ function getGeminiClient() {
 // Callers ask for a "tier" (main prose vs cheap planning), never a raw model
 // string — this is what lets LLM_PROVIDER be swapped in one place (env.js)
 // to compare OpenAI vs Gemini output without touching any calling code.
+// `provider` defaults to that site-wide setting but can be overridden per
+// call (see generation/humanize.js, which deliberately routes its two
+// rewrite passes through different providers when both are configured).
 // `webSearch` overrides tier entirely on the OpenAI side: web_search_options
 // is only accepted by dedicated search-preview models, not the general chat
 // models used for tier: "main"/"planning" — Gemini has no such restriction,
 // googleSearch works on whatever model was already going to be used.
-function resolveModel(tier, webSearch) {
-  if (env.llmProvider === "gemini") {
+function resolveModel(tier, webSearch, provider) {
+  if (provider === "gemini") {
     return tier === "planning" ? env.geminiPlanningModel : env.geminiModel;
   }
   if (webSearch) return env.openaiSearchModel;
@@ -278,6 +281,11 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
  *   normal drafting, where consistency matters more, but raised for
  *   generation/humanize.js's rewrite pass, where more lexical/structural
  *   variance is the entire point.
+ * - `provider` overrides which provider handles this specific call
+ *   ("openai" | "gemini"), defaulting to the site-wide LLM_PROVIDER
+ *   setting. Only meaningful when the non-default provider's API key is
+ *   actually configured — callers that override this are responsible for
+ *   checking that first (see generation/humanize.js).
  */
 export async function completeText({
   system,
@@ -289,12 +297,13 @@ export async function completeText({
   schema,
   webSearch = false,
   temperature,
+  provider = env.llmProvider,
   jobId = null,
   action = "unknown",
 }) {
-  const model = resolveModel(tier, webSearch);
-  const label = `${env.llmProvider} request (${model})`;
-  if (env.llmProvider === "gemini") {
+  const model = resolveModel(tier, webSearch, provider);
+  const label = `${provider} request (${model})`;
+  if (provider === "gemini") {
     try {
       return await withRetry(
         () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, temperature, jobId, action }),
@@ -324,7 +333,7 @@ export async function completeText({
             jobId,
             action,
           }),
-        `${env.llmProvider} request (${env.geminiFallbackModel}, fallback)`
+        `${provider} request (${env.geminiFallbackModel}, fallback)`
       );
     }
   }

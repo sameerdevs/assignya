@@ -154,27 +154,25 @@ export async function runGenerationPipeline({
   // different from one where the pass simply never ran.
   let humanized = false;
   let humanizeSkippedReason = null;
+  let humanizedSectionCount = null;
   if (finalValid) {
     onProgress("humanizing", 90);
     try {
-      const humanizedDraft = await humanizeDraft({
-        draft: best.draft,
-        sourcePool,
-        citationStyle,
-        selectedOutline,
-        language,
-        jobId,
-      });
+      const humanizedDraft = await humanizeDraft({ draft: best.draft, language, jobId });
+      humanizedSectionCount = { applied: humanizedDraft.appliedCount, total: humanizedDraft.totalSections };
       const humanizedResult = validate(humanizedDraft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
-      if (humanizedResult.valid) {
-        finalDraft = humanizedDraft;
-        humanized = true;
-        console.log(`[generation ${jobId || "?"}] humanize pass applied successfully.`);
-      } else {
+      if (humanizedDraft.appliedCount === 0) {
+        humanizeSkippedReason = "every section's rewrite was rejected (word-count drift) or failed";
+        console.warn(`[generation ${jobId || "?"}] humanize pass produced no usable changes — keeping the original draft.`);
+      } else if (!humanizedResult.valid) {
         humanizeSkippedReason = summarizeFailures(humanizedResult.failures.filter((f) => f.severity === "error"));
         console.warn(
           `[generation ${jobId || "?"}] humanize pass altered the draft in a way that failed validation — keeping the pre-humanize draft: ${humanizeSkippedReason}`
         );
+      } else {
+        finalDraft = { sections: humanizedDraft.sections, citations: humanizedDraft.citations, total_word_count: humanizedDraft.total_word_count };
+        humanized = true;
+        console.log(`[generation ${jobId || "?"}] humanize pass applied to ${humanizedDraft.appliedCount}/${humanizedDraft.totalSections} section(s).`);
       }
     } catch (err) {
       humanizeSkippedReason = err.message;
@@ -204,6 +202,7 @@ export async function runGenerationPipeline({
       flaggedForReview,
       flagReason: flaggedForReview ? summarizeFailures(best.failures.filter((f) => f.severity === "error")) : null,
       humanized,
+      humanizedSectionCount,
       humanizeSkippedReason,
       sourcePool,
       usedSearch,
