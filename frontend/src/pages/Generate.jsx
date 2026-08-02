@@ -77,7 +77,10 @@ const ACADEMIC_LEVEL_OPTIONS = ["", "High school", "Undergraduate", "Graduate", 
 // keep the two in sync if this list changes.
 const LANGUAGE_OPTIONS = [
   "English", "Spanish", "French", "German", "Portuguese", "Italian",
-  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Japanese", "Korean", "Russian",
+  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Chinese (Traditional)",
+  "Japanese", "Korean", "Russian", "Turkish", "Vietnamese", "Indonesian",
+  "Thai", "Polish", "Dutch", "Swedish", "Greek", "Hebrew", "Bengali",
+  "Persian", "Ukrainian", "Romanian", "Filipino",
 ];
 const FONT_FAMILY_OPTIONS = ["", "Times New Roman", "Arial", "Calibri", "Georgia", "Cambria"];
 const FONT_SIZE_OPTIONS = ["", "10", "11", "12", "13", "14"];
@@ -166,6 +169,7 @@ export default function Generate() {
   const [language, setLanguage] = useState("English");
   const [pageLength, setPageLength] = useState("");
   const [citationStyle, setCitationStyle] = useState("");
+  const [useFootnotes, setUseFootnotes] = useState(false);
   const [numberOfSources, setNumberOfSources] = useState("");
   const [knownSources, setKnownSources] = useState("");
   const [fontFamily, setFontFamily] = useState("");
@@ -214,6 +218,10 @@ export default function Generate() {
   };
 
   const validateBrief = () => {
+    if (!title.trim()) {
+      setError("Project name is required.");
+      return null;
+    }
     const trimmedBrief = taskBrief.trim();
     if (trimmedBrief.length < TASK_BRIEF_MIN) {
       setError(`Task description must be at least ${TASK_BRIEF_MIN} characters.`);
@@ -238,8 +246,9 @@ export default function Generate() {
       assignmentType: assignmentType || undefined,
       thesisAngle: thesisAngle.trim() || undefined,
       researchMode: researchMode || undefined,
-      numberOfSources: citationStyle && numberOfSources ? numberOfSources : undefined,
-      knownSources: citationStyle && knownSources.trim() ? knownSources.trim() : undefined,
+      numberOfSources: numberOfSources || undefined,
+      knownSources: knownSources.trim() || undefined,
+      useFootnotes,
       targetWordCountMin: selectedLength?.wordMin || undefined,
       targetWordCountMax: selectedLength?.wordMax || undefined,
       citationStyle: citationStyle || undefined,
@@ -396,16 +405,18 @@ export default function Generate() {
           {step === 1 && (
             <>
               <div className="field">
-                <label>Project Name</label>
+                <label>
+                  Project Name <span className="required-asterisk">*</span>
+                </label>
                 <input
                   className="input"
+                  required
                   placeholder="e.g. ITIL Service Management Report"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
                 <span className="hint">
-                  Shown on your dashboard and used as the document title on the cover page. If left
-                  blank, we'll use a snippet of your task description instead.
+                  Shown on your dashboard and used as the document title on the cover page.
                 </span>
               </div>
 
@@ -564,44 +575,66 @@ export default function Generate() {
                 </select>
               </div>
 
-              {citationStyle && (
-                <>
-                  <div className="field">
-                    <label>Known Sources</label>
-                    <textarea
-                      className="textarea"
-                      style={{ minHeight: 70 }}
-                      placeholder={"Paste specific sources you want used, one per line, e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
-                      value={knownSources}
-                      onChange={(e) => setKnownSources(e.target.value)}
-                    />
-                    <span className="hint">
-                      Real sources you already have and want cited. If you don't have enough to hit
-                      the number below, we'll search for real, currently-accessible sources to fill
-                      the gap. We never invent a citation.
-                    </span>
-                  </div>
+              <div className="field">
+                <label>Known Sources</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 70 }}
+                  placeholder={"Paste specific sources you want used, one per line, e.g.\nSmith, J. (2022). Article title. Journal Name.\nhttps://example.com/article"}
+                  value={knownSources}
+                  onChange={(e) => setKnownSources(e.target.value)}
+                />
+                <span className="hint">
+                  Real sources you already have and want cited. If you don't have enough to hit
+                  the number below, we'll search for real, currently-accessible sources to fill
+                  the gap. We never invent a citation. Leave blank if you don't have a citation
+                  requirement.
+                </span>
+              </div>
 
-                  <div className="field">
-                    <label>Number of Sources to Reference</label>
-                    <select
-                      className="select"
-                      value={numberOfSources}
-                      onChange={(e) => setNumberOfSources(e.target.value)}
-                    >
-                      {NUMBER_OF_SOURCES_OPTIONS.map((v) => (
-                        <option key={v} value={v}>
-                          {v || "Let AI determine"}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="hint">
-                      Citations will be formatted correctly, but always double-check the search-found
-                      sources are still accurate and relevant before submitting.
-                    </span>
-                  </div>
-                </>
-              )}
+              <div className="field">
+                <label>Number of Sources to Reference</label>
+                <select
+                  className="select"
+                  value={numberOfSources}
+                  onChange={(e) => setNumberOfSources(e.target.value)}
+                >
+                  {NUMBER_OF_SOURCES_OPTIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {v || "Let AI determine"}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">
+                  Citations will be formatted correctly, but always double-check the search-found
+                  sources are still accurate and relevant before submitting.
+                </span>
+              </div>
+
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 8,
+                  marginBottom: 18,
+                  fontSize: "0.85rem",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={useFootnotes}
+                  onChange={(e) => setUseFootnotes(e.target.checked)}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  <strong>Use footnote-style citations</strong>
+                  <span className="hint" style={{ display: "block", marginTop: 2 }}>
+                    Numbered footnote markers in the text with a Notes list at the end of each
+                    section, instead of inline parenthetical citations like (Smith, 2022).
+                  </span>
+                </span>
+              </label>
             </>
           )}
 

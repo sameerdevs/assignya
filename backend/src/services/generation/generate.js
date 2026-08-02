@@ -82,7 +82,8 @@ NEVER create your own "Table of Contents" — as a table, a list, or anything el
       `For a table, use standard GitHub-flavored markdown pipe-table syntax with a header row and a separator row, e.g.:
 | Column A | Column B |
 | --- | --- |
-| value | value |`
+| value | value |
+Never use an em dash (—) inside a table cell — rewrite as a comma, a colon, or two shorter cells instead.`
     );
   }
   if (visualElements.includes("charts")) {
@@ -91,7 +92,7 @@ NEVER create your own "Table of Contents" — as a table, a list, or anything el
 \`\`\`chart
 {"chartType": "bar", "title": "Short chart title", "labels": ["Label 1", "Label 2"], "series": [{"name": "Series name", "data": [1, 2]}]}
 \`\`\`
-"chartType" must be "bar", "line", or "pie". For "pie", include exactly one series. Keep labels short (a few words).`
+"chartType" must be "bar", "line", or "pie". For "pie", include exactly one series. Keep labels short (a few words). Never use an em dash (—) in the chart's title or any label — rewrite with a comma, a colon, or shorter wording instead.`
     );
   }
   return parts.join("\n\n");
@@ -115,6 +116,13 @@ function sourcePoolText(sourcePool) {
   return `You may ONLY cite from this list of real sources — never invent a citation not on this list, and never cite anything not listed here. Every citation's "source_url" field must be set to the exact ID shown below (e.g. "S1"), never the title or URL text itself:\n${sourcePool
     .map((s, i) => `${sourcePoolId(i)}: ${s.title}${s.url ? ` (${s.url})` : ""}`)
     .join("\n")}`;
+}
+
+// Only meaningful when there's actually a source pool to cite from — a
+// footnote-style request over an empty pool has nothing to change.
+function citationFormatInstruction(sourcePool, useFootnotes) {
+  if (!sourcePool?.length || !useFootnotes) return "";
+  return `\n\nUse footnote-style citations, not inline parenthetical ones: mark each citation in the body text with a superscript-style numbered marker immediately after the relevant claim (e.g. "...as shown in prior research.^1"), numbered sequentially starting at 1 within each section. At the end of that section's content, add a blank line followed by a "Notes" heading (as a markdown "#### Notes" sub-heading) and a numbered list giving the full source for each marker used in that section, in order. Never use inline "(Author, Year)" parenthetical citations when this mode is on.`;
 }
 
 const SYSTEM_PROMPT = `You write a complete academic/assignment draft as a single structured response
@@ -160,7 +168,7 @@ ${language && language !== "English" ? `Output language: write the ENTIRE docume
 }
 
 function buildSingleCallPrompt(context) {
-  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline, visualElements, visualElementsMax } = context;
+  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline, visualElements, visualElementsMax, useFootnotes } = context;
   const revisionNote = sectionInstruction
     ? `\n\nThe student has feedback on a previous draft that this new draft should address:\n"${sectionInstruction}"\n\nPrevious draft (for context only, this is a fresh draft):\n${previousDraft || "(none)"}`
     : "";
@@ -179,7 +187,7 @@ is as wrong as one half the requested length).
 
 ${structureBlock}
 
-${sourcePoolText(sourcePool)}${revisionNote}
+${sourcePoolText(sourcePool)}${citationFormatInstruction(sourcePool, useFootnotes)}${revisionNote}
 
 ${visualElementsInstruction(visualElements, visualElementsMax)}`;
 }
@@ -290,7 +298,7 @@ final document. Write genuinely thorough, real content — not an outline —
 reaching the target word count for this section, not stopping short.`;
 
 async function generatePerSection(context) {
-  const { wordMin, wordMax, sourcePool, template, selectedOutline, visualElements, visualElementsMax } = context;
+  const { wordMin, wordMax, sourcePool, template, selectedOutline, visualElements, visualElementsMax, useFootnotes } = context;
   const targetWordCount = Math.round((wordMin + wordMax) / 2);
 
   // When the student picked an outline, its exact top-level sections are
@@ -327,7 +335,7 @@ ${sectionDirective}
 Target length for this section: ~${perSectionWords} words (write at or past it, do not stop short).
 What's already been written so far: ${runningSummary || "(nothing yet — this is the opening section)"}
 
-${sourcePoolText(sourcePool)}
+${sourcePoolText(sourcePool)}${citationFormatInstruction(sourcePool, useFootnotes)}
 Only include a citation in this call's citations array if this specific section actually cites something.
 
 ${visualElementsInstruction(visualElements, visualElementsMax)}`;

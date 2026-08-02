@@ -71,6 +71,7 @@ async function processJob(job) {
     // Defaults to true (search allowed) for jobs created before this
     // toggle existed — matches the app's prior, only behavior.
     const allowSearch = overrides.research_mode !== "instructions";
+    const useFootnotes = overrides.use_footnotes === true;
     const language = overrides.language || null;
     const selectedOutline = overrides.selected_outline || null;
     // Which visual-element types (tables, charts) the student opted into on
@@ -125,6 +126,7 @@ async function processJob(job) {
       numberOfSources,
       knownSources: genJob.known_sources,
       allowSearch,
+      useFootnotes,
       selectedOutline,
       sectionInstruction,
       previousDraft,

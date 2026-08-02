@@ -23,7 +23,10 @@ const KNOWN_SOURCES_MAX = 5000;
 // display copy.
 const ALLOWED_LANGUAGES = new Set([
   "English", "Spanish", "French", "German", "Portuguese", "Italian",
-  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Japanese", "Korean", "Russian",
+  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Chinese (Traditional)",
+  "Japanese", "Korean", "Russian", "Turkish", "Vietnamese", "Indonesian",
+  "Thai", "Polish", "Dutch", "Swedish", "Greek", "Hebrew", "Bengali",
+  "Persian", "Ukrainian", "Romanian", "Filipino",
 ]);
 
 // List jobs for the dashboard.
@@ -139,6 +142,7 @@ generationRouter.post("/", async (req, res, next) => {
       researchMode,
       numberOfSources,
       knownSources,
+      useFootnotes,
       selectedOutline,
       targetWordCount,
       targetWordCountMin,
@@ -166,6 +170,11 @@ generationRouter.post("/", async (req, res, next) => {
 
     if (!ALLOWED_OUTPUT_FORMATS.has(format)) {
       return res.status(400).json({ error: "outputFormat must be 'docx' or 'pdf'." });
+    }
+
+    const trimmedTitle = (title || "").trim();
+    if (!trimmedTitle) {
+      return res.status(400).json({ error: "Project name is required." });
     }
 
     const trimmedBrief = (taskBrief || "").trim();
@@ -231,6 +240,7 @@ generationRouter.post("/", async (req, res, next) => {
     if (researchMode === "instructions" || researchMode === "search") {
       manualOverrides.research_mode = researchMode;
     }
+    if (useFootnotes === true) manualOverrides.use_footnotes = true;
     // Controls citation *formatting density* only — there is no retrieval
     // step, so this is never treated as a request for real, verified
     // sources (the form surfaces that caveat directly to the student).
@@ -285,7 +295,7 @@ generationRouter.post("/", async (req, res, next) => {
        RETURNING *`,
       [
         req.userId,
-        title?.trim() || null,
+        trimmedTitle,
         subject?.trim() || null,
         trimmedBrief,
         formattingGuidelines?.trim() || null,
