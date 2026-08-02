@@ -15,6 +15,14 @@ const FAQ = [
     a: "Assignya only cites real, verifiable sources. Fabricated references are never included by design. Before any draft reaches you, an automated quality check traces every citation back to an actual source.",
   },
   {
+    q: "Does Assignya support my university's citation style?",
+    a: "Yes. Assignya supports APA, MLA, Chicago, Harvard, and IEEE. Pick your citation style when setting up your project, and every in-text citation and reference list in your draft is formatted to match it automatically.",
+  },
+  {
+    q: "Is my assignment kept private?",
+    a: "Yes. Your assignments and personal data are never sold, and the third-party AI providers we use to generate drafts are contractually barred from using your content to train their models. Passwords are hashed, access to production data is restricted, and you can request deletion of your data at any time from Account settings or by contacting us.",
+  },
+  {
     q: "What's the difference between the Free preview and a paid plan?",
     a: "The Free plan generates the first page of your document only, enough to see the structure, tone, and formatting before committing to anything. Paid plans give you the full document, export to Word or PDF, humanisation, project history, and higher word allowances per month.",
   },
@@ -23,12 +31,28 @@ const FAQ = [
     a: "Assignya supports all major academic subjects, including business, law, engineering, medicine, humanities, social sciences, STEM, and more. Assignment types include essays, reports, case studies, literature reviews, lab reports, and others. You can specify your citation style, academic level, formatting preferences (font, spacing, margins, page numbers), and output format, either Word (.docx) or PDF. The more detail you provide in the brief, the more accurately the draft matches what your assignment actually requires.",
   },
   {
+    q: "Can I generate documents in multiple languages?",
+    a: "Yes. Assignya supports generating your document in your preferred language, with consistent formatting, citations, and writing quality maintained throughout. New languages are added regularly. If yours isn't available yet, let us know and we'll prioritize it.",
+  },
+  {
+    q: "Do I need to install anything?",
+    a: "No. Assignya is entirely browser-based, so there's nothing to download or install. Just sign up and start your project from any modern browser.",
+  },
+  {
+    q: "Can I use Assignya on mobile?",
+    a: "Assignya works on mobile browsers, but the project setup form and draft review screen have a lot of detail: outlines, inline editing, formatting options. We'd recommend using a laptop or desktop for the smoothest experience.",
+  },
+  {
     q: "How long does it take to generate a draft?",
     a: "Most drafts are ready within a few minutes. You will see a live progress screen showing the actual stages as they happen: gathering sources, writing each section, quality-checking, revising where needed, and finalising. Longer documents naturally take more time, but you can leave the tab open and come back. The project will be waiting in your dashboard when it is done.",
   },
   {
     q: "What if I'm not satisfied with the outlines Assignya created?",
     a: "No problem! If the outlines do not match what you are looking for, simply go back to the project form, adjust your inputs, and Assignya will generate a fresh set of outlines based on your updated details.",
+  },
+  {
+    q: "Can I edit the draft after it's generated?",
+    a: "Yes, nothing is final until you export it. From the review screen you can edit text directly, ask Assignya to rewrite a specific section with your own instructions, or regenerate the whole draft with an adjusted tone. Nothing gets exported until you're happy with it.",
   },
   {
     q: "Can I upload my own references?",

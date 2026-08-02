@@ -6,6 +6,7 @@ import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
 import { taskSummary, friendlyGenerationError } from "../utils/format.js";
 import { MOCK_TASK_BRIEF, MOCK_OUTLINES, MOCK_RECOMMENDED_INDEX, MOCK_RECOMMENDED_REASON } from "../utils/devMocks.js";
+import { LANGUAGE_OPTIONS } from "../constants/languages.js";
 
 const TONE_LABELS = ["Casual", "Relaxed", "Approachable", "Standard academic", "Formal", "Highly formal", "Technical"];
 
@@ -73,15 +74,6 @@ function lengthOptionsFor(assignmentType) {
 const NUMBER_OF_SOURCES_OPTIONS = ["", "0", "3", "5", "8+"];
 const CITATION_STYLE_OPTIONS = ["", "APA", "MLA", "Chicago", "Harvard", "IEEE"];
 const ACADEMIC_LEVEL_OPTIONS = ["", "High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
-// Matches backend/src/routes/generation.js's ALLOWED_LANGUAGES allowlist —
-// keep the two in sync if this list changes.
-const LANGUAGE_OPTIONS = [
-  "English", "Spanish", "French", "German", "Portuguese", "Italian",
-  "Arabic", "Hindi", "Urdu", "Chinese (Simplified)", "Chinese (Traditional)",
-  "Japanese", "Korean", "Russian", "Turkish", "Vietnamese", "Indonesian",
-  "Thai", "Polish", "Dutch", "Swedish", "Greek", "Hebrew", "Bengali",
-  "Persian", "Ukrainian", "Romanian", "Filipino",
-];
 const FONT_FAMILY_OPTIONS = ["", "Times New Roman", "Arial", "Calibri", "Georgia", "Cambria"];
 const FONT_SIZE_OPTIONS = ["", "10", "11", "12", "13", "14"];
 const HEADING_FONT_SIZE_OPTIONS = ["", "12", "14", "16", "18", "20", "24"];

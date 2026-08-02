@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import PublicLayout from "../components/PublicLayout.jsx";
 import Reveal from "../components/Reveal.jsx";
@@ -19,6 +19,7 @@ import {
   TargetIcon,
   UsersIcon,
 } from "../components/icons.jsx";
+import { LANGUAGE_OPTIONS } from "../constants/languages.js";
 
 const STEPS = [
   {
@@ -44,6 +45,20 @@ const PILLARS = [
   { icon: UsersIcon, title: "You're Always in Control", body: "Review, edit, and approve every draft before exporting. Nothing is final until you say it is." },
   { icon: GraduationCapIcon, title: "Understands Your Requirements", body: "Every draft is generated around your assignment instructions, formatting requirements, and expectations." },
 ];
+
+// Short, well-established translations only — decorative preview text, not
+// a claim about full document translation quality.
+const LANGUAGE_PREVIEWS = [
+  { name: "English", heading: "Climate Change and Global Policy", section: "Abstract" },
+  { name: "Spanish", heading: "Cambio Climático y Política Global", section: "Resumen" },
+  { name: "French", heading: "Changement Climatique et Politique Mondiale", section: "Résumé" },
+  { name: "German", heading: "Klimawandel und Globale Politik", section: "Zusammenfassung" },
+  { name: "Arabic", heading: "تغير المناخ والسياسة العالمية", section: "الملخص", rtl: true },
+  { name: "Japanese", heading: "気候変動と国際政策", section: "要旨" },
+];
+
+const PREVIEWED_LANGUAGE_NAMES = new Set(LANGUAGE_PREVIEWS.map((l) => l.name));
+const MORE_LANGUAGES = LANGUAGE_OPTIONS.filter((name) => !PREVIEWED_LANGUAGE_NAMES.has(name));
 
 const BENEFITS = [
   {
@@ -116,6 +131,9 @@ function SectionDivider() {
 }
 
 export default function Landing() {
+  const [activeLanguage, setActiveLanguage] = useState(0);
+  const preview = LANGUAGE_PREVIEWS[activeLanguage];
+
   return (
     <PublicLayout>
       <section className="landing-hero">
@@ -238,44 +256,98 @@ export default function Landing() {
 
       <SectionDivider />
 
-      <section className="landing-section">
-        <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">
-            <GlobeIcon width={16} height={16} /> Multiple Languages
-          </span>
-          <h2>Generate Documents in Multiple Languages</h2>
-          <p className="landing-section-lede">
-            Produce professionally structured academic documents in your preferred language while
-            maintaining consistent formatting, citations, and writing quality.
-          </p>
-          <p className="landing-section-lede">
-            Don&rsquo;t see your language on the list? Let us know and we&rsquo;ll get it added for you.
-          </p>
-        </Reveal>
-      </section>
+      <section className="landing-section landing-section-alt">
+        <div className="landing-section-inner landing-languages-grid">
+          <Reveal as="div">
+            <span className="landing-label">
+              <GlobeIcon width={16} height={16} /> Multiple Languages
+            </span>
+            <h2>Write in Your Preferred Language</h2>
+            <p className="landing-section-lede landing-languages-lede">
+              Produce professionally structured academic documents in your preferred language
+              while maintaining consistent formatting, citations, and writing quality.
+            </p>
+            <p className="landing-section-lede landing-languages-lede">
+              New languages are added regularly. If yours isn&rsquo;t available yet, let us know
+              and we&rsquo;ll prioritize it.
+            </p>
+          </Reveal>
 
-      <SectionDivider />
-
-      <section className="landing-section">
-        <Reveal as="div" className="landing-section-inner centered">
-          <span className="landing-label">Benefits</span>
-          <h2>Why Students Choose Assignya</h2>
-        </Reveal>
-        <div className="landing-section-inner">
-          <div className="landing-benefits">
-            {BENEFITS.map((b, i) => (
-              <Reveal as="div" delay={(i % 3) * 80} className="landing-benefit" key={b.title}>
-                <h3>{b.title}</h3>
-                <p>{b.body}</p>
-              </Reveal>
-            ))}
-          </div>
+          <Reveal as="div" delay={100} className="landing-languages-demo">
+            <div className="landing-languages-chips">
+              {LANGUAGE_PREVIEWS.map((lang, i) => (
+                <button
+                  type="button"
+                  key={lang.name}
+                  className={`landing-language-chip ${i === activeLanguage ? "active" : ""}`}
+                  onMouseEnter={() => setActiveLanguage(i)}
+                  onFocus={() => setActiveLanguage(i)}
+                >
+                  {lang.name}
+                  <ArrowRightIcon width={14} height={14} />
+                </button>
+              ))}
+              <span className="landing-language-more" title={MORE_LANGUAGES.join(", ")}>
+                + {MORE_LANGUAGES.length} more
+              </span>
+            </div>
+            <div className="landing-languages-preview" dir={preview.rtl ? "rtl" : "ltr"}>
+              <div className="hero-mockup-header">
+                <span className="hero-mockup-dot" />
+                <span className="hero-mockup-dot" />
+                <span className="hero-mockup-dot" />
+              </div>
+              <span className="landing-languages-preview-section">{preview.section}</span>
+              <p className="landing-languages-preview-title">{preview.heading}</p>
+              <div className="hero-mockup-line" style={{ width: "92%" }} />
+              <div className="hero-mockup-line" style={{ width: "78%" }} />
+              <div className="hero-mockup-line" style={{ width: "85%" }} />
+              <div className="hero-mockup-line" style={{ width: "60%" }} />
+            </div>
+          </Reveal>
         </div>
       </section>
 
       <SectionDivider />
 
       <section className="landing-section">
+        <div className="landing-section-inner landing-benefits-grid">
+          <Reveal as="div">
+            <div className="landing-benefit-preview" aria-hidden="true">
+              <div className="hero-mockup-header">
+                <span className="hero-mockup-dot" />
+                <span className="hero-mockup-dot" />
+                <span className="hero-mockup-dot" />
+              </div>
+              <span className="landing-benefit-preview-tag">APA &middot; 12pt &middot; Double-spaced</span>
+              <div className="hero-mockup-line" style={{ width: "94%" }} />
+              <div className="hero-mockup-line" style={{ width: "88%" }} />
+              <div className="landing-benefit-preview-citation">
+                Smith, J. (2023). <em>Climate policy and global governance</em>. Journal of Policy
+                Studies.
+              </div>
+              <div className="hero-mockup-line" style={{ width: "82%" }} />
+              <div className="hero-mockup-line" style={{ width: "70%" }} />
+            </div>
+          </Reveal>
+          <Reveal as="div" delay={100}>
+            <span className="landing-label">Benefits</span>
+            <h2 style={{ textAlign: "left" }}>Why Students Choose Assignya</h2>
+            <div className="landing-benefits">
+              {BENEFITS.map((b) => (
+                <div className="landing-benefit" key={b.title}>
+                  <h3>{b.title}</h3>
+                  <p>{b.body}</p>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <SectionDivider />
+
+      <section className="landing-section landing-section-alt">
         <Reveal as="div" className="landing-section-inner centered">
           <span className="landing-label">Student Stories</span>
           <h2>What Students Are Saying</h2>
@@ -358,7 +430,7 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      <section className="landing-section">
+      <section className="landing-section landing-section-alt">
         <Reveal as="div" className="landing-section-inner" style={{ textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
           <span className="landing-label">Newsletter</span>
           <h2 style={{ marginBottom: 8 }}>Stay in the Loop</h2>

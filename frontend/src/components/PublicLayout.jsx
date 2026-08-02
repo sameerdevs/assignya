@@ -78,7 +78,7 @@ export default function PublicLayout({ children }) {
           <SectionLink id="how-it-works">How It Works</SectionLink>
           <SectionLink id="pricing">Pricing</SectionLink>
           <SectionLink id="contact">Contact</SectionLink>
-          <Link to="/faq" target="_blank" rel="noopener noreferrer" className="nav-link">
+          <Link to="/faq" className="nav-link">
             FAQ
           </Link>
         </div>
@@ -112,9 +112,7 @@ export default function PublicLayout({ children }) {
             <div>
               <h4>Company</h4>
               <Link to="/#contact">Contact</Link>
-              <Link to="/faq" target="_blank" rel="noopener noreferrer">
-                FAQ
-              </Link>
+              <Link to="/faq">FAQ</Link>
               <Link to="/privacy">Privacy Policy</Link>
               <Link to="/terms">Terms &amp; Conditions</Link>
             </div>

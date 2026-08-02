@@ -36,10 +36,17 @@
   --font-landing-body: "Manrope", "Inter", -apple-system, sans-serif;
 
   --brand-blue: #3d3ff7;
+  --brand-blue-hover: #2f30d6;
+  --brand-blue-soft-tint: #9da3ff;
   --brand-purple: #9b5cf6;
   --brand-gradient: linear-gradient(100deg, var(--brand-blue), var(--brand-purple));
   --landing-ink: #0a0e1f;
   --landing-ink-soft: #141a33;
+
+  /* Marketing-site-only section background — a very light blue tint used to
+     alternate with white so scroll rhythm reads as distinct bands without
+     touching --color-surface-secondary (shared with the authenticated app). */
+  --landing-alt-bg: #f6f8ff;
 
   --radius-sm: 6px;
   --radius-md: 10px;
