@@ -223,6 +223,11 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
 
   for (const block of blocks) {
     if (block.type === "heading") {
+      // References always starts its own page (see render.js — it's
+      // always appended as a single "## References" heading), regardless
+      // of how the preceding section happens to fall on the page.
+      if (block.text?.trim() === "References") doc.addPage();
+
       // Only H1/H2 go in the TOC — keeps it to a page and matches what a
       // student would expect to see listed (sections, not every subheading).
       if (block.level <= 2) {

@@ -223,7 +223,12 @@ export function extractTitle(blocks) {
   const idx = blocks.findIndex((b) => b.type === "heading" && b.level === 1);
   if (idx === -1) return { title: "Academic Draft", blocks };
   const title = blocks[idx].text;
-  const remaining = [...blocks.slice(0, idx), ...blocks.slice(idx + 1)];
+  // Drop everything before the title heading too (not just the heading
+  // itself) — the model sometimes writes a one-line abstract/subtitle
+  // ahead of its own H1, which otherwise survives as a stray first line of
+  // the body, floating above the real first section instead of on the
+  // cover page where a title/subtitle belongs.
+  const remaining = blocks.slice(idx + 1);
   return { title, blocks: remaining };
 }
 
@@ -361,13 +366,17 @@ export async function renderDocx({
   const bodyChildrenPerBlock = await Promise.all(
     blocks.map(async (block, idx) => {
       if (block.type === "heading") {
+        // References always starts its own page (see render.js — it's
+        // always appended as a single "## References" heading), regardless
+        // of how the preceding section happens to fall on the page.
+        const isReferences = block.text?.trim() === "References";
         return new Paragraph({
           heading: HEADING_LEVELS[Math.min(block.level - 1, HEADING_LEVELS.length - 1)],
           children: [
             new Bookmark({ id: headingBookmarkId(idx), children: inlineRunsToTextRuns(block.text) }),
           ],
           spacing: { line: lineSpacing },
-          pageBreakBefore: idx === 0,
+          pageBreakBefore: idx === 0 || isReferences,
         });
       }
       if (block.type === "list") {
