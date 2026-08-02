@@ -2,6 +2,7 @@ import { sourceCitations } from "./sourceCitations.js";
 import { generate, summarizeDraft } from "./generate.js";
 import { validate } from "./validate.js";
 import { repair } from "./repair.js";
+import { humanizeDraft } from "./humanize.js";
 import { renderToMarkdown } from "./render.js";
 import { getAssignmentTemplate } from "./assignmentTemplates.js";
 
@@ -139,14 +140,45 @@ export async function runGenerationPipeline({
     );
   }
 
+  // A final rewrite pass aimed at AI-detection scores, not structural
+  // validity — only attempted on a draft that already passed validation
+  // (a still-flagged draft needs manual review, not more rewriting), and
+  // never allowed to make things worse: the result is re-validated, and
+  // any drift (a dropped citation, a mangled heading, a blown word count)
+  // falls back to the pre-humanize draft rather than shipping a broken one.
+  let finalDraft = best.draft;
+  if (finalValid) {
+    onProgress("humanizing", 90);
+    try {
+      const humanized = await humanizeDraft({
+        draft: best.draft,
+        sourcePool,
+        citationStyle,
+        selectedOutline,
+        language,
+        jobId,
+      });
+      const humanizedResult = validate(humanized, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
+      if (humanizedResult.valid) {
+        finalDraft = humanized;
+      } else {
+        console.warn(
+          `[generation ${jobId || "?"}] humanize pass altered the draft in a way that failed validation — keeping the pre-humanize draft: ${summarizeFailures(humanizedResult.failures.filter((f) => f.severity === "error"))}`
+        );
+      }
+    } catch (err) {
+      console.warn(`[generation ${jobId || "?"}] humanize pass failed (non-fatal): ${err.message}`);
+    }
+  }
+
   onProgress("finalizing", 95);
-  const markdown = renderToMarkdown(best.draft);
+  const markdown = renderToMarkdown(finalDraft);
 
   // Best-effort — a summary failure must never fail the whole generation
   // job over a purely cosmetic dashboard label.
   let summary = null;
   try {
-    summary = await summarizeDraft(best.draft, { language, jobId });
+    summary = await summarizeDraft(finalDraft, { language, jobId });
   } catch (err) {
     console.warn(`[generation ${jobId || "?"}] summary generation failed (non-fatal): ${err.message}`);
   }

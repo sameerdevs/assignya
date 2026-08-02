@@ -4,15 +4,24 @@ import { CheckIcon, DocumentPenIcon, SparkleIcon } from "./icons.jsx";
 // Real pipeline stages (see pipeline.js's onProgress calls) mapped to their
 // percent milestones — same values the backend actually reports, not a
 // simulation. "revising" only appears in the checklist when the draft
-// genuinely needed a repair pass.
+// genuinely needed a repair pass; "humanizing" is skipped server-side (and
+// so never appears here either) on a draft that got flagged for manual
+// review instead of passing validation.
 const GENERATION_STEPS = [
   { key: "starting", label: "Preparing your project" },
   { key: "gathering_sources", label: "Gathering source material" },
   { key: "writing_draft", label: "Writing the draft" },
   { key: "checking_quality", label: "Checking quality and structure" },
   { key: "revising", label: "Revising flagged sections" },
+  { key: "humanizing", label: "Refining tone and rhythm" },
   { key: "finalizing", label: "Finalizing your document" },
 ];
+
+// Steps that only sometimes actually run server-side — kept out of the
+// checklist entirely unless we're currently on that stage (there's no way
+// to know in advance whether they will run, so this mirrors what
+// pipeline.js decided in real time rather than predicting it).
+const CONDITIONAL_STEP_KEYS = new Set(["revising", "humanizing"]);
 
 // Decorative sub-status lines, grouped by the real stage they rotate
 // during — a more granular narration of what that stage is actually doing,
@@ -28,6 +37,7 @@ const STAGE_MESSAGES = {
   ],
   checking_quality: ["Validating citations...", "Running quality checks..."],
   revising: ["Refining flagged sections...", "Re-checking quality..."],
+  humanizing: ["Refining tone and rhythm...", "Smoothing out phrasing..."],
   finalizing: ["Finalizing your draft..."],
 };
 const STAGE_MESSAGE_INTERVAL_MS = 2200;
@@ -136,7 +146,7 @@ export default function DraftGenerationScreen({ job, stageKey, percent }) {
   }, []);
 
   const activeIndex = GENERATION_STEPS.findIndex((s) => s.key === stageKey);
-  const steps = stageKey === "revising" ? GENERATION_STEPS : GENERATION_STEPS.filter((s) => s.key !== "revising");
+  const steps = GENERATION_STEPS.filter((s) => !CONDITIONAL_STEP_KEYS.has(s.key) || s.key === stageKey);
   const stepPosition = steps.findIndex((s) => s.key === stageKey);
 
   const clampedPercent = Math.max(0, Math.min(100, percent));

@@ -87,7 +87,7 @@ export function buildMockJobPayload() {
   };
 }
 
-const PROGRESS_STAGE_SEQUENCE = ["starting", "gathering_sources", "writing_draft", "checking_quality", "finalizing"];
+const PROGRESS_STAGE_SEQUENCE = ["starting", "gathering_sources", "writing_draft", "checking_quality", "humanizing", "finalizing"];
 
 export function mockProgressStageForPercent(percent) {
   const idx = Math.min(PROGRESS_STAGE_SEQUENCE.length - 1, Math.floor((percent / 100) * PROGRESS_STAGE_SEQUENCE.length));

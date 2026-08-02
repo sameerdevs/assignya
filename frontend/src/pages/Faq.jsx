@@ -45,7 +45,7 @@ const FAQ = [
   },
   {
     q: "How long does it take to generate a draft?",
-    a: "Most drafts are ready within a few minutes. You will see a live progress screen showing the actual stages as they happen: gathering sources, writing each section, quality-checking, revising where needed, and finalising. Longer documents naturally take more time, but you can leave the tab open and come back. The project will be waiting in your dashboard when it is done.",
+    a: "Most drafts are ready within a few minutes. You will see a live progress screen showing the actual stages as they happen: gathering sources, writing each section, quality-checking, revising where needed, refining tone and rhythm, and finalising. Longer documents naturally take more time, but you can leave the tab open and come back. The project will be waiting in your dashboard when it is done.",
   },
   {
     q: "What if I'm not satisfied with the outlines Assignya created?",
