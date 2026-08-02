@@ -13,6 +13,7 @@ import { newsletterRouter } from "./routes/newsletter.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { preLaunchGate } from "./middleware/preLaunchGate.js";
 import { startGenerationWorker } from "./workers/generationWorker.js";
+import { startHumanizeWorker } from "./workers/humanizeWorker.js";
 
 const app = express();
 
@@ -43,6 +44,7 @@ app.listen(env.port, () => {
 });
 
 if (env.runWorkerInline) {
-  console.log("RUN_WORKER_INLINE=true — starting the generation worker in this process.");
+  console.log("RUN_WORKER_INLINE=true — starting the generation and humanize workers in this process.");
   startGenerationWorker();
+  startHumanizeWorker();
 }

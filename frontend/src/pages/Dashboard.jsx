@@ -9,7 +9,7 @@ import { timeAgo, briefSnippet, taskSummary } from "../utils/format.js";
 import { DotsIcon } from "../components/icons.jsx";
 
 const POLL_INTERVAL_MS = 5000;
-const ACTIVE_STATUSES = new Set(["queued", "running"]);
+const ACTIVE_STATUSES = new Set(["queued", "running", "humanizing"]);
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -95,6 +95,7 @@ export default function Dashboard() {
 
   const openJob = (job) => {
     if (job.status === "awaiting_review" || job.status === "done") navigate(`/review/${job.id}`);
+    else if (job.status === "humanizing") navigate(`/humanize/${job.id}`);
     else navigate(`/jobs/${job.id}`);
   };
 

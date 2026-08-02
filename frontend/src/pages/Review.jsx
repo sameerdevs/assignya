@@ -4,7 +4,7 @@ import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
-import { api, resolveFileUrl } from "../api/client.js";
+import { api, downloadFile } from "../api/client.js";
 import { taskSummary } from "../utils/format.js";
 
 export default function Review() {
@@ -17,8 +17,8 @@ export default function Review() {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [regenerating, setRegenerating] = useState(false);
-  const [toneValue, setToneValue] = useState(4);
+  const [startingHumanize, setStartingHumanize] = useState(false);
+  const [exportFormat, setExportFormat] = useState(null);
   const [sectionHeading, setSectionHeading] = useState("");
   const [sectionInstruction, setSectionInstruction] = useState("");
   const [applyingSection, setApplyingSection] = useState(false);
@@ -30,15 +30,15 @@ export default function Review() {
       const mockJob = location.state.job;
       setJob(mockJob);
       setDraft(mockJob.draft_content || "");
-      setToneValue(mockJob.tone_value);
       return;
     }
     try {
       const { job } = await api.getJob(id);
       setJob(job);
       setDraft(job.draft_content || "");
-      setToneValue(job.tone_value);
-      if (job.status !== "awaiting_review" && job.status !== "done") {
+      if (job.status === "humanizing") {
+        navigate(`/humanize/${id}`, { replace: true });
+      } else if (job.status !== "awaiting_review" && job.status !== "done") {
         navigate(`/jobs/${id}`, { replace: true });
       }
     } catch (err) {
@@ -65,20 +65,6 @@ export default function Review() {
     }
   };
 
-  const handleRegenerateWhole = async () => {
-    if (devMock) return;
-    setRegenerating(true);
-    setError(null);
-    try {
-      await saveDraft();
-      await api.regenerateJob(id, { toneValue });
-      navigate(`/jobs/${id}`);
-    } catch (err) {
-      setError(err.message);
-      setRegenerating(false);
-    }
-  };
-
   const handleRegenerateSection = async () => {
     if (devMock || !sectionHeading.trim() || !sectionInstruction.trim()) return;
     setApplyingSection(true);
@@ -100,24 +86,61 @@ export default function Review() {
     }
   };
 
-  const handleExport = async () => {
+  const exportFilename = (exportedJob, format) =>
+    `${(exportedJob.title || "draft").replace(/[^\w-]+/g, "_")}.${format}`;
+
+  // "Export as is" — a single request, no humanizer involved. Saves the
+  // file straight to disk via a blob download instead of a plain <a href>,
+  // since the `download` attribute is ignored cross-origin (frontend and
+  // backend live on different ports/domains) and would otherwise just open
+  // the file inline in a new tab rather than downloading it. Deliberately
+  // does NOT call setJob() with the server's response: the export does mark
+  // the job "done" server-side, but reflecting that here would flip this
+  // same screen over to its read-only "Your Draft" view the instant the
+  // click lands — which reads as an unwanted page change. The click should
+  // just save a file, nothing else visible happens.
+  const handlePlainExport = async (format = null) => {
+    const resolvedFormat = format || job.output_format;
     if (devMock) {
-      // No real job to export — just mirror the real "done" transition
-      // locally so the read-only/export-complete UI state is inspectable.
-      setJob((j) => ({ ...j, status: "done", output_file_url: null }));
       return;
     }
     setExporting(true);
     setError(null);
     try {
       await saveDraft();
-      const { job } = await api.exportJob(id);
-      setJob(job);
-      navigate("/dashboard");
+      const { job: exportedJob } = await api.exportJob(id, { humanize: false, format: resolvedFormat });
+      if (exportedJob.output_file_url) {
+        await downloadFile(exportedJob.output_file_url, exportFilename(exportedJob, resolvedFormat));
+      }
     } catch (err) {
       setError(err.message);
     } finally {
       setExporting(false);
+    }
+  };
+
+  // "Use Humanizer & Export" — kicks off the async humanize job and hands
+  // off to the dedicated status page (mirroring the live-progress screen
+  // shown during initial draft generation). That page redirects back here
+  // once the humanizer finishes, at which point this same Export card (now
+  // showing the humanized draft) is the "choose docx or pdf" step.
+  const handleStartHumanize = async () => {
+    if (devMock) {
+      // No real job/API to call — mirror the humanized-in-place end state
+      // without a queue: still awaiting_review, so the Export card is what
+      // shows next, exactly like the real flow lands back here.
+      setJob((j) => ({ ...j, humanized: true }));
+      return;
+    }
+    setStartingHumanize(true);
+    setError(null);
+    try {
+      await saveDraft();
+      await api.startHumanize(id);
+      navigate(`/humanize/${id}`);
+    } catch (err) {
+      setError(err.message);
+      setStartingHumanize(false);
     }
   };
 
@@ -165,168 +188,183 @@ export default function Review() {
 
         {error && <div className="error-banner">{error}</div>}
 
-        <div className="review-layout">
-          <div className="card card-padded">
-            <textarea
-              className="textarea review-editor"
-              value={draft}
-              onChange={(e) => !isDone && setDraft(e.target.value)}
-              onBlur={() => !isDone && saveDraft()}
-              readOnly={isDone}
-            />
-            {!isDone && (
-              <div style={{ marginTop: 12, display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                <button className="btn btn-secondary" onClick={saveDraft} disabled={saving}>
-                  {saving ? "Saving..." : "Save Edits"}
-                </button>
-              </div>
-            )}
-          </div>
+        <div className={`review-layout${isDone ? " review-layout-solo" : ""}`}>
+          <div className="review-main">
+            <div className="card card-padded">
+              <textarea
+                className="textarea review-editor"
+                value={draft}
+                onChange={(e) => !isDone && setDraft(e.target.value)}
+                onBlur={() => !isDone && saveDraft()}
+                readOnly={isDone}
+              />
+              {!isDone && saving && <div className="hint" style={{ marginTop: 8 }}>Saving...</div>}
+            </div>
 
-          <div className="review-sidebar">
             {isDone ? (
               <div className="card card-padded sidebar-section sidebar-section-export">
                 <h4>Export</h4>
                 <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
                   Download the exported file again, or re-export if you'd like a fresh copy.
+                  {job.humanized && " This export was run through Assignya Humanizer™."}
                 </p>
                 {job.output_file_url && (
-                  <a
+                  <button
                     className="btn btn-primary btn-block"
-                    href={resolveFileUrl(job.output_file_url)}
-                    download
+                    onClick={() => downloadFile(job.output_file_url, exportFilename(job, job.output_format))}
                   >
                     Download {job.output_format.toUpperCase()}
-                  </a>
+                  </button>
                 )}
+                <div className="field" style={{ marginTop: 10 }}>
+                  <label>Re-export format</label>
+                  <select
+                    className="select"
+                    value={exportFormat ?? job.output_format}
+                    onChange={(e) => setExportFormat(e.target.value)}
+                  >
+                    <option value="docx">Word (.docx)</option>
+                    <option value="pdf">PDF</option>
+                  </select>
+                </div>
                 <button
                   className="btn btn-secondary btn-block"
                   style={{ marginTop: 10 }}
-                  onClick={handleExport}
+                  onClick={() => handlePlainExport(exportFormat ?? job.output_format)}
                   disabled={exporting}
                 >
                   {exporting ? "Re-exporting..." : "Re-Export"}
                 </button>
               </div>
             ) : (
-              <>
-                {spec && (
-                  <div className="card card-padded sidebar-section sidebar-section-info">
-                    <h4>Detected Formatting</h4>
-                    <p style={{ fontSize: "0.85rem", marginBottom: 10 }}>
-                      Extracted from your guidelines and applied automatically on export.
-                    </p>
-                    <div style={{ fontSize: "0.85rem", lineHeight: 1.9 }}>
-                      <div>
-                        <strong>Font:</strong> {spec.font_family}, {spec.font_size_pt}pt
-                      </div>
-                      <div>
-                        <strong>Spacing:</strong> {spec.line_spacing}
-                      </div>
-                      <div>
-                        <strong>Margins:</strong> {spec.margin_inches}"
-                      </div>
-                      <div>
-                        <strong>Citation style:</strong> {spec.citation_style}
-                      </div>
-                      <div>
-                        <strong>Word count:</strong> {currentWordCount} / {spec.target_word_count} min
+              <div className="card card-padded sidebar-section sidebar-section-export">
+                <h4>Export</h4>
+                <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
+                  Export the draft as it is, or run it through Assignya Humanizer™ first to smooth
+                  flow and vocabulary before exporting.
+                </p>
+                <div className="field">
+                  <label>Format</label>
+                  <select
+                    className="select"
+                    value={exportFormat ?? job.output_format}
+                    onChange={(e) => setExportFormat(e.target.value)}
+                  >
+                    <option value="docx">Word (.docx)</option>
+                    <option value="pdf">PDF</option>
+                  </select>
+                </div>
+                {job.humanized && (
+                  <p style={{ fontSize: "0.8rem", color: "var(--color-status-done-text)", marginBottom: 10 }}>
+                    This draft has already been run through Assignya Humanizer™.
+                  </p>
+                )}
+                <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+                  <button
+                    className="btn btn-primary btn-block"
+                    onClick={() => handlePlainExport(exportFormat ?? job.output_format)}
+                    disabled={exporting || startingHumanize}
+                  >
+                    {exporting
+                      ? "Exporting..."
+                      : `Export as ${(exportFormat ?? job.output_format).toUpperCase()}`}
+                  </button>
+                  {!job.humanized && (
+                    <button
+                      className="btn btn-secondary btn-block"
+                      onClick={handleStartHumanize}
+                      disabled={exporting || startingHumanize}
+                    >
+                      {startingHumanize ? "Starting..." : "Use Humanizer & Export"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {!isDone && (
+            <div className="review-sidebar">
+              {spec && (
+                <div className="card card-padded sidebar-section sidebar-section-info">
+                  <h4>Detected Formatting</h4>
+                  <div className="formatting-grid">
+                    <div>
+                      <strong>Font</strong>
+                      <span>
+                        {spec.font_family}, {spec.font_size_pt}pt
+                      </span>
+                    </div>
+                    <div>
+                      <strong>Spacing</strong>
+                      <span>{spec.line_spacing}</span>
+                    </div>
+                    <div>
+                      <strong>Margins</strong>
+                      <span>{spec.margin_inches}"</span>
+                    </div>
+                    <div>
+                      <strong>Citations</strong>
+                      <span>{spec.citation_style}</span>
+                    </div>
+                    <div>
+                      <strong>Word count</strong>
+                      <span>
+                        {currentWordCount} / {spec.target_word_count} min
                         {currentWordCount < spec.target_word_count && (
-                          <span style={{ color: "var(--color-status-review-text)" }}> (under target)</span>
+                          <span style={{ color: "var(--color-status-review-text)" }}> (under)</span>
                         )}
-                      </div>
-                      <div>
-                        <strong>Tone polish:</strong>{" "}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>Tone polish</strong>
+                      <span>
                         {job.generation_meta?.humanized
                           ? `Applied${
                               job.generation_meta?.humanizedSectionCount
-                                ? ` (${job.generation_meta.humanizedSectionCount.applied}/${job.generation_meta.humanizedSectionCount.total} sections)`
+                                ? ` (${job.generation_meta.humanizedSectionCount.applied}/${job.generation_meta.humanizedSectionCount.total})`
                                 : ""
                             }`
                           : job.generation_meta?.humanizeSkippedReason
                             ? "Not applied"
-                            : "N/A (older draft)"}
-                      </div>
-                    </div>
-                    <p className="hint" style={{ marginTop: 10 }}>
-                      Looks wrong? Edit the formatting guidelines on a new project, or adjust the
-                      draft directly. This panel doesn't feed back into detection automatically.
-                    </p>
-                  </div>
-                )}
-
-                <div className="card card-padded sidebar-section sidebar-section-export">
-                  <h4>Export</h4>
-                  <p style={{ fontSize: "0.85rem", marginBottom: 14 }}>
-                    Ready to finalize? Exporting renders the reviewed draft as your chosen file
-                    format and marks this project done.
-                  </p>
-                  <button
-                    className="btn btn-primary btn-block"
-                    onClick={handleExport}
-                    disabled={exporting}
-                  >
-                    {exporting ? "Exporting..." : `Export as ${job.output_format.toUpperCase()}`}
-                  </button>
-                </div>
-
-                <div className="card card-padded sidebar-section sidebar-section-tone">
-                  <h4>Adjust Tone &amp; Regenerate</h4>
-                  <div className="tone-slider-wrap">
-                    <input
-                      type="range"
-                      min={1}
-                      max={7}
-                      value={toneValue}
-                      onChange={(e) => setToneValue(Number(e.target.value))}
-                    />
-                    <div className="tone-slider-labels">
-                      <span>Casual</span>
-                      <span>Technical</span>
+                            : "N/A"}
+                      </span>
                     </div>
                   </div>
-                  <button
-                    className="btn btn-secondary btn-block"
-                    style={{ marginTop: 10 }}
-                    onClick={handleRegenerateWhole}
-                    disabled={regenerating}
-                  >
-                    {regenerating ? "Regenerating..." : "Regenerate Whole Draft"}
-                  </button>
                 </div>
+              )}
 
-                <div className="card card-padded sidebar-section sidebar-section-rewrite">
-                  <h4>Rewrite a Section</h4>
-                  <div className="field">
-                    <label>Section Heading (exact text)</label>
-                    <input
-                      className="input"
-                      placeholder="## Introduction"
-                      value={sectionHeading}
-                      onChange={(e) => setSectionHeading(e.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Instruction</label>
-                    <textarea
-                      className="textarea"
-                      style={{ minHeight: 70 }}
-                      placeholder="Make this more concise and cut the second example."
-                      value={sectionInstruction}
-                      onChange={(e) => setSectionInstruction(e.target.value)}
-                    />
-                  </div>
-                  <button
-                    className="btn btn-secondary btn-block"
-                    onClick={handleRegenerateSection}
-                    disabled={applyingSection}
-                  >
-                    {applyingSection ? "Applying..." : "Apply to Section"}
-                  </button>
+              <div className="card card-padded sidebar-section sidebar-section-rewrite">
+                <h4>Rewrite a Section</h4>
+                <div className="field">
+                  <label>Section Heading (exact text)</label>
+                  <input
+                    className="input"
+                    placeholder="## Introduction"
+                    value={sectionHeading}
+                    onChange={(e) => setSectionHeading(e.target.value)}
+                  />
                 </div>
-              </>
-            )}
-          </div>
+                <div className="field">
+                  <label>Instruction</label>
+                  <textarea
+                    className="textarea"
+                    style={{ minHeight: 70 }}
+                    placeholder="Make this more concise and cut the second example."
+                    value={sectionInstruction}
+                    onChange={(e) => setSectionInstruction(e.target.value)}
+                  />
+                </div>
+                <button
+                  className="btn btn-secondary btn-block"
+                  onClick={handleRegenerateSection}
+                  disabled={applyingSection}
+                >
+                  {applyingSection ? "Applying..." : "Apply to Section"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {devMock && (

@@ -73,6 +73,14 @@ export const env = {
   smtpFrom: process.env.SMTP_FROM || null,
   contactEmailTo: process.env.CONTACT_EMAIL_TO || "contact@assignya.com",
 
+  // External "Assignya Humanizer" API — actually Rephrasy's humanizer API
+  // (https://www.rephrasy.ai/api-solution) under the hood. Rewrites the
+  // reviewed draft to read more naturally / score lower on AI-detection
+  // tools before export. The "Use Humanizer & Export" button is only wired
+  // up once both of these are set — see services/humanizerApi.js.
+  humanizerApiUrl: process.env.HUMANIZER_API_URL || "https://v2-humanizer.rephrasy.ai/api/",
+  humanizerApiKey: process.env.HUMANIZER_API_KEY || null,
+
   // Comma-separated allowlist of user emails permitted to read the
   // /api/admin/token-usage endpoint (see routes/admin.js) — business/cost
   // data, not something every signed-in student should see. Empty means

@@ -22,6 +22,26 @@ export function resolveFileUrl(relativeUrl) {
   return `${API_BASE}${relativeUrl}`;
 }
 
+// A plain <a download> doesn't actually force a save when the file's origin
+// differs from the page's (true whenever the frontend and backend are on
+// separate domains, e.g. Netlify + Render) — browsers ignore the `download`
+// attribute cross-origin and just navigate to the file, which for a PDF
+// means it opens inline in a new tab instead of saving. Fetching the bytes
+// ourselves and downloading from a same-origin blob: URL sidesteps that.
+export async function downloadFile(relativeUrl, filename) {
+  const res = await fetch(resolveFileUrl(relativeUrl));
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(blobUrl);
+}
+
 // Same shared password that unlocks SiteLock — sent on every API call so
 // the backend's pre-launch gate (see backend/src/middleware/preLaunchGate.js)
 // doesn't 401 the app's own requests. A separate header from Authorization,
@@ -78,7 +98,11 @@ export const api = {
   regenerateSection: (id, payload) =>
     request(`/jobs/${id}/regenerate-section`, { method: "POST", body: payload }),
 
-  exportJob: (id) => request(`/export/${id}`, { method: "POST" }),
+  exportJob: (id, { format } = {}) => request(`/export/${id}`, { method: "POST", body: { format } }),
+  // Kicks off the async humanize job (see workers/humanizeWorker.js) —
+  // returns immediately with the job now in "humanizing" status; the
+  // caller navigates to the status page and polls getJob() for progress.
+  startHumanize: (id) => request(`/export/${id}/humanize`, { method: "POST" }),
 
   getTokenUsage: () => request("/admin/token-usage"),
 

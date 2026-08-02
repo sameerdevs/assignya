@@ -2,6 +2,7 @@ const LABELS = {
   queued: "Queued",
   running: "Generating",
   awaiting_review: "Needs review",
+  humanizing: "Humanizing",
   done: "Done",
   failed: "Failed",
 };

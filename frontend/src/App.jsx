@@ -14,6 +14,7 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Generate from "./pages/Generate.jsx";
 import OutlineSelect from "./pages/OutlineSelect.jsx";
 import JobStatus from "./pages/JobStatus.jsx";
+import HumanizeStatus from "./pages/HumanizeStatus.jsx";
 import Review from "./pages/Review.jsx";
 import Account from "./pages/Account.jsx";
 import AdminUsage from "./pages/AdminUsage.jsx";
@@ -105,6 +106,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <JobStatus />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/humanize/:id"
+          element={
+            <ProtectedRoute>
+              <HumanizeStatus />
             </ProtectedRoute>
           }
         />

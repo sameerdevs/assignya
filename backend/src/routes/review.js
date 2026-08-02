@@ -2,6 +2,7 @@ import { Router } from "express";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { completeText } from "../services/llmClient.js";
+import { styleDescription } from "../services/generation/generate.js";
 
 export const reviewRouter = Router();
 reviewRouter.use(requireAuth);
@@ -55,11 +56,20 @@ reviewRouter.post("/:id/regenerate-section", async (req, res, next) => {
       return res.status(400).json({ error: `Job is '${job.status}', not awaiting review.` });
     }
 
+    const profileResult = await pool.query(
+      "SELECT extracted_attributes FROM style_profiles WHERE user_id = $1",
+      [req.userId]
+    );
+    const styleProfile = profileResult.rows[0]?.extracted_attributes || null;
+
     const rewritten = await completeText({
       system:
         "You revise a single section of a Markdown academic draft based on the " +
-        "student's instruction. Return ONLY the revised Markdown for that section " +
-        "(including its heading), with no commentary.",
+        "student's instruction. Match the student's own writing style profile below " +
+        "so the revised section still sounds like their voice, not a generic rewrite. " +
+        "Return ONLY the revised Markdown for that section (including its heading), " +
+        "with no commentary.\n\n" +
+        `Student's writing style profile (inform phrasing, never fabricate facts): ${styleDescription(styleProfile)}`,
       prompt:
         `Full draft:\n\n${job.draft_content}\n\n` +
         `Section to revise: "${sectionHeading}"\n` +

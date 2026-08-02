@@ -6,6 +6,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { renderDocxToFile } from "../renderers/docxRenderer.js";
 import { renderPdfToFile } from "../renderers/pdfRenderer.js";
 import { buildDisclosureMetadata } from "../services/disclosureMetadata.js";
+import { humanizeQueue } from "../services/queue.js";
 import { env } from "../config/env.js";
 
 export const exportRouter = Router();
@@ -13,6 +14,46 @@ exportRouter.use(requireAuth);
 
 const OUTPUT_DIR = path.resolve("output");
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+
+// Kicks off the external Assignya Humanizer API pass as a background job
+// (see workers/humanizeWorker.js) rather than blocking this request on it —
+// a full-document rewrite is a multi-section, multi-request operation that
+// can run long. Moves the job into a transient "humanizing" status so the
+// Review page can redirect to a live status screen (mirroring the one shown
+// during initial draft generation) instead of the student staring at a
+// spinning button. Lands back on "awaiting_review" either way once the
+// worker finishes, so the existing Export card is what they see next.
+exportRouter.post("/:id/humanize", async (req, res, next) => {
+  try {
+    const jobResult = await pool.query(
+      "SELECT * FROM generation_jobs WHERE id = $1 AND user_id = $2",
+      [req.params.id, req.userId]
+    );
+    const job = jobResult.rows[0];
+    if (!job) return res.status(404).json({ error: "Job not found." });
+    if (job.status !== "awaiting_review") {
+      return res.status(400).json({
+        error: `Job must be in 'awaiting_review' to humanize (currently '${job.status}').`,
+      });
+    }
+    if (!job.draft_content) {
+      return res.status(400).json({ error: "Job has no draft content to humanize." });
+    }
+
+    const updated = await pool.query(
+      `UPDATE generation_jobs
+       SET status = 'humanizing', progress_stage = 'queued', progress_percent = 0, error_message = NULL
+       WHERE id = $1
+       RETURNING *`,
+      [job.id]
+    );
+    await humanizeQueue.add("humanize-draft", { jobId: job.id });
+
+    res.json({ job: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // The ONLY endpoint that can move a job to `done`. This is the explicit,
 // separate action the user takes from the Review/Edit screen — there is no
@@ -40,17 +81,30 @@ exportRouter.post("/:id", async (req, res, next) => {
       return res.status(400).json({ error: "Job has no draft content to export." });
     }
 
+    // By the time this runs, draft_content already reflects any humanizing
+    // the student chose (see POST /:id/humanize above) — this endpoint only
+    // ever renders whatever text is currently on the job, it never calls
+    // the humanizer itself.
+    const draftContent = job.draft_content;
+
+    // The Review page's Export card now offers a format dropdown (docx/pdf)
+    // at export time rather than locking the student to whatever they chose
+    // during generation. Falls back to the job's original format if omitted
+    // or invalid (e.g. a re-export call from older frontend code).
+    const requestedFormat = req.body?.format;
+    const outputFormat = requestedFormat === "docx" || requestedFormat === "pdf" ? requestedFormat : job.output_format;
+
     const disclosureMetadata = buildDisclosureMetadata({
       jobId: job.id,
       model: env.openaiModel,
     });
 
-    const filename = `${job.id}.${job.output_format}`;
+    const filename = `${job.id}.${outputFormat}`;
     const outputPath = path.join(OUTPUT_DIR, filename);
 
-    if (job.output_format === "docx") {
+    if (outputFormat === "docx") {
       await renderDocxToFile({
-        markdown: job.draft_content,
+        markdown: draftContent,
         disclosureMetadata,
         studentName,
         documentTitle: job.title,
@@ -59,7 +113,7 @@ exportRouter.post("/:id", async (req, res, next) => {
       });
     } else {
       await renderPdfToFile({
-        markdown: job.draft_content,
+        markdown: draftContent,
         disclosureMetadata,
         studentName,
         documentTitle: job.title,
@@ -74,10 +128,11 @@ exportRouter.post("/:id", async (req, res, next) => {
        SET status = 'done',
            reviewed_at = COALESCE(reviewed_at, now()),
            completed_at = now(),
-           disclosure_metadata = $1, output_file_url = $2
-       WHERE id = $3
+           disclosure_metadata = $1, output_file_url = $2,
+           draft_content = $3, output_format = $4
+       WHERE id = $5
        RETURNING *`,
-      [JSON.stringify(disclosureMetadata), fileUrl, job.id]
+      [JSON.stringify(disclosureMetadata), fileUrl, draftContent, outputFormat, job.id]
     );
 
     res.json({ job: updated.rows[0] });

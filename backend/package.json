@@ -8,6 +8,8 @@
     "start": "node src/server.js",
     "worker": "node --watch src/workers/generationWorker.js",
     "worker:start": "node src/workers/generationWorker.js",
+    "worker:humanize": "node --watch src/workers/humanizeWorker.js",
+    "worker:humanize:start": "node src/workers/humanizeWorker.js",
     "migrate": "node src/db/migrate.js"
   },
   "dependencies": {

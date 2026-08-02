@@ -242,9 +242,9 @@ export default function Landing() {
 
       <section className="landing-section">
         <div className="landing-section-inner landing-languages-grid">
-          <Reveal as="div">
+          <Reveal as="div" className="landing-languages-intro">
             <span className="landing-label">
-              <GlobeIcon width={16} height={16} /> Multiple Languages
+              <GlobeIcon width={16} height={16} /> Write Your Way
             </span>
             <h2>Write in Your Preferred Language</h2>
             <p className="landing-section-lede landing-languages-lede">
@@ -288,6 +288,26 @@ export default function Landing() {
               <div className="hero-mockup-line" style={{ width: "85%" }} />
               <div className="hero-mockup-line" style={{ width: "60%" }} />
             </div>
+          </Reveal>
+
+          <div className="landing-divider landing-divider-full" aria-hidden="true">
+            <span className="landing-divider-dot" />
+          </div>
+
+          <Reveal as="div" className="landing-humanizer-blurb">
+            <span className="landing-label">Assignya Humanizer&trade;</span>
+            <p className="landing-section-lede landing-languages-lede">
+              Export your draft as it is, or refine it with Assignya Humanizer&trade;. Our
+              proprietary writing engine enhances flow, vocabulary, and sentence structure to
+              create more natural, polished academic writing while preserving your original ideas
+              and writing style.
+            </p>
+            <p className="landing-section-lede landing-languages-lede">
+              Designed to produce more natural writing that performs well across many widely used
+              AI detection tools, including Turnitin, GPTZero, Originality.ai, Copyleaks, ZeroGPT,
+              Sapling, and Content at Scale. Continuously refined to keep pace with the latest AI
+              detection technologies.
+            </p>
           </Reveal>
         </div>
       </section>
