@@ -262,13 +262,22 @@ async function requestStructured({ system, prompt, maxTokens, jobId }) {
   throw new Error(`Structured generation did not return parseable JSON after ${STRUCTURED_RETRY_ATTEMPTS} attempts: ${lastError.message}`);
 }
 
-function normalizeSections(rawSections) {
+// `keepEmptyFirst`: only true when `rawSections` is a FULL document's
+// sections array (index 0 = the title-only slot, which is *supposed* to
+// have empty content — dropping it here would lose the title entirely for
+// any model output that actually complied with that instruction). False
+// (the default) for the per-section drafting loop in generatePerSection,
+// where `rawSections` is just that one call's single-entry response and
+// index 0 there means "this section's own content", not the document's
+// title slot — an empty one there is a genuine failure to filter out, not
+// something to preserve.
+function normalizeSections(rawSections, { keepEmptyFirst = false } = {}) {
   return (Array.isArray(rawSections) ? rawSections : [])
     .map((s) => ({
       heading: String(s?.heading || "").trim() || "Untitled section",
       content: String(s?.content || "").trim(),
     }))
-    .filter((s) => s.content);
+    .filter((s, i) => (keepEmptyFirst && i === 0) || s.content);
 }
 
 function normalizeCitations(rawCitations) {
@@ -280,10 +289,32 @@ function normalizeCitations(rawCitations) {
 // Word count is always recomputed from the actual content, never trusted
 // from the model's self-reported `word_count`/`total_word_count` fields —
 // those are informational-only in the schema (see schema.js).
-function assemble(sections, citations) {
+//
+// For paths that seed a dedicated title-only section[0] (generateSingleCall
+// always does via its schema instructions; generatePerSection does only
+// when an outline is in play — see its own comment), that slot is meant to
+// have empty content (render.js renders it as the document's H1 and
+// nothing else; extractTitle() in docxRenderer.js strips that H1 out for
+// the cover page). The prompts ask the model to leave its content empty,
+// but that's a request, not a guarantee — when the model ignores it and
+// writes real prose into the title slot anyway, extractTitle() still only
+// strips the heading, so that prose survives as a stray, heading-less
+// paragraph at the very start of the body. Forced empty here,
+// unconditionally, rather than trusting compliance. Callers that never
+// seeded a title slot (generatePerSection's non-outline branch, where
+// section[0] is genuine section-1 content) must NOT call this.
+function enforceEmptyTitleSlot(sections) {
+  if (sections.length > 0 && sections[0].content) {
+    sections[0] = { ...sections[0], content: "" };
+  }
+  return sections;
+}
+
+function assemble(sections, citations, { hasTitleSlot = true } = {}) {
+  const normalized = hasTitleSlot ? enforceEmptyTitleSlot(sections) : sections;
   return {
-    sections,
-    total_word_count: sections.reduce((sum, s) => sum + wordCount(s.content || ""), 0),
+    sections: normalized,
+    total_word_count: normalized.reduce((sum, s) => sum + wordCount(s.content || ""), 0),
     citations,
   };
 }
@@ -300,7 +331,7 @@ async function generateSingleCall(context) {
   const targetWordCount = Math.round((context.wordMin + context.wordMax) / 2);
   const maxTokens = Math.min(Math.max(Math.ceil(targetWordCount * 4), 2000), 12000);
   const parsed = await requestStructured({ system: SYSTEM_PROMPT, prompt, maxTokens, jobId: context.jobId });
-  return assemble(normalizeSections(parsed.sections), normalizeCitations(parsed.citations));
+  return assemble(normalizeSections(parsed.sections, { keepEmptyFirst: true }), normalizeCitations(parsed.citations));
 }
 
 const SECTION_SYSTEM_PROMPT = `You write ONE section of an academic/assignment draft, returned as a single
@@ -392,7 +423,11 @@ ${visualElementsInstruction(visualElements, tablesMax, chartsMax)}`;
     citations.push(...normalizeCitations(parsed.citations));
   }
 
-  return assemble(sections, citations);
+  // Only enforce the empty-title-slot invariant when a title slot was
+  // actually seeded above (selectedOutline present) — otherwise
+  // sections[0] is genuine section-1 content, not a title placeholder,
+  // and blanking it would destroy real content.
+  return assemble(sections, citations, { hasTitleSlot: Boolean(selectedOutline) });
 }
 
 /**
