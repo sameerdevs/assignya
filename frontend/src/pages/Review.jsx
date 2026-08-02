@@ -235,6 +235,14 @@ export default function Review() {
                           <span style={{ color: "var(--color-status-review-text)" }}> (under target)</span>
                         )}
                       </div>
+                      <div>
+                        <strong>Tone polish:</strong>{" "}
+                        {job.generation_meta?.humanized
+                          ? "Applied"
+                          : job.generation_meta?.humanizeSkippedReason
+                            ? "Not applied"
+                            : "N/A (older draft)"}
+                      </div>
                     </div>
                     <p className="hint" style={{ marginTop: 10 }}>
                       Looks wrong? Edit the formatting guidelines on a new project, or adjust the

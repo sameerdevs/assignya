@@ -119,7 +119,7 @@ function extractOpenAICitations(text) {
   return [...new Set(urls)].map((url) => ({ url, title: null }));
 }
 
-async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }) {
+async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, temperature, jobId, action }) {
   const openai = getOpenAIClient();
   if (!openai) {
     throw new Error(
@@ -136,6 +136,7 @@ async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningE
     model,
     max_completion_tokens: maxTokens,
     ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+    ...(typeof temperature === "number" ? { temperature } : {}),
     ...(schema ? { response_format: schema } : jsonMode ? { response_format: { type: "json_object" } } : {}),
     ...(webSearch ? { web_search_options: { search_context_size: "medium" } } : {}),
     messages: [
@@ -160,7 +161,7 @@ async function completeWithOpenAI({ system, prompt, maxTokens, model, reasoningE
   return text;
 }
 
-async function completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }) {
+async function completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, temperature, jobId, action }) {
   const gemini = getGeminiClient();
   if (!gemini) {
     throw new Error(
@@ -206,6 +207,7 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
       config: {
         systemInstruction: system,
         maxOutputTokens: geminiThinkingBudget ? maxTokens + geminiThinkingBudget : maxTokens,
+        ...(typeof temperature === "number" ? { temperature } : {}),
         // Constrains decoding to always produce syntactically valid JSON —
         // Gemini (Flash especially) otherwise occasionally emits an
         // unescaped quote/newline inside a string value that a free-text
@@ -271,6 +273,11 @@ async function completeWithGemini({ system, prompt, maxTokens, model, reasoningE
  *   real token usage (see logTokenUsage above) — `jobId` is null for calls
  *   that happen before a generation_jobs row exists (style extraction,
  *   outline options).
+ * - `temperature` is passed straight through to the provider when set
+ *   (both SDKs default to a middling ~1.0 if omitted) — left unset for
+ *   normal drafting, where consistency matters more, but raised for
+ *   generation/humanize.js's rewrite pass, where more lexical/structural
+ *   variance is the entire point.
  */
 export async function completeText({
   system,
@@ -281,6 +288,7 @@ export async function completeText({
   jsonMode = false,
   schema,
   webSearch = false,
+  temperature,
   jobId = null,
   action = "unknown",
 }) {
@@ -289,7 +297,7 @@ export async function completeText({
   if (env.llmProvider === "gemini") {
     try {
       return await withRetry(
-        () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }),
+        () => completeWithGemini({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, temperature, jobId, action }),
         label
       );
     } catch (err) {
@@ -312,6 +320,7 @@ export async function completeText({
             jsonMode,
             schema,
             webSearch,
+            temperature,
             jobId,
             action,
           }),
@@ -320,7 +329,7 @@ export async function completeText({
     }
   }
   return withRetry(
-    () => completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, jobId, action }),
+    () => completeWithOpenAI({ system, prompt, maxTokens, model, reasoningEffort, jsonMode, schema, webSearch, temperature, jobId, action }),
     label
   );
 }

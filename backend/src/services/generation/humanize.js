@@ -8,28 +8,45 @@ function providerSchema() {
 }
 
 // A dedicated rewrite pass over an already-validated draft, aimed squarely
-// at the signals AI-detection tools actually key on (uniform sentence
-// length, symmetrical phrasing, even paragraph rhythm) — the base
-// generate.js prompt already avoids a list of AI-writing tics, but that
-// alone wasn't enough to keep drafts from scoring as fully AI-written.
-// Content, structure, and citations must come out identical; only rhythm
-// and word choice are meant to change.
+// at the signals AI-detection tools actually key on (low perplexity — the
+// model always reaching for the single most predictable next word/clause —
+// and low burstiness — every sentence landing near the same length and
+// shape). The base generate.js prompt already avoids a list of AI-writing
+// tics, but word-swap-level polish alone wasn't enough to keep drafts from
+// scoring as fully AI-written: detectors like GPTZero are specifically
+// trained against shallow paraphrasing, which is exactly what a "swap some
+// words, keep the sentence shape" pass produces. This has to restructure
+// at the sentence and clause level, not just reword. Content, structure,
+// and citations must come out identical; only phrasing and rhythm change.
 const HUMANIZE_SYSTEM_PROMPT = `You are rewriting an already-complete, already-approved academic draft so it
 reads less like AI-generated text and scores lower on AI-detection tools —
-not by lowering quality, but by giving it the natural unevenness real human
-writing has. Return the FULL document as a single structured response
+not by lowering quality, but by giving it the natural unevenness and
+unpredictability real human writing has. This is a genuine rewrite, not a
+light polish or a word-for-word synonym swap — AI-detection tools are
+specifically trained to catch that shallow kind of paraphrasing, so keeping
+each sentence's shape while just swapping words will not work and defeats
+the purpose. Return the FULL document as a single structured response
 matching the given schema, not a diff or a partial rewrite.
 
 What to change, in every section:
-- Vary sentence length aggressively. Mix short, blunt sentences with longer,
-  winding ones, in no fixed pattern. AI text drifts toward uniform
-  medium-length sentences — break that pattern up throughout, not just in
-  a couple of places.
+- Restructure at the sentence level, not just the word level. Combine two
+  short AI-shaped sentences into one longer one with a subordinate clause;
+  split a long, evenly-built sentence into a short blunt one followed by a
+  fragment-like continuation. Reorder clauses within a sentence sometimes
+  (lead with the conclusion, then the reasoning; or the reverse) instead of
+  always building the same subject-verb-object shape.
+- Make sentence length genuinely unpredictable, not evenly varied. Real
+  human writing has runs of similar-length sentences and sudden outliers —
+  not a neat short-long-short-long alternation, which is itself a
+  detectable pattern.
 - Vary paragraph length and rhythm the same way — some paragraphs short,
   some longer, not a steady, even cadence.
 - Avoid symmetrical, balanced phrasing ("not only X but also Y", "on one
-  hand... on the other hand", perfectly parallel lists).
-- Prefer more specific, individual word choices over generic ones.
+  hand... on the other hand", perfectly parallel lists, three-item lists
+  that all take the same grammatical form).
+- Prefer more specific, individual word choices over generic ones — the
+  kind of precise, sometimes slightly informal word a specific person
+  would reach for, not the safest, most statistically average synonym.
 - Never use: delve, crucial, multifaceted, leverage, utilise, comprehensive,
   robust, showcase, moreover, furthermore, it is important to note, it is
   worth noting, in conclusion, in summary, one must consider, this
@@ -82,6 +99,10 @@ export async function humanizeDraft({ draft, sourcePool, citationStyle, selected
     tier: "main",
     schema: providerSchema(),
     reasoningEffort: "low",
+    // Higher than the provider default (~1.0) on purpose — this call's
+    // entire job is maximizing lexical/structural variance, unlike normal
+    // drafting where a more predictable, consistent output is preferred.
+    temperature: 1.25,
     jobId,
     action: "humanize",
   });

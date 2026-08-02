@@ -147,10 +147,17 @@ export async function runGenerationPipeline({
   // any drift (a dropped citation, a mangled heading, a blown word count)
   // falls back to the pre-humanize draft rather than shipping a broken one.
   let finalDraft = best.draft;
+  // Recorded in meta (persisted to generation_jobs.generation_meta) rather
+  // than only logged — a silent fallback here is otherwise invisible to
+  // anyone checking why a specific document still reads as fully
+  // AI-detected, since nothing else about the document looks any
+  // different from one where the pass simply never ran.
+  let humanized = false;
+  let humanizeSkippedReason = null;
   if (finalValid) {
     onProgress("humanizing", 90);
     try {
-      const humanized = await humanizeDraft({
+      const humanizedDraft = await humanizeDraft({
         draft: best.draft,
         sourcePool,
         citationStyle,
@@ -158,17 +165,23 @@ export async function runGenerationPipeline({
         language,
         jobId,
       });
-      const humanizedResult = validate(humanized, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
+      const humanizedResult = validate(humanizedDraft, { wordMin, wordMax, assignmentTemplate, citationStyle, sourcePool, selectedOutline });
       if (humanizedResult.valid) {
-        finalDraft = humanized;
+        finalDraft = humanizedDraft;
+        humanized = true;
+        console.log(`[generation ${jobId || "?"}] humanize pass applied successfully.`);
       } else {
+        humanizeSkippedReason = summarizeFailures(humanizedResult.failures.filter((f) => f.severity === "error"));
         console.warn(
-          `[generation ${jobId || "?"}] humanize pass altered the draft in a way that failed validation — keeping the pre-humanize draft: ${summarizeFailures(humanizedResult.failures.filter((f) => f.severity === "error"))}`
+          `[generation ${jobId || "?"}] humanize pass altered the draft in a way that failed validation — keeping the pre-humanize draft: ${humanizeSkippedReason}`
         );
       }
     } catch (err) {
+      humanizeSkippedReason = err.message;
       console.warn(`[generation ${jobId || "?"}] humanize pass failed (non-fatal): ${err.message}`);
     }
+  } else {
+    humanizeSkippedReason = "draft was flagged for manual review before the humanize step was reached";
   }
 
   onProgress("finalizing", 95);
@@ -190,6 +203,8 @@ export async function runGenerationPipeline({
       attempts,
       flaggedForReview,
       flagReason: flaggedForReview ? summarizeFailures(best.failures.filter((f) => f.severity === "error")) : null,
+      humanized,
+      humanizeSkippedReason,
       sourcePool,
       usedSearch,
     },
