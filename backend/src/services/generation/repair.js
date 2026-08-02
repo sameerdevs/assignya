@@ -68,12 +68,24 @@ export async function repair({ draft, failures, sourcePool, wordMin, wordMax, ci
   }
   const parsed = JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
 
+  // index 0 is only a title-only slot when an outline is in play (see
+  // buildRepairPrompt above and the matching comment in generate.js's
+  // normalizeSections/assemble) — kept even with empty content in that
+  // case, since dropping it would lose the title entirely for a model
+  // output that actually complied; then its content is force-emptied
+  // regardless of what the model returned, since that's a request, not a
+  // guarantee, and a leaked paragraph there is exactly what produced a
+  // document missing its "1 <heading>" line. Without an outline, index 0
+  // is genuine section-1 content and neither adjustment applies.
   const sections = (Array.isArray(parsed.sections) ? parsed.sections : [])
     .map((s) => ({
       heading: String(s?.heading || "").trim() || "Untitled section",
       content: String(s?.content || "").trim(),
     }))
-    .filter((s) => s.content);
+    .filter((s, i) => (selectedOutline && i === 0) || s.content);
+  if (selectedOutline && sections.length > 0 && sections[0].content) {
+    sections[0] = { ...sections[0], content: "" };
+  }
   const citations = (Array.isArray(parsed.citations) ? parsed.citations : [])
     .filter((c) => c && typeof c.text === "string" && c.text.trim())
     .map((c) => ({ text: c.text.trim(), source_url: c.source_url || null }));
