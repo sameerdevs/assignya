@@ -318,37 +318,19 @@ export default function Landing() {
       <SectionDivider />
 
       <section className="landing-section">
-        <div className="landing-section-inner landing-benefits-grid">
-          <Reveal as="div">
-            <div className="landing-benefit-preview" aria-hidden="true">
-              <div className="hero-mockup-header">
-                <span className="hero-mockup-dot" />
-                <span className="hero-mockup-dot" />
-                <span className="hero-mockup-dot" />
-              </div>
-              <span className="landing-benefit-preview-tag">APA &middot; 12pt &middot; Double-spaced</span>
-              <div className="hero-mockup-line" style={{ width: "94%" }} />
-              <div className="hero-mockup-line" style={{ width: "88%" }} />
-              <div className="landing-benefit-preview-citation">
-                Smith, J. (2023). <em>Climate policy and global governance</em>. Journal of Policy
-                Studies.
-              </div>
-              <div className="hero-mockup-line" style={{ width: "82%" }} />
-              <div className="hero-mockup-line" style={{ width: "70%" }} />
-            </div>
-          </Reveal>
-          <Reveal as="div" delay={100}>
-            <span className="landing-label">Benefits</span>
-            <h2 style={{ textAlign: "left" }}>Why Students Choose Assignya</h2>
-            <div className="landing-benefits">
-              {BENEFITS.map((b) => (
-                <div className="landing-benefit" key={b.title}>
-                  <h3>{b.title}</h3>
-                  <p>{b.body}</p>
-                </div>
-              ))}
-            </div>
-          </Reveal>
+        <Reveal as="div" className="landing-section-inner centered">
+          <span className="landing-label">Benefits</span>
+          <h2>Why Students Choose Assignya</h2>
+        </Reveal>
+        <div className="landing-section-inner">
+          <div className="landing-benefits">
+            {BENEFITS.map((b, i) => (
+              <Reveal as="div" delay={(i % 3) * 80} className="landing-benefit" key={b.title}>
+                <h3>{b.title}</h3>
+                <p>{b.body}</p>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 

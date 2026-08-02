@@ -2035,7 +2035,7 @@ input[type="range"] {
   height: 20px;
 }
 
-.landing-about-pillar h4 {
+.landing-about-pillar h3 {
   font-size: 0.92rem;
   margin-bottom: 6px;
 }
@@ -2059,7 +2059,7 @@ input[type="range"] {
 }
 
 .landing-section-about h2,
-.landing-section-about h4 {
+.landing-section-about h3 {
   color: white;
 }
 
@@ -2197,52 +2197,13 @@ input[type="range"] {
 }
 
 /* ---------- Features ---------- */
-/* Screenshot-on-left / text-on-right — alternates with the Languages
-   section above it (text-left/visual-right) so consecutive sections don't
-   repeat the same reading direction. */
-.landing-benefits-grid {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 64px;
-  align-items: center;
-}
-
-.landing-benefit-preview {
-  width: 100%;
-  background: white;
-  border-radius: 16px;
-  padding: 26px 24px;
-  box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.35), 0 0 0 1px rgba(10, 14, 31, 0.06);
-}
-
-.landing-benefit-preview-tag {
-  display: inline-block;
-  font-family: var(--font-landing-body);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--brand-blue);
-  background: rgba(61, 63, 247, 0.08);
-  padding: 5px 10px;
-  border-radius: 999px;
-  margin-bottom: 16px;
-}
-
-.landing-benefit-preview-citation {
-  font-family: var(--font-landing-body);
-  font-size: 0.82rem;
-  line-height: 1.6;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--brand-blue);
-  padding: 2px 0 2px 12px;
-  margin: 14px 0;
-}
-
 .landing-benefits {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 64px;
+  row-gap: 40px;
+  max-width: 900px;
+  margin: 0 auto;
 }
 
 .landing-benefit h3 {
@@ -2483,7 +2444,7 @@ input[type="range"] {
   height: 19px;
 }
 
-.landing-contact-benefit h4 {
+.landing-contact-benefit h3 {
   font-size: 0.92rem;
   margin-bottom: 4px;
 }
@@ -2905,9 +2866,6 @@ input[type="range"] {
   .landing-languages-grid {
     grid-template-columns: 1fr;
   }
-  .landing-benefits-grid {
-    grid-template-columns: 1fr;
-  }
   .landing-flowchart {
     grid-template-columns: 1fr;
   }
@@ -2948,7 +2906,8 @@ input[type="range"] {
     transform: rotate(90deg) translateY(0);
   }
   .landing-benefits {
-    gap: 24px;
+    grid-template-columns: 1fr;
+    row-gap: 28px;
   }
 }
 
