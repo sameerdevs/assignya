@@ -1,3 +1,4 @@
+import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 import ContactForm from "../components/ContactForm.jsx";
 
@@ -9,7 +10,13 @@ import ContactForm from "../components/ContactForm.jsx";
 // FAQ) as the marketing site, not just a bare form inside the app shell.
 export default function Contact() {
   return (
-    <PublicLayout>
+    <>
+      <Seo
+        title="Contact Us - Assignya"
+        description="Have a question or ran into an issue? Send the Assignya team a message and we'll get back to you."
+        path="/contact"
+      />
+      <PublicLayout>
       <div className="page" style={{ maxWidth: 640 }}>
         <div className="page-header">
           <div>
@@ -21,6 +28,7 @@ export default function Contact() {
           <ContactForm />
         </div>
       </div>
-    </PublicLayout>
+      </PublicLayout>
+    </>
   );
 }

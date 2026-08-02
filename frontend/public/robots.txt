@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /generate
+Disallow: /jobs/
+Disallow: /review/
+Disallow: /account
+Disallow: /admin/
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://www.assignya.com/sitemap.xml

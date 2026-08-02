@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
+import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 import Reveal from "../components/Reveal.jsx";
 import ContactForm from "../components/ContactForm.jsx";
@@ -135,7 +136,13 @@ export default function Landing() {
   const preview = LANGUAGE_PREVIEWS[activeLanguage];
 
   return (
-    <PublicLayout>
+    <>
+      <Seo
+        title="Assignya - AI-Assisted Academic Draft Assistant for Students"
+        description="Turn your assignment brief into a structured, style-matched first draft in minutes. Pick an outline, review every section, then export to Word or PDF."
+        path="/"
+      />
+      <PublicLayout>
       <section className="landing-hero">
         <div className="landing-hero-glow" aria-hidden="true" />
         <div className="landing-hero-grid">
@@ -246,7 +253,7 @@ export default function Landing() {
                 <span className="landing-about-pillar-icon">
                   <p.icon />
                 </span>
-                <h4>{p.title}</h4>
+                <h3>{p.title}</h3>
                 <p>{p.body}</p>
               </Reveal>
             ))}
@@ -408,7 +415,7 @@ export default function Landing() {
                     <b.icon />
                   </span>
                   <div>
-                    <h4>{b.title}</h4>
+                    <h3>{b.title}</h3>
                     <p>{b.body}</p>
                   </div>
                 </div>
@@ -443,6 +450,7 @@ export default function Landing() {
           </div>
         </Reveal>
       </section>
-    </PublicLayout>
+      </PublicLayout>
+    </>
   );
 }

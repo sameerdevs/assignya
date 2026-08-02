@@ -48,7 +48,7 @@ ${formatOutline(selectedOutline)}
 
 For any section listed above that has numbered subsections, you MUST write each one as a literal markdown sub-heading on its own line, in the exact form "### <number> <heading>" (e.g. "### 3.1 Quantitative Approaches"), immediately before that subsection's own content, within that section's content field. Do not skip this — every subsection listed in the outline must appear as its own numbered "###" sub-heading in the output, not just referenced in prose.
 
-CRITICAL — your response's "sections" array must have exactly ${n + 1} entries, not ${n}: entry [0] is ONLY the document's short title (a few words — no body prose, no subsections, and it is NOT one of the ${n} outline sections above and is never numbered). Entry [1] is outline section "1" above, entry [2] is outline section "2", and so on through entry [${n}] = outline section "${n}". Never fold outline section "1"'s actual content into entry [0] — the title is always its own separate, minimal entry.`;
+CRITICAL — your response's "sections" array must have exactly ${n + 1} entries, not ${n}: entry [0]'s "heading" field must contain ONLY the actual document title text itself (e.g. "The Impact of Remote Work on Team Productivity" — a few words, no label like "Title" or "Document Title", no colon, no quotation marks), and its "content" field must be an empty string (no body prose, no subsections). It is NOT one of the ${n} outline sections above and is never numbered. Entry [1] is outline section "1" above, entry [2] is outline section "2", and so on through entry [${n}] = outline section "${n}". Never fold outline section "1"'s actual content into entry [0] — the title is always its own separate, minimal entry.`;
 }
 
 // Visual elements are strictly opt-in per element type (the student checks
@@ -59,25 +59,37 @@ const VISUAL_ELEMENT_LABELS = { tables: "tables", charts: "charts/graphs" };
 
 const DEFAULT_VISUAL_ELEMENTS_MAX = 3;
 
-function visualElementsInstruction(visualElements, visualElementsMax) {
+// Tables and charts each get their own hard limit (student picks both
+// independently on the Generate form) instead of one combined cap — a
+// student who explicitly asked for, say, 2 charts shouldn't have them
+// silently squeezed out by tables eating the same shared budget.
+function visualElementsInstruction(visualElements, tablesMax, chartsMax) {
   if (!visualElements?.length) {
     return "Do not include any tables or charts in this document — write prose and lists only.";
   }
-  const max = Number.isFinite(visualElementsMax) ? visualElementsMax : DEFAULT_VISUAL_ELEMENTS_MAX;
+  const maxTables = visualElements.includes("tables")
+    ? Number.isFinite(tablesMax) ? tablesMax : DEFAULT_VISUAL_ELEMENTS_MAX
+    : 0;
+  const maxCharts = visualElements.includes("charts")
+    ? Number.isFinite(chartsMax) ? chartsMax : DEFAULT_VISUAL_ELEMENTS_MAX
+    : 0;
   const allowed = visualElements.map((v) => VISUAL_ELEMENT_LABELS[v]).filter(Boolean);
   const bothAllowed = visualElements.includes("tables") && visualElements.includes("charts");
+  const limitParts = [];
+  if (maxTables > 0) limitParts.push(`at most ${maxTables} table${maxTables === 1 ? "" : "s"}`);
+  if (maxCharts > 0) limitParts.push(`at most ${maxCharts} chart${maxCharts === 1 ? "" : "s"}/graph${maxCharts === 1 ? "" : "s"}`);
   const parts = [
     `You may use the following visual elements where — and only where — they genuinely aid comprehension (a comparison, a numeric trend, a breakdown of categories): ${allowed.join(", ")}. Do not force one into every section; most sections should stay plain prose. Never use a table merely to restate a bulleted list, and never fabricate numbers for a chart that aren't grounded in the task's content.
 
-HARD LIMIT: use at most ${max} visual element${max === 1 ? "" : "s"} (tables and charts combined) across the ENTIRE document, not per section — most documents genuinely need 0-2. Do not add one to every section just because you're allowed to.${
+HARD LIMIT: use ${limitParts.join(" and ")} across the ENTIRE document, not per section — most documents genuinely need fewer than the max. Do not add one to every section just because you're allowed to.${
       bothAllowed
-        ? ` Both tables and charts are allowed here — actively consider a chart first for anything that's fundamentally a number series or comparison across categories (a chart communicates that faster than a table does), and reach for a table only for content that doesn't reduce to plottable numbers (qualitative comparisons, multi-attribute breakdowns). Do not default to tables for everything just because they're simpler to write — if this document has any numeric content that could be charted, at least one of your visual elements should be a chart, not all tables.`
+        ? ` Both tables and charts are allowed here — actively consider a chart first for anything that's fundamentally a number series or comparison across categories (a chart communicates that faster than a table does), and reach for a table only for content that doesn't reduce to plottable numbers (qualitative comparisons, multi-attribute breakdowns).`
         : ""
     }
 
 NEVER create your own "Table of Contents" — as a table, a list, or anything else. The export system builds the real table of contents separately; a hand-written one in the body would be a duplicate and is never wanted, regardless of whether tables are allowed.`,
   ];
-  if (visualElements.includes("tables")) {
+  if (maxTables > 0) {
     parts.push(
       `For a table, use standard GitHub-flavored markdown pipe-table syntax with a header row and a separator row, e.g.:
 | Column A | Column B |
@@ -86,7 +98,7 @@ NEVER create your own "Table of Contents" — as a table, a list, or anything el
 Never use an em dash (—) inside a table cell — rewrite as a comma, a colon, or two shorter cells instead.`
     );
   }
-  if (visualElements.includes("charts")) {
+  if (maxCharts > 0) {
     parts.push(
       `For a chart, emit a fenced code block with the language tag "chart" whose body is ONLY a JSON object (no other text inside the fence), in this exact shape:
 \`\`\`chart
@@ -168,7 +180,7 @@ ${language && language !== "English" ? `Output language: write the ENTIRE docume
 }
 
 function buildSingleCallPrompt(context) {
-  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline, visualElements, visualElementsMax, useFootnotes } = context;
+  const { wordMin, wordMax, sourcePool, template, sectionInstruction, previousDraft, selectedOutline, visualElements, tablesMax, chartsMax, useFootnotes } = context;
   const revisionNote = sectionInstruction
     ? `\n\nThe student has feedback on a previous draft that this new draft should address:\n"${sectionInstruction}"\n\nPrevious draft (for context only, this is a fresh draft):\n${previousDraft || "(none)"}`
     : "";
@@ -189,7 +201,7 @@ ${structureBlock}
 
 ${sourcePoolText(sourcePool)}${citationFormatInstruction(sourcePool, useFootnotes)}${revisionNote}
 
-${visualElementsInstruction(visualElements, visualElementsMax)}`;
+${visualElementsInstruction(visualElements, tablesMax, chartsMax)}`;
 }
 
 // Even with schema-constrained decoding, output that gets cut off by hitting
@@ -295,10 +307,38 @@ const SECTION_SYSTEM_PROMPT = `You write ONE section of an academic/assignment d
 structured entry matching the given schema — a separate step already planned
 the section list, and a separate step will assemble everything into the
 final document. Write genuinely thorough, real content — not an outline —
-reaching the target word count for this section, not stopping short.`;
+landing close to the target word count for this section: neither stopping
+short nor padding past it.`;
+
+// A cheap, dedicated planning-tier call for just the document title, made
+// upfront when an outline is in play — generatePerSection's per-section
+// loop below never produces a title entry itself (unlike the single-call
+// path's schema, which asks for one directly), and validate.js's
+// SECTION_COUNT_MISMATCH check requires selectedOutline.length + 1
+// sections. Without this, every single outline-based generation used to
+// fail that check on its first attempt and pay for a full "repair" call
+// (among the most expensive action types logged) just to add the missing
+// title — this generates it correctly the first time instead.
+async function generateTitleSection(context) {
+  const { taskBrief, selectedOutline } = context;
+  const prompt = `Task description:\n${taskBrief}\n${
+    selectedOutline ? `\nApproved outline:\n${formatOutline(selectedOutline)}` : ""
+  }\n\nWrite a short, specific title for this document — a few words, capturing the actual topic (not a generic label like "Essay" or "Report").`;
+  const raw = await completeText({
+    system:
+      'You write short, specific academic document titles. Output ONLY the title text itself, nothing else — no quotation marks, no label like "Title:", no trailing period, no explanation.',
+    prompt,
+    maxTokens: 40,
+    tier: "planning",
+    jobId: context.jobId,
+    action: "title",
+  });
+  const title = raw.trim().replace(/^["']|["']$/g, "").replace(/^title:\s*/i, "").replace(/\.$/, "");
+  return { heading: title || "Academic Draft", content: "" };
+}
 
 async function generatePerSection(context) {
-  const { wordMin, wordMax, sourcePool, template, selectedOutline, visualElements, visualElementsMax, useFootnotes } = context;
+  const { wordMin, wordMax, sourcePool, template, selectedOutline, visualElements, tablesMax, chartsMax, useFootnotes } = context;
   const targetWordCount = Math.round((wordMin + wordMax) / 2);
 
   // When the student picked an outline, its exact top-level sections are
@@ -312,7 +352,7 @@ async function generatePerSection(context) {
     : Math.min(Math.max(template.expectedSections.min, 4), template.expectedSections.max);
   const perSectionWords = Math.round(targetWordCount / sectionCount);
 
-  const sections = [];
+  const sections = selectedOutline ? [await generateTitleSection(context)] : [];
   const citations = [];
   let runningSummary = "";
 
@@ -332,13 +372,15 @@ Write the section that corresponds to "${template.sectionScaffold[Math.min(i, te
     const prompt = `${sharedContextBlock(context)}
 
 ${sectionDirective}
-Target length for this section: ~${perSectionWords} words (write at or past it, do not stop short).
+Target length for this section: ~${perSectionWords} words — aim to land close to this, not noticeably
+short (a stub) or noticeably long (padding). Overshooting is just as wrong as falling short: every
+section overshooting a little compounds into a document well past the student's requested length.
 What's already been written so far: ${runningSummary || "(nothing yet — this is the opening section)"}
 
 ${sourcePoolText(sourcePool)}${citationFormatInstruction(sourcePool, useFootnotes)}
 Only include a citation in this call's citations array if this specific section actually cites something.
 
-${visualElementsInstruction(visualElements, visualElementsMax)}`;
+${visualElementsInstruction(visualElements, tablesMax, chartsMax)}`;
 
     const maxTokens = Math.min(Math.max(Math.ceil(perSectionWords * 4), 1200), 8000);
     const parsed = await requestStructured({ system: SECTION_SYSTEM_PROMPT, prompt, maxTokens, jobId: context.jobId });

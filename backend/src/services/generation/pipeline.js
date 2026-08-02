@@ -48,7 +48,8 @@ export async function runGenerationPipeline({
   sectionInstruction,
   previousDraft,
   visualElements,
-  visualElementsMax,
+  tablesMax,
+  chartsMax,
   language,
   // Called at each pipeline stage with (stage, percent) so the caller (the
   // worker) can persist progress for the frontend to poll — purely
@@ -86,7 +87,8 @@ export async function runGenerationPipeline({
     sectionInstruction,
     previousDraft,
     visualElements,
-    visualElementsMax,
+    tablesMax,
+    chartsMax,
     language,
   };
 

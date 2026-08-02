@@ -78,14 +78,14 @@ async function processJob(job) {
     // the Generate form — an empty/absent array means none, never a default
     // "on" (see Generate.jsx's checkboxes and generate.js's prompt gating).
     const visualElements = Array.isArray(overrides.visual_elements) ? overrides.visual_elements : [];
-    // The student's chosen cap on total tables+charts (see Generate.jsx's
-    // "Max visual elements" control) — kept in formattingSpec (not deleted
-    // below like visual_elements is) because it's needed again at export
-    // time, when docxRenderer.js/pdfRenderer.js enforce it as a hard limit
-    // regardless of what the model actually produced.
-    const visualElementsMax = Number.isFinite(overrides.visual_elements_max)
-      ? overrides.visual_elements_max
-      : null;
+    // The student's chosen caps on tables and charts, independently (see
+    // Generate.jsx's "Max tables"/"Max charts" controls) — kept in
+    // formattingSpec (not deleted below like visual_elements is) because
+    // they're needed again at export time, when docxRenderer.js/
+    // pdfRenderer.js enforce them as hard limits regardless of what the
+    // model actually produced.
+    const tablesMax = Number.isFinite(overrides.tables_max) ? overrides.tables_max : null;
+    const chartsMax = Number.isFinite(overrides.charts_max) ? overrides.charts_max : null;
 
     // Extract once per job and cache — this is what turns "the guidelines
     // say Times New Roman 12pt" from prose the renderer can't see into
@@ -102,7 +102,8 @@ async function processJob(job) {
       delete formattingSpec.academic_level; // not a formattingSpec field, handled separately above
       delete formattingSpec.selected_outline; // not a formattingSpec field, handled separately above
       delete formattingSpec.visual_elements; // not a formattingSpec field — generation-time only, see above
-      formattingSpec.visual_elements_max = visualElementsMax; // kept — needed again at export time
+      formattingSpec.tables_max = tablesMax; // kept — needed again at export time
+      formattingSpec.charts_max = chartsMax; // kept — needed again at export time
       await pool.query("UPDATE generation_jobs SET formatting_spec = $1 WHERE id = $2", [
         JSON.stringify(formattingSpec),
         jobId,
@@ -131,7 +132,8 @@ async function processJob(job) {
       sectionInstruction,
       previousDraft,
       visualElements,
-      visualElementsMax: formattingSpec?.visual_elements_max ?? visualElementsMax,
+      tablesMax: formattingSpec?.tables_max ?? tablesMax,
+      chartsMax: formattingSpec?.charts_max ?? chartsMax,
       language,
       onProgress,
     });

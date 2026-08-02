@@ -1,3 +1,4 @@
+import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 
 // Placeholders in [BRACKETS] mark spots that need your actual legal entity
@@ -8,7 +9,9 @@ import PublicLayout from "../components/PublicLayout.jsx";
 // and an international (EU/Gulf) user base.
 export default function Privacy() {
   return (
-    <PublicLayout>
+    <>
+      <Seo title="Privacy Policy - Assignya" description="How Assignya collects, uses, and protects your data." path="/privacy" />
+      <PublicLayout>
       <div className="page legal-page">
         <div className="page-header">
           <div>
@@ -122,6 +125,7 @@ export default function Privacy() {
           </p>
         </div>
       </div>
-    </PublicLayout>
+      </PublicLayout>
+    </>
   );
 }

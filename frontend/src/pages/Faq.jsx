@@ -1,3 +1,4 @@
+import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 import { ChevronDownIcon } from "../components/icons.jsx";
 
@@ -74,7 +75,13 @@ const FAQ = [
 
 export default function Faq() {
   return (
-    <PublicLayout>
+    <>
+      <Seo
+        title="FAQ - Assignya"
+        description="Answers to the questions students ask most about Assignya: writing style matching, citation accuracy, pricing, and how the review step works."
+        path="/faq"
+      />
+      <PublicLayout>
       <div className="page">
         <div className="page-header">
           <div>
@@ -95,6 +102,7 @@ export default function Faq() {
           ))}
         </div>
       </div>
-    </PublicLayout>
+      </PublicLayout>
+    </>
   );
 }

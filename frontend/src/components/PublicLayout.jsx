@@ -70,7 +70,7 @@ export default function PublicLayout({ children }) {
     <div className="public-shell">
       <div className="public-topbar">
         <Link to="/" className="brand" style={{ textDecoration: "none" }}>
-          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" />
+          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" width="1000" height="251" />
         </Link>
 
         <div className="public-nav-center">
@@ -98,19 +98,19 @@ export default function PublicLayout({ children }) {
       <footer className="public-footer">
         <div className="public-footer-inner">
           <div className="public-footer-brand">
-            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" />
+            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" width="1228" height="318" />
             <p>Turn deadlines into done.</p>
           </div>
           <div className="public-footer-links">
             <div>
-              <h4>Product</h4>
+              <h2>Product</h2>
               <Link to="/#about">About</Link>
               <Link to="/#how-it-works">How It Works</Link>
               <Link to="/#pricing">Pricing</Link>
               <Link to="/signup">Sign Up</Link>
             </div>
             <div>
-              <h4>Company</h4>
+              <h2>Company</h2>
               <Link to="/#contact">Contact</Link>
               <Link to="/faq">FAQ</Link>
               <Link to="/privacy">Privacy Policy</Link>
