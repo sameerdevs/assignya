@@ -6,6 +6,7 @@ import { pool } from "../db/pool.js";
 import { env } from "../config/env.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
 import { sendMail } from "../services/email.js";
+import { PLANS, DEFAULT_PLAN_ID } from "../config/plans.js";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
@@ -40,10 +41,11 @@ authRouter.post("/signup", async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    const defaultPlan = PLANS[DEFAULT_PLAN_ID];
     const userResult = await pool.query(
-      `INSERT INTO users (name, email, password_hash, academic_level, newsletter_opt_in)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, academic_level, created_at, newsletter_opt_in`,
-      [name, email, passwordHash, academicLevel || null, newsletterOptIn === true]
+      `INSERT INTO users (name, email, password_hash, academic_level, newsletter_opt_in, plan, word_limit)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, name, email, academic_level, created_at, newsletter_opt_in`,
+      [name, email, passwordHash, academicLevel || null, newsletterOptIn === true, defaultPlan.id, defaultPlan.wordLimit]
     );
     const user = userResult.rows[0];
 

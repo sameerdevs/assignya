@@ -5,6 +5,7 @@ import { generationQueue } from "../services/queue.js";
 import { generateOutlineOptions } from "../services/generation/outlineOptions.js";
 import { summarizeDraft } from "../services/generation/generate.js";
 import { getWordUsage, hasWordsRemaining } from "../services/wordUsage.js";
+import { getPlan } from "../config/plans.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
@@ -312,6 +313,23 @@ generationRouter.post("/", async (req, res, next) => {
       }
     }
 
+    // Plan's chart cap (see config/plans.js — 0 for Free, 3 for Starter,
+    // unlimited for Pro/Max) wins over whatever the form requested. A plan
+    // with no charts at all drops "charts" from visual_elements entirely
+    // rather than leaving a 0-cap entry, since generate.js treats an absent
+    // type as "don't attempt this at all" while a present-but-zero cap could
+    // still read as "the student wants charts, just capped."
+    const plan = getPlan(usage?.planId);
+    if (manualOverrides.visual_elements?.includes("charts")) {
+      if (plan.features.chartsMax === 0) {
+        manualOverrides.visual_elements = manualOverrides.visual_elements.filter((v) => v !== "charts");
+        if (manualOverrides.visual_elements.length === 0) delete manualOverrides.visual_elements;
+        delete manualOverrides.charts_max;
+      } else if (plan.features.chartsMax != null) {
+        manualOverrides.charts_max = Math.min(manualOverrides.charts_max, plan.features.chartsMax);
+      }
+    }
+
     // Cover-page identity fields — pure pass-through, never inferred by the
     // AI, just printed on the cover page as the student typed them (see
     // buildCoverPage in docxRenderer.js / renderPdfDirect in pdfRenderer.js).
@@ -342,7 +360,14 @@ generationRouter.post("/", async (req, res, next) => {
     );
     const job = result.rows[0];
 
-    await generationQueue.add("generate-draft", { jobId: job.id });
+    // Pro/Max's "priority generation queue" perk: BullMQ processes lower
+    // priority numbers first, and jobs with no priority set sort after any
+    // that have one — so this is the entire mechanism, no separate queue.
+    await generationQueue.add(
+      "generate-draft",
+      { jobId: job.id },
+      plan.features.priorityGeneration ? { priority: 1 } : {}
+    );
 
     res.status(201).json({ job });
   } catch (err) {

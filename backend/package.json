@@ -10,6 +10,8 @@
     "worker:start": "node src/workers/generationWorker.js",
     "worker:humanize": "node --watch src/workers/humanizeWorker.js",
     "worker:humanize:start": "node src/workers/humanizeWorker.js",
+    "worker:billing": "node --watch src/workers/billingWorker.js",
+    "worker:billing:start": "node src/workers/billingWorker.js",
     "migrate": "node src/db/migrate.js"
   },
   "dependencies": {

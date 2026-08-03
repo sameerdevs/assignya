@@ -44,6 +44,10 @@ export default function Account() {
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
   const [usage, setUsage] = useState(null);
+  const [plans, setPlans] = useState(null);
+  const [switchingPlan, setSwitchingPlan] = useState(null);
+  const [wordQuantity, setWordQuantity] = useState(1000);
+  const [buyingWords, setBuyingWords] = useState(false);
 
   const [name, setName] = useState("");
   const [academicLevel, setAcademicLevel] = useState("");
@@ -70,6 +74,45 @@ export default function Account() {
       setUsage(usage);
     } catch {
       // Usage is a nice-to-have; don't block the rest of the page on it.
+    }
+    try {
+      const { plans } = await api.getPlans();
+      setPlans(plans);
+    } catch {
+      // Plan picker just won't render if this fails — the rest of the page still works.
+    }
+  };
+
+  const handleSwitchPlan = async (planId) => {
+    if (planId === usage?.planId) return;
+    setSwitchingPlan(planId);
+    setError(null);
+    setSuccess(null);
+    try {
+      const { usage: updated } = await api.updatePlan(planId);
+      setUsage(updated);
+      setSuccess(`Switched to the ${updated.planName} plan.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSwitchingPlan(null);
+    }
+  };
+
+  const handleBuyWords = async () => {
+    setBuyingWords(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const { usage: updated, purchase } = await api.buyWords(wordQuantity);
+      setUsage(updated);
+      setSuccess(
+        `Added ${purchase.quantity.toLocaleString()} words for $${purchase.cost.toFixed(2)} (no real charge yet — billing isn't wired up).`
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBuyingWords(false);
     }
   };
 
@@ -454,20 +497,87 @@ export default function Account() {
           <SectionHeader
             icon={<StarIcon width={22} height={22} />}
             title="Plan & Usage"
-            description="Assignya is currently free for every student. Paid plans are coming soon."
+            description="Switching plans is free right now — no billing is wired up yet, so any change here takes effect immediately."
           />
           <div className="two-col">
             <div className="field">
-              <label>Plan</label>
-              <p style={{ margin: 0, fontWeight: 600 }}>Free</p>
+              <label>Current Plan</label>
+              <p style={{ margin: 0, fontWeight: 600 }}>{usage ? usage.planName : "..."}</p>
             </div>
             <div className="field">
-              <label>Drafts Generated This Month</label>
+              <label>Words Used This Month</label>
               <p style={{ margin: 0, fontWeight: 600 }}>
-                {usage ? usage.draftsThisMonth : "..."}
+                {usage
+                  ? `${usage.wordsThisMonth.toLocaleString()} / ${
+                      usage.wordLimit == null ? "—" : usage.wordLimit.toLocaleString()
+                    }`
+                  : "..."}
               </p>
             </div>
           </div>
+
+          {usage && usage.extraWordsBalance > 0 && (
+            <p style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
+              Plus <strong>{usage.extraWordsBalance.toLocaleString()}</strong> purchased extra words available.
+            </p>
+          )}
+
+          {usage && (
+            <div className="buy-words">
+              {usage.extraWordPrice == null ? (
+                <p className="hint">Upgrade to Starter or above to buy extra words.</p>
+              ) : (
+                <>
+                  <div className="field">
+                    <label>Buy Extra Words</label>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <select
+                        className="select"
+                        value={wordQuantity}
+                        onChange={(e) => setWordQuantity(Number(e.target.value))}
+                        style={{ maxWidth: 160 }}
+                      >
+                        <option value={1000}>1,000 words</option>
+                        <option value={5000}>5,000 words</option>
+                        <option value={10000}>10,000 words</option>
+                      </select>
+                      <button className="btn btn-secondary" onClick={handleBuyWords} disabled={buyingWords}>
+                        {buyingWords
+                          ? "Adding..."
+                          : `Buy for $${((wordQuantity / 1000) * usage.extraWordPrice).toFixed(2)}`}
+                      </button>
+                    </div>
+                    <span className="hint">
+                      ${usage.extraWordPrice.toFixed(2)} / 1,000 words on your plan. No real charge yet —
+                      billing isn't wired up.
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {plans && (
+            <div className="plan-picker">
+              {plans.map((plan) => {
+                const isCurrent = usage?.planId === plan.id;
+                return (
+                  <div key={plan.id} className={`plan-picker-card ${isCurrent ? "current" : ""}`}>
+                    <div className="plan-picker-name">{plan.name}</div>
+                    <div className="plan-picker-price">{plan.priceLabel}</div>
+                    <div className="plan-picker-words">{plan.wordLimitLabel} words/mo</div>
+                    <button
+                      className={`btn btn-block ${isCurrent ? "btn-secondary" : "btn-primary"}`}
+                      onClick={() => handleSwitchPlan(plan.id)}
+                      disabled={isCurrent || switchingPlan !== null}
+                    >
+                      {isCurrent ? "Current Plan" : switchingPlan === plan.id ? "Switching..." : "Switch"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </AppLayout>

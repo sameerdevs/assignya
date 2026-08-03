@@ -11,3 +11,7 @@ export const generationQueue = new Queue(GENERATION_QUEUE_NAME, { connection });
 export const HUMANIZE_QUEUE_NAME = "humanize-jobs";
 
 export const humanizeQueue = new Queue(HUMANIZE_QUEUE_NAME, { connection });
+
+export const BILLING_QUEUE_NAME = "billing-jobs";
+
+export const billingQueue = new Queue(BILLING_QUEUE_NAME, { connection });

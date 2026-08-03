@@ -1162,6 +1162,42 @@ input[type="range"] {
   gap: 20px;
 }
 
+.plan-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.plan-picker-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plan-picker-card.current {
+  border-color: var(--color-primary);
+  background: var(--color-surface-secondary);
+}
+
+.plan-picker-name {
+  font-weight: 700;
+}
+
+.plan-picker-price {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.plan-picker-words {
+  font-size: 0.8rem;
+  color: var(--color-ink-muted);
+  margin-bottom: 10px;
+}
+
 .upload-dropzone {
   border: 1.5px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -2361,79 +2397,208 @@ input[type="range"] {
 }
 
 /* ---------- Pricing ---------- */
-.landing-pricing {
+.landing-pricing-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
-  text-align: left;
+  align-items: start;
 }
 
 .landing-pricing-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-lg);
+  padding: 28px 24px;
   display: flex;
   flex-direction: column;
-  position: relative;
 }
 
 .landing-pricing-card.highlighted {
-  background: var(--color-surface);
-  border: 2px solid var(--brand-blue);
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-8px);
+  background: var(--landing-ink-soft);
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 1px var(--brand-blue), var(--shadow-lg);
 }
 
-.landing-pricing-badge {
+.landing-pricing-card-badge {
   position: absolute;
   top: -13px;
   left: 24px;
-  background: var(--brand-blue);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--brand-gradient);
   color: white;
   font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 5px 12px;
   border-radius: 999px;
 }
 
-.landing-pricing-tagline {
-  color: var(--color-ink-muted);
-  font-size: 0.88rem;
-  margin-bottom: 16px;
+.landing-pricing-card h3 {
+  color: white;
+  font-size: 1.3rem;
+  margin: 0 0 4px;
 }
 
-.landing-pricing-price {
+.landing-pricing-card-tagline {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.85rem;
+  margin: 0 0 18px;
+  min-height: 1.4em;
+}
+
+.landing-pricing-card-price {
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: 2.1rem;
   font-weight: 500;
-  margin-bottom: 18px;
+  color: white;
+  margin-bottom: 20px;
 }
 
-.landing-pricing-card ul {
+.landing-pricing-card-price span {
+  font-family: var(--font-landing-body);
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.5);
+  margin-left: 4px;
+}
+
+/* Words/month is the number students actually shop by — called out in its
+   own box rather than buried as just another row in the feature list. */
+.landing-pricing-card-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 18px;
+  min-height: 62px;
+}
+
+.landing-pricing-card-words-value {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: white;
+}
+
+.landing-pricing-card-words-label {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.landing-pricing-card.highlighted .landing-pricing-card-words {
+  border-color: var(--brand-blue);
+  background: rgba(61, 63, 247, 0.1);
+}
+
+/* Pill-shaped CTA — the fully-rounded button shape is the point here,
+   distinct from the app's usual .btn rounded-rectangle. */
+.landing-pricing-card-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  background: transparent;
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.landing-pricing-card-cta:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.landing-pricing-card-cta.highlighted {
+  background: var(--brand-gradient);
+  border-color: transparent;
+}
+
+.landing-pricing-card-cta.highlighted:hover {
+  filter: brightness(1.08);
+}
+
+.landing-pricing-card-features {
   list-style: none;
-  margin: 0 0 24px;
+  margin: 24px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  flex: 1;
+  gap: 11px;
 }
 
-.landing-pricing-card li {
-  font-size: 0.88rem;
-  color: var(--color-ink-muted);
-  padding-left: 20px;
-  position: relative;
+.landing-pricing-card-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.4;
 }
 
-.landing-pricing-card li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--brand-blue);
+.landing-pricing-card-features li.unavailable {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.landing-pricing-card-features svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #34d399;
+}
+
+.landing-pricing-card-x {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.25);
+  line-height: 1.4;
+}
+
+.landing-pricing-card-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.82rem;
+}
+
+.landing-pricing-card-extra span:first-child {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.landing-pricing-card-extra span:last-child {
+  color: white;
+  font-weight: 600;
+}
+
+.landing-pricing-card.highlighted .landing-pricing-card-extra span:last-child {
+  color: var(--brand-blue-soft-tint);
+}
+
+@media (max-width: 900px) {
+  .landing-pricing-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .landing-pricing-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Same blue-black ground as the hero — "same background color as the hero
@@ -2453,32 +2618,6 @@ input[type="range"] {
 
 .landing-section-dark .landing-section-lede {
   color: rgba(255, 255, 255, 0.62);
-}
-
-.landing-section-dark .landing-pricing-card {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.landing-section-dark .landing-pricing-card.highlighted {
-  background: var(--landing-ink-soft);
-  border-color: var(--brand-blue);
-}
-
-.landing-section-dark .landing-pricing-card h3 {
-  color: white;
-}
-
-.landing-section-dark .landing-pricing-tagline {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.landing-section-dark .landing-pricing-price {
-  color: white;
-}
-
-.landing-section-dark .landing-pricing-card li {
-  color: rgba(255, 255, 255, 0.65);
 }
 
 .landing-section-dark .btn-ghost {

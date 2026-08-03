@@ -7,6 +7,7 @@ import { renderDocxToFile } from "../renderers/docxRenderer.js";
 import { renderPdfToFile } from "../renderers/pdfRenderer.js";
 import { buildDisclosureMetadata } from "../services/disclosureMetadata.js";
 import { humanizeQueue } from "../services/queue.js";
+import { getUserPlan, planUpgradeError } from "../services/planGate.js";
 import { env } from "../config/env.js";
 
 export const exportRouter = Router();
@@ -38,6 +39,11 @@ exportRouter.post("/:id/humanize", async (req, res, next) => {
     }
     if (!job.draft_content) {
       return res.status(400).json({ error: "Job has no draft content to humanize." });
+    }
+
+    const plan = await getUserPlan(req.userId);
+    if (!plan.features.humanizer) {
+      return res.status(402).json(planUpgradeError("Assignya Humanizer™"));
     }
 
     const updated = await pool.query(
@@ -79,6 +85,11 @@ exportRouter.post("/:id", async (req, res, next) => {
     }
     if (!job.draft_content) {
       return res.status(400).json({ error: "Job has no draft content to export." });
+    }
+
+    const plan = await getUserPlan(req.userId);
+    if (!plan.features.fullExport) {
+      return res.status(402).json(planUpgradeError("full document export"));
     }
 
     // By the time this runs, draft_content already reflects any humanizing

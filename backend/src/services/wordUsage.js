@@ -1,5 +1,5 @@
 import { pool } from "../db/pool.js";
-import { planNameForLimit } from "../config/plans.js";
+import { getPlan } from "../config/plans.js";
 
 // Single source of truth for "how many words has this user generated this
 // month, and how many are they allowed" — used both to render the usage
@@ -8,7 +8,9 @@ import { planNameForLimit } from "../config/plans.js";
 export async function getWordUsage(userId) {
   const result = await pool.query(
     `SELECT
+       u.plan,
        u.word_limit,
+       u.extra_words_balance,
        count(j.*)::int AS drafts_this_month,
        coalesce(sum(
          CASE WHEN j.draft_content IS NOT NULL
@@ -20,24 +22,35 @@ export async function getWordUsage(userId) {
      LEFT JOIN generation_jobs j
        ON j.user_id = u.id AND j.created_at >= date_trunc('month', now())
      WHERE u.id = $1
-     GROUP BY u.word_limit`,
+     GROUP BY u.plan, u.word_limit, u.extra_words_balance`,
     [userId]
   );
   if (!result.rows[0]) return null;
-  const { word_limit, drafts_this_month, words_this_month } = result.rows[0];
+  const { plan, word_limit, extra_words_balance, drafts_this_month, words_this_month } = result.rows[0];
+  const planConfig = getPlan(plan);
+  // Purchased extra words are a standing credit on top of the monthly plan
+  // quota (see generationWorker.js, which draws down extra_words_balance
+  // once the plan quota for the month is used up) — added in here so
+  // "words remaining" reflects the full picture, not just the plan alone.
+  const wordsRemaining =
+    word_limit == null ? null : Math.max(0, word_limit - words_this_month) + extra_words_balance;
   return {
+    planId: planConfig.id,
+    planName: planConfig.name,
     draftsThisMonth: drafts_this_month,
     wordsThisMonth: words_this_month,
     wordLimit: word_limit,
-    wordsRemaining: word_limit == null ? null : Math.max(0, word_limit - words_this_month),
-    planName: planNameForLimit(word_limit),
+    extraWordsBalance: extra_words_balance,
+    extraWordPrice: planConfig.extraWordPrice,
+    wordsRemaining,
   };
 }
 
 // No plan assigned (wordLimit === null) is treated the same as "no words
 // left" — a user shouldn't be able to generate anything until a package is
-// actually on their account, purchased or manually assigned.
+// actually on their account, purchased or manually assigned. Purchased
+// extra words count toward the total even after the monthly quota runs out.
 export function hasWordsRemaining(usage) {
   if (!usage || usage.wordLimit == null) return false;
-  return usage.wordsThisMonth < usage.wordLimit;
+  return usage.wordsThisMonth < usage.wordLimit || usage.extraWordsBalance > 0;
 }

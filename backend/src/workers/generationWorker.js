@@ -4,6 +4,8 @@ import { connection, GENERATION_QUEUE_NAME } from "../services/queue.js";
 import { pool } from "../db/pool.js";
 import { runGenerationPipeline } from "../services/generation/pipeline.js";
 import { extractFormattingSpec } from "../services/formattingSpecExtraction.js";
+import { wordCount } from "../services/generation/generate.js";
+import { getWordUsage } from "../services/wordUsage.js";
 
 // Fallback when a job predates the min/max word-band override (or a caller
 // only ever sent a single target) — spreads a ±15% band around whatever
@@ -142,6 +144,24 @@ async function processJob(job) {
       "UPDATE generation_jobs SET progress_stage = 'done', progress_percent = 100 WHERE id = $1",
       [jobId]
     );
+
+    // Draws down any purchased extra-words balance for whatever portion of
+    // this draft falls beyond the monthly plan quota. Computed from usage
+    // BEFORE this job's own draft_content is saved below (so it correctly
+    // reflects only prior jobs this month), then only the overage this job
+    // specifically causes is deducted — never more than the balance holds.
+    const usageBeforeThisJob = await getWordUsage(genJob.user_id);
+    if (usageBeforeThisJob && usageBeforeThisJob.wordLimit != null) {
+      const thisJobWords = wordCount(markdown);
+      const remainingInPlan = Math.max(0, usageBeforeThisJob.wordLimit - usageBeforeThisJob.wordsThisMonth);
+      const overage = Math.max(0, thisJobWords - remainingInPlan);
+      if (overage > 0) {
+        await pool.query(
+          "UPDATE users SET extra_words_balance = GREATEST(extra_words_balance - $1, 0) WHERE id = $2",
+          [overage, genJob.user_id]
+        );
+      }
+    }
 
     // Lands in awaiting_review — never auto-advances to done. The user must
     // land on the Review/Edit screen and take an explicit export action.

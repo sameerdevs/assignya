@@ -14,6 +14,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { preLaunchGate } from "./middleware/preLaunchGate.js";
 import { startGenerationWorker } from "./workers/generationWorker.js";
 import { startHumanizeWorker } from "./workers/humanizeWorker.js";
+import { startBillingWorker, scheduleMonthlyRollover } from "./workers/billingWorker.js";
 
 const app = express();
 
@@ -44,7 +45,9 @@ app.listen(env.port, () => {
 });
 
 if (env.runWorkerInline) {
-  console.log("RUN_WORKER_INLINE=true — starting the generation and humanize workers in this process.");
+  console.log("RUN_WORKER_INLINE=true — starting the generation, humanize, and billing workers in this process.");
   startGenerationWorker();
   startHumanizeWorker();
+  startBillingWorker();
+  scheduleMonthlyRollover();
 }

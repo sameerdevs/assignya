@@ -80,6 +80,9 @@ export const api = {
   updateMe: (payload) => request("/account/me", { method: "PUT", body: payload }),
   updatePassword: (payload) => request("/account/password", { method: "PUT", body: payload }),
   getUsage: () => request("/account/usage"),
+  getPlans: () => request("/account/plans"),
+  updatePlan: (planId) => request("/account/plan", { method: "PUT", body: { planId } }),
+  buyWords: (quantity) => request("/account/buy-words", { method: "POST", body: { quantity } }),
   getStyleProfile: () => request("/account/style-profile"),
   updateStyleProfile: (extractedAttributes) =>
     request("/account/style-profile", { method: "PUT", body: { extractedAttributes } }),

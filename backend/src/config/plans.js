@@ -1,10 +1,112 @@
-// Word packages: the only thing that varies per plan is how many words a
-// user gets per month. No price/billing-cycle data lives here yet — that
-// comes with the Stripe integration; this just needs to already know how to
-// recognize a package by its word count once one is assigned.
-export const WORD_PACKAGES = { 20000: "Starter", 50000: "Standard", 200000: "Pro" };
+// The site's 4-tier pricing model (Free / Starter / Pro / Max). Word limit
+// stays the enforcement number `wordUsage.js` already joins against on
+// `users.word_limit` — everything else here (price, feature flags) is new
+// metadata layered on top so both the landing page's comparison table and
+// backend feature gates (export.js, review.js, generation.js) can read from
+// one shared source instead of hardcoding tier names in multiple places.
+//
+// Free's word_limit (1000) isn't a real monthly budget — it's a rough
+// "2-page preview" cap. No Stripe/billing integration exists yet, so a plan
+// switch (see routes/account.js's PUT /account/plan) is self-serve and free
+// of charge; it just updates which of these tiers a user's account points at.
+export const PLANS = {
+  free: {
+    id: "free",
+    name: "Free",
+    price: 0,
+    priceLabel: "$0/mo",
+    wordLimit: 1000,
+    wordLimitLabel: "2-page preview",
+    extraWordPrice: null,
+    features: {
+      fullExport: false,
+      citations: false,
+      styleMatched: false,
+      humanizer: false,
+      chartsMax: 0,
+      history: false,
+      sectionRewrite: false,
+      priorityGeneration: false,
+      wordRollover: false,
+      dedicatedSupport: false,
+    },
+  },
+  starter: {
+    id: "starter",
+    name: "Starter",
+    price: 20,
+    priceLabel: "$20/mo",
+    wordLimit: 20000,
+    wordLimitLabel: "20,000",
+    extraWordPrice: 1.0,
+    features: {
+      fullExport: true,
+      citations: true,
+      styleMatched: true,
+      humanizer: true,
+      chartsMax: 3,
+      history: true,
+      sectionRewrite: true,
+      priorityGeneration: false,
+      wordRollover: false,
+      dedicatedSupport: false,
+    },
+  },
+  pro: {
+    id: "pro",
+    name: "Pro",
+    price: 35,
+    priceLabel: "$35/mo",
+    wordLimit: 50000,
+    wordLimitLabel: "50,000",
+    extraWordPrice: 0.9,
+    features: {
+      fullExport: true,
+      citations: true,
+      styleMatched: true,
+      humanizer: true,
+      chartsMax: null, // unlimited
+      history: true,
+      sectionRewrite: true,
+      priorityGeneration: true,
+      wordRollover: false,
+      dedicatedSupport: true,
+    },
+  },
+  max: {
+    id: "max",
+    name: "Max",
+    price: 80,
+    priceLabel: "$80/mo",
+    wordLimit: 200000,
+    wordLimitLabel: "200,000",
+    extraWordPrice: 0.5,
+    features: {
+      fullExport: true,
+      citations: true,
+      styleMatched: true,
+      humanizer: true,
+      chartsMax: null, // unlimited
+      history: true,
+      sectionRewrite: true,
+      priorityGeneration: true,
+      wordRollover: true, // capped
+      dedicatedSupport: true,
+    },
+  },
+};
 
+export const DEFAULT_PLAN_ID = "free";
+
+export function getPlan(planId) {
+  return PLANS[planId] || PLANS[DEFAULT_PLAN_ID];
+}
+
+// Legacy helper some older code (wordUsage.js) still calls with a raw word
+// count rather than a plan id — kept so a user assigned a package the old
+// way (before the `plan` column existed) still resolves to a sensible name.
 export function planNameForLimit(limit) {
   if (limit == null) return null;
-  return WORD_PACKAGES[limit] || "Custom";
+  const match = Object.values(PLANS).find((p) => p.wordLimit === limit);
+  return match ? match.name : "Custom";
 }

@@ -3,6 +3,7 @@ import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { completeText } from "../services/llmClient.js";
 import { styleDescription } from "../services/generation/generate.js";
+import { getUserPlan, planUpgradeError } from "../services/planGate.js";
 
 export const reviewRouter = Router();
 reviewRouter.use(requireAuth);
@@ -54,6 +55,11 @@ reviewRouter.post("/:id/regenerate-section", async (req, res, next) => {
     if (!job) return res.status(404).json({ error: "Job not found." });
     if (job.status !== "awaiting_review") {
       return res.status(400).json({ error: `Job is '${job.status}', not awaiting review.` });
+    }
+
+    const plan = await getUserPlan(req.userId);
+    if (!plan.features.sectionRewrite) {
+      return res.status(402).json(planUpgradeError("the section rewrite tool"));
     }
 
     const profileResult = await pool.query(

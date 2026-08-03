@@ -17,10 +17,12 @@ import {
   GraduationCapIcon,
   ShieldIcon,
   SparkleIcon,
+  StarIcon,
   TargetIcon,
   UsersIcon,
 } from "../components/icons.jsx";
 import { LANGUAGE_OPTIONS } from "../constants/languages.js";
+import { PLAN_CARDS, PLAN_FEATURE_ROWS } from "../data/plans.js";
 
 const STEPS = [
   {
@@ -88,29 +90,6 @@ const BENEFITS = [
   },
 ];
 
-// Placeholder tiers — swap in real pricing once it's decided; the
-// section id (#pricing) and layout stay the same either way.
-const PRICING_TIERS = [
-  {
-    name: "Starter",
-    price: "TBD",
-    tagline: "For a single assignment.",
-    features: ["1 document export", "Style-matched drafts", "Word & PDF export"],
-  },
-  {
-    name: "Student",
-    price: "TBD",
-    tagline: "For a full semester.",
-    features: ["Unlimited generations", "Priority generation queue", "Tables & charts support"],
-    highlighted: true,
-  },
-  {
-    name: "Cohort",
-    price: "TBD",
-    tagline: "For study groups.",
-    features: ["Everything in Student", "Shared style profiles", "Priority support"],
-  },
-];
 
 const CONTACT_BENEFITS = [
   { icon: ClockIcon, title: "Quick Responses", body: "Most emails receive a reply within one business day." },
@@ -342,28 +321,60 @@ export default function Landing() {
       <section className="landing-section landing-section-dark" id="pricing">
         <Reveal as="div" className="landing-section-inner centered">
           <span className="landing-label">Pricing</span>
-          <h2>Simple Pricing, Coming Soon.</h2>
-          <p className="landing-section-lede">Final pricing is being finalized. Here's the shape of it.</p>
+          <h2>Simple Pricing, Built for Students.</h2>
+          <p className="landing-section-lede">Start free, upgrade whenever your workload does.</p>
         </Reveal>
         <Reveal as="div" delay={100} className="landing-section-inner">
-          <div className="landing-pricing">
-            {PRICING_TIERS.map((tier) => (
+          <div className="landing-pricing-cards">
+            {PLAN_CARDS.map((plan, planIndex) => (
               <div
-                key={tier.name}
-                className={`card card-padded landing-pricing-card ${tier.highlighted ? "highlighted" : ""}`}
+                key={plan.id}
+                className={`landing-pricing-card ${plan.highlighted ? "highlighted" : ""}`}
               >
-                {tier.highlighted && <span className="landing-pricing-badge">Most Popular</span>}
-                <h3>{tier.name}</h3>
-                <p className="landing-pricing-tagline">{tier.tagline}</p>
-                <div className="landing-pricing-price">{tier.price}</div>
-                <ul>
-                  {tier.features.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-                <Link to="/signup" className={`btn ${tier.highlighted ? "btn-primary" : "btn-ghost"} btn-block`}>
-                  Sign Up
+                {plan.highlighted && (
+                  <span className="landing-pricing-card-badge">
+                    <StarIcon width={12} height={12} /> Most Popular
+                  </span>
+                )}
+                <h3>{plan.name}</h3>
+                <p className="landing-pricing-card-tagline">{plan.tagline}</p>
+                <div className="landing-pricing-card-price">
+                  {plan.priceLabel}
+                  <span>/mo</span>
+                </div>
+                <div className="landing-pricing-card-words">
+                  <span className="landing-pricing-card-words-value">{plan.wordsLabel}</span>
+                  {plan.id !== "free" && <span className="landing-pricing-card-words-label">words/month</span>}
+                </div>
+                <Link
+                  to="/signup"
+                  className={`landing-pricing-card-cta ${plan.highlighted ? "highlighted" : ""}`}
+                >
+                  {plan.cta}
                 </Link>
+                <ul className="landing-pricing-card-features">
+                  {PLAN_FEATURE_ROWS.map((row) => {
+                    const value = row.values[planIndex];
+                    const unavailable = value === false || value === "—";
+                    return (
+                      <li key={row.label} className={unavailable ? "unavailable" : ""}>
+                        {unavailable ? (
+                          <span className="landing-pricing-card-x">✕</span>
+                        ) : (
+                          <CheckIcon width={14} height={14} />
+                        )}
+                        <span>
+                          {row.label}
+                          {typeof value === "string" && value !== "—" ? `: ${value}` : ""}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="landing-pricing-card-extra">
+                  <span>Extra words</span>
+                  <span>{plan.extraWordsLabel}</span>
+                </div>
               </div>
             ))}
           </div>
