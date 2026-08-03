@@ -319,17 +319,7 @@ export default function Review() {
                     </div>
                     <div>
                       <strong>Tone polish</strong>
-                      <span>
-                        {job.generation_meta?.humanized
-                          ? `Applied${
-                              job.generation_meta?.humanizedSectionCount
-                                ? ` (${job.generation_meta.humanizedSectionCount.applied}/${job.generation_meta.humanizedSectionCount.total})`
-                                : ""
-                            }`
-                          : job.generation_meta?.humanizeSkippedReason
-                            ? "Not applied"
-                            : "N/A"}
-                      </span>
+                      <span>{job.humanized ? "Applied" : "Not applied"}</span>
                     </div>
                   </div>
                 </div>
