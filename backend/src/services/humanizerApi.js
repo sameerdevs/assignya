@@ -109,6 +109,16 @@ function splitIntoChunks(markdown) {
  * never-worse-than-the-original guarantee (see generation/humanize.js).
  */
 export async function humanizeMarkdownDraft(markdown, onProgress = () => {}) {
+  // Checked once, up front, rather than letting it surface per-section:
+  // every section would fail identically, and the per-section catch below
+  // (a deliberate never-worse-than-the-original fallback for one-off
+  // provider errors) would silently swallow all of them and report success
+  // with the draft completely unchanged. A total misconfiguration needs to
+  // fail loudly instead.
+  if (!env.humanizerApiUrl || !env.humanizerApiKey) {
+    throw new Error("Humanizer API is not configured (set HUMANIZER_API_URL and HUMANIZER_API_KEY).");
+  }
+
   const chunks = splitIntoChunks(markdown);
   const humanizable = chunks.filter((c) => c.body.trim() && c.heading !== "## References");
   let done = 0;

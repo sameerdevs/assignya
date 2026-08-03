@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import UsageRing from "../components/UsageRing.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { timeAgo, briefSnippet, taskSummary } from "../utils/format.js";
@@ -212,29 +213,31 @@ export default function Dashboard() {
 
         {jobs && jobs.length > 0 && (
           <>
-            <div className="stat-row">
-              <div className="stat-tile">
-                <div className="stat-tile-value">{stats.total}</div>
-                <div className="stat-tile-label">Total projects</div>
-                <div className="stat-tile-context">{stats.totalThisMonth} this month</div>
+            <div className="dash-stats-row">
+              <div className="stat-row" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+                <div className="stat-tile">
+                  <div className="stat-tile-value">{stats.total}</div>
+                  <div className="stat-tile-label">Total projects</div>
+                  <div className="stat-tile-context">{stats.totalThisMonth} this month</div>
+                </div>
+                <div className="stat-tile stat-tile-active">
+                  <div className="stat-tile-value">{stats.active}</div>
+                  <div className="stat-tile-label">In progress</div>
+                </div>
+                <div className="stat-tile stat-tile-review">
+                  <div className="stat-tile-value">{stats.needsReview}</div>
+                  <div className="stat-tile-label">Needs review</div>
+                </div>
+                <div className="stat-tile stat-tile-done">
+                  <div className="stat-tile-value">{stats.done}</div>
+                  <div className="stat-tile-label">Done</div>
+                </div>
               </div>
-              <div className="stat-tile stat-tile-active">
-                <div className="stat-tile-value">{stats.active}</div>
-                <div className="stat-tile-label">In progress</div>
-              </div>
-              <div className="stat-tile stat-tile-review">
-                <div className="stat-tile-value">{stats.needsReview}</div>
-                <div className="stat-tile-label">Needs review</div>
-              </div>
-              <div className="stat-tile stat-tile-done">
-                <div className="stat-tile-value">{stats.done}</div>
-                <div className="stat-tile-label">Done</div>
-              </div>
-              <div className="stat-tile stat-tile-words">
-                <div className="stat-tile-value">{usage ? usage.wordsThisMonth.toLocaleString() : "..."}</div>
-                <div className="stat-tile-label">Words generated</div>
-                <div className="stat-tile-context">This month</div>
-              </div>
+              <UsageRing
+                used={usage?.wordsThisMonth}
+                limit={usage?.wordLimit}
+                plan={usage?.planName}
+              />
             </div>
 
             <div className="filter-tabs">

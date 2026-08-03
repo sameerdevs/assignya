@@ -929,6 +929,117 @@
   text-transform: none;
   letter-spacing: normal;
 }
+
+/* Dashboard header row: the 4 stat tiles plus the word-usage ring beside
+   them. The ring is deliberately taller than the tiles and allowed to
+   overflow above/below the row rather than being squeezed to match. */
+.dash-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 32px;
+}
+
+.dash-stats-row .stat-row {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .dash-stats-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.usage-ring-card {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-ring {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+
+.usage-ring-track {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 10;
+}
+
+.usage-ring-fill {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+
+.usage-ring-ok .usage-ring-fill {
+  stroke: var(--color-primary);
+}
+
+.usage-ring-warn .usage-ring-fill {
+  stroke: var(--color-status-review-text);
+}
+
+.usage-ring-danger .usage-ring-fill {
+  stroke: var(--color-status-failed-text);
+}
+
+.usage-ring-noplan .usage-ring-track {
+  stroke-dasharray: 3 6;
+}
+
+.usage-ring-noplan .usage-ring-pct {
+  color: var(--color-ink-muted);
+}
+
+.usage-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.usage-ring-pct {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1.1;
+}
+
+.usage-ring-sub {
+  font-size: 0.68rem;
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-top: 2px;
+}
+
+.usage-ring-footer {
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.usage-ring-footer strong {
+  color: var(--color-ink);
+}
+
+.usage-ring-plan {
+  color: var(--color-ink-muted);
+}
+
 /* Empty state */
 .empty-state {
   text-align: center;

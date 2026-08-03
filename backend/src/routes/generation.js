@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
 import { generateOutlineOptions } from "../services/generation/outlineOptions.js";
 import { summarizeDraft } from "../services/generation/generate.js";
+import { getWordUsage, hasWordsRemaining } from "../services/wordUsage.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
@@ -136,6 +137,20 @@ generationRouter.post("/outline-options", async (req, res, next) => {
 // prose guidelines.
 generationRouter.post("/", async (req, res, next) => {
   try {
+    // Gate on the word package before doing any work — no plan assigned
+    // (wordLimit === null) blocks generation just like an exhausted plan
+    // does, so nobody generates drafts against a package that doesn't exist.
+    const usage = await getWordUsage(req.userId);
+    if (!hasWordsRemaining(usage)) {
+      return res.status(402).json({
+        error:
+          usage?.wordLimit == null
+            ? "No word plan is active on your account yet. Contact us to get a package assigned before generating drafts."
+            : "You've used all the words in your current plan for this month.",
+        usage,
+      });
+    }
+
     const {
       title,
       taskBrief,

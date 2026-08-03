@@ -126,10 +126,11 @@ export default function Review() {
   // showing the humanized draft) is the "choose docx or pdf" step.
   const handleStartHumanize = async () => {
     if (devMock) {
-      // No real job/API to call — mirror the humanized-in-place end state
-      // without a queue: still awaiting_review, so the Export card is what
-      // shows next, exactly like the real flow lands back here.
-      setJob((j) => ({ ...j, humanized: true }));
+      // No real job/API to call — but still route through the same
+      // /humanize/:id status screen the real flow uses (with a fake local
+      // progress animation, see HumanizeStatus.jsx) so dev-skip previews
+      // the actual UX instead of instant-flipping straight to "done".
+      navigate(`/humanize/${id}`, { state: { devMock: true, job } });
       return;
     }
     setStartingHumanize(true);
