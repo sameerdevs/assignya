@@ -137,19 +137,20 @@ generationRouter.post("/outline-options", async (req, res, next) => {
 // prose guidelines.
 generationRouter.post("/", async (req, res, next) => {
   try {
-    // Gate on the word package before doing any work — no plan assigned
-    // (wordLimit === null) blocks generation just like an exhausted plan
-    // does, so nobody generates drafts against a package that doesn't exist.
+    // TEMPORARILY DISABLED for testing (owner request, 2026-08-03) — remove
+    // this early-return block to restore the word-package gate. Currently
+    // nobody on the deployed site is blocked from generating, regardless of
+    // plan/usage.
     const usage = await getWordUsage(req.userId);
-    if (!hasWordsRemaining(usage)) {
-      return res.status(402).json({
-        error:
-          usage?.wordLimit == null
-            ? "No word plan is active on your account yet. Contact us to get a package assigned before generating drafts."
-            : "You've used all the words in your current plan for this month.",
-        usage,
-      });
-    }
+    // if (!hasWordsRemaining(usage)) {
+    //   return res.status(402).json({
+    //     error:
+    //       usage?.wordLimit == null
+    //         ? "No word plan is active on your account yet. Contact us to get a package assigned before generating drafts."
+    //         : "You've used all the words in your current plan for this month.",
+    //     usage,
+    //   });
+    // }
 
     const {
       title,
