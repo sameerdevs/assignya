@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
+import PlanUsagePanel from "../components/PlanUsagePanel.jsx";
+import SectionHeader from "../components/SectionHeader.jsx";
 import { api } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { UsersIcon, SparkleIcon, DocumentPenIcon, StarIcon, MoonIcon } from "../components/icons.jsx";
+import { UsersIcon, SparkleIcon, DocumentPenIcon, MoonIcon, TrashIcon } from "../components/icons.jsx";
 
 const SENTENCE_LENGTHS = ["short", "medium", "long", "varied"];
 const REGISTERS = ["plain", "moderate", "formal", "technical"];
@@ -19,22 +22,9 @@ const STRUCTURE_HINT = "How arguments are organized: one point at a time, a runn
 const CONNECTOR_HINT = "Transition words you tend to reach for, like \"however\" or \"additionally.\"";
 const FIELD_OF_STUDY_HINT = "Grounds examples and terminology in your subject area.";
 
-function SectionHeader({ icon, title, description }) {
-  return (
-    <div style={{ marginBottom: 18 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ color: "var(--color-primary)", display: "flex" }}>{icon}</span>
-        <h3 style={{ margin: 0 }}>{title}</h3>
-      </div>
-      {description && (
-        <p style={{ marginTop: 4, fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>{description}</p>
-      )}
-    </div>
-  );
-}
-
 export default function Account() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [attrs, setAttrs] = useState(null);
   const [connectorInput, setConnectorInput] = useState("");
@@ -43,11 +33,6 @@ export default function Account() {
   const [success, setSuccess] = useState(null);
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
-  const [usage, setUsage] = useState(null);
-  const [plans, setPlans] = useState(null);
-  const [switchingPlan, setSwitchingPlan] = useState(null);
-  const [wordQuantity, setWordQuantity] = useState(1000);
-  const [buyingWords, setBuyingWords] = useState(false);
 
   const [name, setName] = useState("");
   const [academicLevel, setAcademicLevel] = useState("");
@@ -59,6 +44,10 @@ export default function Account() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
 
+  const [showDeleteForm, setShowDeleteForm] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
   const load = async () => {
     try {
       const { styleProfile } = await api.getStyleProfile();
@@ -68,51 +57,6 @@ export default function Account() {
       setRawParagraph(styleProfile.raw_paragraph || "");
     } catch (err) {
       setError(err.message);
-    }
-    try {
-      const { usage } = await api.getUsage();
-      setUsage(usage);
-    } catch {
-      // Usage is a nice-to-have; don't block the rest of the page on it.
-    }
-    try {
-      const { plans } = await api.getPlans();
-      setPlans(plans);
-    } catch {
-      // Plan picker just won't render if this fails — the rest of the page still works.
-    }
-  };
-
-  const handleSwitchPlan = async (planId) => {
-    if (planId === usage?.planId) return;
-    setSwitchingPlan(planId);
-    setError(null);
-    setSuccess(null);
-    try {
-      const { usage: updated } = await api.updatePlan(planId);
-      setUsage(updated);
-      setSuccess(`Switched to the ${updated.planName} plan.`);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSwitchingPlan(null);
-    }
-  };
-
-  const handleBuyWords = async () => {
-    setBuyingWords(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      const { usage: updated, purchase } = await api.buyWords(wordQuantity);
-      setUsage(updated);
-      setSuccess(
-        `Added ${purchase.quantity.toLocaleString()} words for $${purchase.cost.toFixed(2)} (no real charge yet — billing isn't wired up).`
-      );
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBuyingWords(false);
     }
   };
 
@@ -163,6 +107,24 @@ export default function Account() {
       setError(err.message);
     } finally {
       setChangingPassword(false);
+    }
+  };
+
+  // Password-confirmed and irreversible — see routes/account.js's
+  // DELETE /account/me, which cancels any active Stripe subscription,
+  // deletes the Stripe customer, and deletes the user row (cascading to
+  // their jobs/style profile). Logs out and redirects on success since the
+  // account (and its token) no longer exists.
+  const handleDeleteAccount = async () => {
+    setError(null);
+    setDeleting(true);
+    try {
+      await api.deleteAccount(deletePassword);
+      logout();
+      navigate("/");
+    } catch (err) {
+      setError(err.message);
+      setDeleting(false);
     }
   };
 
@@ -492,90 +454,53 @@ export default function Account() {
           </button>
         </div>
 
-        {/* Section 4 — Plan & usage */}
-        <div className="card card-padded">
+        {/* Section 4 — Plan & usage. See /plans for the same panel with a
+            dedicated page around it — this lets it be reached either way. */}
+        <div style={{ marginBottom: 20 }}>
+          <PlanUsagePanel returnTo="/account" />
+        </div>
+
+        {/* Section 5 — Danger zone */}
+        <div className="card card-padded" style={{ borderColor: "var(--color-status-failed-text)" }}>
           <SectionHeader
-            icon={<StarIcon width={22} height={22} />}
-            title="Plan & Usage"
-            description="Switching plans is free right now — no billing is wired up yet, so any change here takes effect immediately."
+            icon={<TrashIcon width={22} height={22} />}
+            title="Danger Zone"
+            description="Permanently delete your account, style profile, and all projects. This cannot be undone."
           />
-          <div className="two-col">
-            <div className="field">
-              <label>Current Plan</label>
-              <p style={{ margin: 0, fontWeight: 600 }}>{usage ? usage.planName : "..."}</p>
-            </div>
-            <div className="field">
-              <label>Words Used This Month</label>
-              <p style={{ margin: 0, fontWeight: 600 }}>
-                {usage
-                  ? `${usage.wordsThisMonth.toLocaleString()} / ${
-                      usage.wordLimit == null ? "—" : usage.wordLimit.toLocaleString()
-                    }`
-                  : "..."}
-              </p>
-            </div>
-          </div>
-
-          {usage && usage.extraWordsBalance > 0 && (
-            <p style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
-              Plus <strong>{usage.extraWordsBalance.toLocaleString()}</strong> purchased extra words available.
-            </p>
-          )}
-
-          {usage && (
-            <div className="buy-words">
-              {usage.extraWordPrice == null ? (
-                <p className="hint">Upgrade to Starter or above to buy extra words.</p>
-              ) : (
-                <>
-                  <div className="field">
-                    <label>Buy Extra Words</label>
-                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <select
-                        className="select"
-                        value={wordQuantity}
-                        onChange={(e) => setWordQuantity(Number(e.target.value))}
-                        style={{ maxWidth: 160 }}
-                      >
-                        <option value={1000}>1,000 words</option>
-                        <option value={5000}>5,000 words</option>
-                        <option value={10000}>10,000 words</option>
-                      </select>
-                      <button className="btn btn-secondary" onClick={handleBuyWords} disabled={buyingWords}>
-                        {buyingWords
-                          ? "Adding..."
-                          : `Buy for $${((wordQuantity / 1000) * usage.extraWordPrice).toFixed(2)}`}
-                      </button>
-                    </div>
-                    <span className="hint">
-                      ${usage.extraWordPrice.toFixed(2)} / 1,000 words on your plan. No real charge yet —
-                      billing isn't wired up.
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {plans && (
-            <div className="plan-picker">
-              {plans.map((plan) => {
-                const isCurrent = usage?.planId === plan.id;
-                return (
-                  <div key={plan.id} className={`plan-picker-card ${isCurrent ? "current" : ""}`}>
-                    <div className="plan-picker-name">{plan.name}</div>
-                    <div className="plan-picker-price">{plan.priceLabel}</div>
-                    <div className="plan-picker-words">{plan.wordLimitLabel} words/mo</div>
-                    <button
-                      className={`btn btn-block ${isCurrent ? "btn-secondary" : "btn-primary"}`}
-                      onClick={() => handleSwitchPlan(plan.id)}
-                      disabled={isCurrent || switchingPlan !== null}
-                    >
-                      {isCurrent ? "Current Plan" : switchingPlan === plan.id ? "Switching..." : "Switch"}
-                    </button>
-                  </div>
-                );
-              })}
+          {!showDeleteForm ? (
+            <button className="btn btn-secondary" onClick={() => setShowDeleteForm(true)}>
+              Delete Account
+            </button>
+          ) : (
+            <div>
+              <div className="field">
+                <label>Confirm your password to delete your account</label>
+                <input
+                  className="input"
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                />
+              </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  className="btn btn-primary"
+                  style={{ background: "var(--color-status-failed-text)", borderColor: "var(--color-status-failed-text)" }}
+                  onClick={handleDeleteAccount}
+                  disabled={deleting || !deletePassword}
+                >
+                  {deleting ? "Deleting..." : "Permanently Delete My Account"}
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setShowDeleteForm(false);
+                    setDeletePassword("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
         </div>

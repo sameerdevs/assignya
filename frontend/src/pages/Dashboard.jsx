@@ -217,25 +217,26 @@ export default function Dashboard() {
               <div className="stat-row" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
                 <div className="stat-tile">
                   <div className="stat-tile-value">{stats.total}</div>
-                  <div className="stat-tile-label">Total projects</div>
+                  <div className="stat-tile-label">Total Projects</div>
                   <div className="stat-tile-context">{stats.totalThisMonth} this month</div>
                 </div>
                 <div className="stat-tile stat-tile-active">
                   <div className="stat-tile-value">{stats.active}</div>
-                  <div className="stat-tile-label">In progress</div>
+                  <div className="stat-tile-label">In Progress</div>
                 </div>
                 <div className="stat-tile stat-tile-review">
                   <div className="stat-tile-value">{stats.needsReview}</div>
-                  <div className="stat-tile-label">Needs review</div>
+                  <div className="stat-tile-label">Ready to Export</div>
                 </div>
                 <div className="stat-tile stat-tile-done">
                   <div className="stat-tile-value">{stats.done}</div>
-                  <div className="stat-tile-label">Done</div>
+                  <div className="stat-tile-label">Completed</div>
                 </div>
               </div>
               <UsageRing
                 used={usage?.wordsThisMonth}
                 limit={usage?.wordLimit}
+                remaining={usage?.wordsRemaining}
                 plan={usage?.planName}
               />
             </div>

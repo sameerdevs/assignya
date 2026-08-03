@@ -81,8 +81,20 @@ export const api = {
   updatePassword: (payload) => request("/account/password", { method: "PUT", body: payload }),
   getUsage: () => request("/account/usage"),
   getPlans: () => request("/account/plans"),
-  updatePlan: (planId) => request("/account/plan", { method: "PUT", body: { planId } }),
-  buyWords: (quantity) => request("/account/buy-words", { method: "POST", body: { quantity } }),
+  // Downgrading to Free is the only direct plan change (nothing to pay for)
+  // — switching to a paid tier goes through checkoutPlan below instead.
+  setFreePlan: () => request("/account/plan", { method: "PUT", body: { planId: "free" } }),
+  // Returns either { pending: true } (already subscribed — Stripe applied
+  // the change in place, no redirect needed) or { checkoutUrl } to send the
+  // browser to Stripe Checkout. See routes/account.js's POST /checkout.
+  // returnTo is which page Stripe should bounce back to on success/cancel —
+  // "/account" or "/plans" (both have the plan-picker UI).
+  checkoutPlan: (planId, returnTo = "/account") =>
+    request("/account/checkout", { method: "POST", body: { type: "plan", planId, returnTo } }),
+  checkoutWords: (quantity, returnTo = "/account") =>
+    request("/account/checkout", { method: "POST", body: { type: "words", quantity, returnTo } }),
+  openBillingPortal: () => request("/account/portal", { method: "POST" }),
+  deleteAccount: (password) => request("/account/me", { method: "DELETE", body: { password } }),
   getStyleProfile: () => request("/account/style-profile"),
   updateStyleProfile: (extractedAttributes) =>
     request("/account/style-profile", { method: "PUT", body: { extractedAttributes } }),

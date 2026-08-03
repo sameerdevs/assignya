@@ -32,7 +32,7 @@
 }
 
 .sidebar-brand-img {
-  height: 30px;
+  height: 42px;
   width: auto;
 }
 
@@ -739,7 +739,7 @@
 
 .job-row.actionable {
   border-left-color: var(--color-status-review-text);
-  background: linear-gradient(0deg, var(--color-surface), var(--color-warm-highlight));
+  background: var(--color-warm-highlight);
 }
 
 .job-row.status-queued,
@@ -918,6 +918,7 @@
   font-size: 1.3rem;
 }
 
+
 .stat-tile-words .stat-tile-value {
   color: var(--color-primary);
 }
@@ -962,19 +963,19 @@
 
 .usage-ring {
   position: relative;
-  width: 132px;
-  height: 132px;
+  width: 188px;
+  height: 188px;
 }
 
 .usage-ring-track {
   fill: none;
   stroke: var(--color-border);
-  stroke-width: 10;
+  stroke-width: 13;
 }
 
 .usage-ring-fill {
   fill: none;
-  stroke-width: 10;
+  stroke-width: 13;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.5s ease;
 }
@@ -1010,34 +1011,27 @@
 }
 
 .usage-ring-pct {
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   font-weight: 700;
   color: var(--color-ink);
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .usage-ring-sub {
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   color: var(--color-ink-muted);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .usage-ring-footer {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: var(--color-ink-muted);
   text-align: center;
   white-space: nowrap;
-}
-
-.usage-ring-footer strong {
-  color: var(--color-ink);
-}
-
-.usage-ring-plan {
-  color: var(--color-ink-muted);
 }
 
 /* Empty state */
@@ -1783,17 +1777,7 @@ input[type="range"] {
   position: absolute;
   inset: -20%;
   z-index: -1;
-  background:
-    radial-gradient(38% 42% at 78% 12%, rgba(155, 92, 246, 0.55), transparent 70%),
-    radial-gradient(42% 46% at 18% 24%, rgba(61, 63, 247, 0.5), transparent 70%),
-    radial-gradient(60% 60% at 50% 100%, rgba(61, 63, 247, 0.22), transparent 70%);
-  filter: blur(10px);
-  animation: hero-glow-drift 16s ease-in-out infinite alternate;
-}
-
-@keyframes hero-glow-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(-2%, 2%, 0) scale(1.06); }
+  background: rgba(61, 63, 247, 0.16);
 }
 
 .landing-hero-grid {
@@ -1844,10 +1828,7 @@ input[type="range"] {
 .landing-hero h1 em {
   font-style: italic;
   font-weight: 500;
-  background: linear-gradient(100deg, #8d90ff, #cba2ff 55%, #9b5cf6);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #b7a2ff;
 }
 
 .landing-hero-lede {
@@ -2270,14 +2251,8 @@ input[type="range"] {
   height: 1px;
   width: 100%;
   margin: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--brand-blue) 15%,
-    var(--brand-purple) 50%,
-    var(--brand-blue) 85%,
-    transparent 100%
-  );
+  background: var(--brand-blue);
+  opacity: 0.5;
 }
 
 .landing-divider-dot {
@@ -2288,7 +2263,7 @@ input[type="range"] {
   height: 12px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: var(--brand-gradient);
+  background: var(--brand-blue);
   box-shadow: 0 0 0 6px var(--color-surface), 0 0 18px 4px rgba(157, 92, 246, 0.35);
 }
 
@@ -2427,7 +2402,7 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--brand-gradient);
+  background: var(--brand-blue);
   color: white;
   font-size: 0.68rem;
   font-weight: 800;
@@ -2446,8 +2421,12 @@ input[type="range"] {
 .landing-pricing-card-tagline {
   color: rgba(255, 255, 255, 0.55);
   font-size: 0.85rem;
+  line-height: 1.3;
   margin: 0 0 18px;
-  min-height: 1.4em;
+  /* Fits 2 lines — some plan taglines wrap to 2 lines and some don't, and
+     without a fixed height that made the price/words/CTA below sit at a
+     different height per card instead of lining up across the row. */
+  min-height: 2.6em;
 }
 
 .landing-pricing-card-price {
@@ -2508,14 +2487,17 @@ input[type="range"] {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  width: 100%;
   padding: 11px 20px;
   border-radius: 999px;
+  font-family: inherit;
   font-weight: 600;
   font-size: 0.92rem;
   text-decoration: none;
   background: transparent;
   color: white;
   border: 1px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -2523,13 +2505,18 @@ input[type="range"] {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.landing-pricing-card-cta:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
 .landing-pricing-card-cta.highlighted {
-  background: var(--brand-gradient);
+  background: var(--brand-blue);
   border-color: transparent;
 }
 
 .landing-pricing-card-cta.highlighted:hover {
-  filter: brightness(1.08);
+  background: var(--brand-blue-hover);
 }
 
 .landing-pricing-card-features {
@@ -3047,7 +3034,7 @@ input[type="range"] {
   position: absolute;
   inset: -30%;
   z-index: -1;
-  background: radial-gradient(45% 55% at 50% 100%, rgba(61, 63, 247, 0.32), transparent 70%);
+  background: rgba(61, 63, 247, 0.14);
 }
 
 .landing-cta h2 {
@@ -3297,7 +3284,7 @@ input[type="range"] {
 
 .outline-card.recommended {
   border: 2px solid var(--color-primary);
-  background: linear-gradient(180deg, var(--color-primary-soft) 0%, var(--color-surface) 90px);
+  background: var(--color-primary-soft);
 }
 
 .outline-card.selected {

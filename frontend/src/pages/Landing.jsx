@@ -347,7 +347,7 @@ export default function Landing() {
                   {plan.id !== "free" && <span className="landing-pricing-card-words-label">words/month</span>}
                 </div>
                 <Link
-                  to="/signup"
+                  to={plan.id === "free" ? "/signup" : `/signup?plan=${plan.id}`}
                   className={`landing-pricing-card-cta ${plan.highlighted ? "highlighted" : ""}`}
                 >
                   {plan.cta}

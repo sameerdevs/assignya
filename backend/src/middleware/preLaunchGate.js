@@ -15,7 +15,10 @@ import { env } from "../config/env.js";
 // schemes on one header).
 export function preLaunchGate(req, res, next) {
   if (!env.preLaunchGatePassword) return next();
-  if (req.path === "/health") return next();
+  // Stripe calls this directly and has no way to send our custom header —
+  // it's protected by signature verification instead (see
+  // routes/stripeWebhook.js), which is a stronger guarantee anyway.
+  if (req.path === "/health" || req.path === "/api/stripe/webhook") return next();
 
   if (req.headers["x-pre-launch-password"] === env.preLaunchGatePassword) {
     return next();

@@ -17,6 +17,7 @@ import JobStatus from "./pages/JobStatus.jsx";
 import HumanizeStatus from "./pages/HumanizeStatus.jsx";
 import Review from "./pages/Review.jsx";
 import Account from "./pages/Account.jsx";
+import Plans from "./pages/Plans.jsx";
 import AdminUsage from "./pages/AdminUsage.jsx";
 
 function ProtectedRoute({ children }) {
@@ -130,6 +131,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <Account />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/plans"
+          element={
+            <ProtectedRoute>
+              <Plans />
             </ProtectedRoute>
           }
         />

@@ -89,4 +89,18 @@ export const env = {
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
+
+  // Stripe billing — see services/stripe.js, routes/stripeWebhook.js.
+  // stripeWebhookSecret is only known once the webhook endpoint is
+  // registered (dashboard or `stripe listen` for local dev), so it's set
+  // separately from the secret key.
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || null,
+  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || null,
+  // One recurring Price ID per paid tier (see config/plans.js's id field) —
+  // created by scripts/createStripeProducts.js, then pasted into env.
+  stripePriceIds: {
+    starter: process.env.STRIPE_PRICE_STARTER || null,
+    pro: process.env.STRIPE_PRICE_PRO || null,
+    max: process.env.STRIPE_PRICE_MAX || null,
+  },
 };

@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import Seo from "../components/Seo.jsx";
+import { api } from "../api/client.js";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
+const PAID_PLAN_IDS = ["starter", "pro", "max"];
 
 export default function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { theme } = useTheme();
   const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
   const [form, setForm] = useState({
@@ -40,6 +43,24 @@ export default function Signup() {
     setSubmitting(true);
     try {
       await signup(form);
+
+      // Arrived here via a pricing card CTA (?plan=starter/pro/max) — send
+      // the new account straight into Stripe Checkout for that plan instead
+      // of the dashboard, so picking a paid plan on the landing page doesn't
+      // require a second trip to Account Settings afterward.
+      const planParam = searchParams.get("plan");
+      if (PAID_PLAN_IDS.includes(planParam)) {
+        try {
+          const { checkoutUrl } = await api.checkoutPlan(planParam);
+          if (checkoutUrl) {
+            window.location.href = checkoutUrl;
+            return;
+          }
+        } catch {
+          // Checkout couldn't be started — fall through to the dashboard
+          // rather than stranding a successfully-created account on an error.
+        }
+      }
       navigate("/dashboard");
     } catch (err) {
       setError(err.message);

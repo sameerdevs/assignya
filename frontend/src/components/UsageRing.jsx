@@ -1,56 +1,48 @@
-const RADIUS = 52;
+const RADIUS = 72;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-function formatCompact(n) {
-  if (n >= 1000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K`;
-  return `${n}`;
-}
-
-// Word-usage-against-package ring for the dashboard header. Tone (ok/warn/
-// danger) reuses the same status colors as the rest of the app so it stays
-// correct in both themes without any ring-specific palette to maintain.
+// Word-usage-against-package ring for the dashboard header. Framed around
+// what's left rather than what's spent — the fill and the big number both
+// track remaining balance, so a healthy plan reads as a nearly-full ring
+// instead of a nearly-empty one. Tone (ok/warn/danger) still keys off how
+// much of the plan is used, since that's what should actually trigger a
+// warning color, independent of the "remaining" framing.
 // `limit` is `undefined` while still loading and `null` once loaded with no
 // plan assigned — those need distinct messaging, not the same blank state.
-export default function UsageRing({ used, limit, plan }) {
+// `remaining` is the full remaining balance (plan quota left + purchased
+// extra words), already computed server-side (see wordUsage.js).
+export default function UsageRing({ used, limit, remaining, plan }) {
   const loading = used === undefined || limit === undefined;
   const noPlan = !loading && limit == null;
-  const pct = loading || noPlan ? 0 : Math.min(100, Math.round((used / limit) * 100));
-  const tone = pct >= 100 ? "danger" : pct >= 80 ? "warn" : "ok";
-  const offset = CIRCUMFERENCE * (1 - pct / 100);
+  const pctUsed = loading || noPlan ? 0 : Math.min(100, Math.round((used / limit) * 100));
+  const pctRemaining = 100 - pctUsed;
+  const tone = pctUsed >= 100 ? "danger" : pctUsed >= 80 ? "warn" : "ok";
+  const offset = CIRCUMFERENCE * (1 - pctRemaining / 100);
 
   return (
     <div className={`usage-ring-card usage-ring-${noPlan ? "noplan" : tone}`}>
       <div className="usage-ring">
-        <svg viewBox="0 0 120 120" width="132" height="132">
-          <circle className="usage-ring-track" cx="60" cy="60" r={RADIUS} />
+        <svg viewBox="0 0 160 160" width="188" height="188">
+          <circle className="usage-ring-track" cx="80" cy="80" r={RADIUS} />
           {!loading && !noPlan && (
             <circle
               className="usage-ring-fill"
-              cx="60"
-              cy="60"
+              cx="80"
+              cy="80"
               r={RADIUS}
               strokeDasharray={CIRCUMFERENCE}
               strokeDashoffset={offset}
-              transform="rotate(-90 60 60)"
+              transform="rotate(-90 80 80)"
             />
           )}
         </svg>
         <div className="usage-ring-center">
-          <div className="usage-ring-pct">{loading ? "..." : noPlan ? "—" : `${pct}%`}</div>
-          <div className="usage-ring-sub">{noPlan ? "no plan" : "words used"}</div>
+          <div className="usage-ring-pct">{loading ? "..." : noPlan ? "—" : remaining.toLocaleString()}</div>
+          <div className="usage-ring-sub">{noPlan ? "no plan" : "Remaining"}</div>
         </div>
       </div>
       <div className="usage-ring-footer">
-        {loading ? (
-          "Loading usage..."
-        ) : noPlan ? (
-          "No word plan assigned yet"
-        ) : (
-          <>
-            <strong>{used.toLocaleString()}</strong> / {formatCompact(limit)}
-            {plan && <span className="usage-ring-plan"> · {plan}</span>}
-          </>
-        )}
+        {loading ? "Loading usage..." : noPlan ? "No word plan assigned yet" : plan && `${plan} Plan`}
       </div>
     </div>
   );

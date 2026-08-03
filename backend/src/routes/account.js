@@ -5,6 +5,8 @@ import { requireAuth } from "../middleware/auth.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
 import { getWordUsage } from "../services/wordUsage.js";
 import { PLANS, getPlan } from "../config/plans.js";
+import { env } from "../config/env.js";
+import { getStripe, getOrCreateStripeCustomer, priceIdForPlan } from "../services/stripe.js";
 
 export const accountRouter = Router();
 accountRouter.use(requireAuth);
@@ -37,6 +39,46 @@ accountRouter.put("/me", async (req, res, next) => {
       [name, academicLevel, req.userId]
     );
     res.json({ user: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Irreversible — password-confirmed rather than a bare button click, same
+// bar as changing the password above. Cancels any active Stripe subscription
+// and deletes the Stripe customer first (best-effort — a Stripe hiccup
+// shouldn't block someone from deleting their own account), then deletes
+// the user row, which cascades to style_profiles and generation_jobs
+// (see db/migrations/001_init.sql's ON DELETE CASCADE).
+accountRouter.delete("/me", async (req, res, next) => {
+  try {
+    const { password } = req.body;
+    if (!password) {
+      return res.status(400).json({ error: "password is required to delete your account." });
+    }
+
+    const result = await pool.query(
+      "SELECT password_hash, stripe_customer_id, stripe_subscription_id FROM users WHERE id = $1",
+      [req.userId]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
+
+    const { password_hash, stripe_customer_id, stripe_subscription_id } = result.rows[0];
+    const matches = await bcrypt.compare(password, password_hash);
+    if (!matches) return res.status(401).json({ error: "Incorrect password." });
+
+    if (stripe_subscription_id || stripe_customer_id) {
+      try {
+        const stripe = getStripe();
+        if (stripe_subscription_id) await stripe.subscriptions.cancel(stripe_subscription_id);
+        if (stripe_customer_id) await stripe.customers.del(stripe_customer_id);
+      } catch (err) {
+        console.error(`[account delete] Stripe cleanup failed for user ${req.userId}:`, err.message);
+      }
+    }
+
+    await pool.query("DELETE FROM users WHERE id = $1", [req.userId]);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -79,25 +121,47 @@ accountRouter.get("/usage", async (req, res, next) => {
   }
 });
 
-// No billing/Stripe integration exists yet, so switching plans is
-// self-serve and free — this just updates which tier's word_limit/feature
-// gates (export.js, review.js, generation.js) apply to the account.
 accountRouter.get("/plans", (req, res) => {
   res.json({ plans: Object.values(PLANS) });
 });
 
+// Downgrading to Free is the one plan change that isn't a Stripe checkout —
+// there's nothing to pay for, only a subscription to cancel (if any). The
+// cancellation itself doesn't touch plan/word_limit here; it fires a
+// customer.subscription.deleted webhook (see routes/stripeWebhook.js) which
+// is the single place subscription state gets written onto the user row.
+// Switching TO a paid tier goes through POST /account/checkout instead,
+// since that may need a Checkout Session (no payment method on file yet)
+// or a direct prorated subscription update (already subscribed) depending
+// on current state.
 accountRouter.put("/plan", async (req, res, next) => {
   try {
     const { planId } = req.body;
-    if (!PLANS[planId]) {
-      return res.status(400).json({ error: `Unknown plan "${planId}".` });
+    if (planId !== "free") {
+      return res.status(400).json({
+        error: 'Only "free" can be set directly. Use POST /account/checkout to switch to a paid plan.',
+      });
     }
-    const plan = getPlan(planId);
-    await pool.query("UPDATE users SET plan = $1, word_limit = $2 WHERE id = $3", [
-      plan.id,
-      plan.wordLimit,
-      req.userId,
-    ]);
+
+    const result = await pool.query("SELECT stripe_subscription_id FROM users WHERE id = $1", [req.userId]);
+    if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
+
+    const subscriptionId = result.rows[0].stripe_subscription_id;
+    if (subscriptionId) {
+      await getStripe().subscriptions.cancel(subscriptionId);
+      // subscription.deleted webhook applies the free-plan revert; usage
+      // below may briefly still reflect the old plan until it lands.
+    } else {
+      // No subscription ever existed (e.g. account never left Free) — just
+      // apply directly since there's no webhook coming to do it for us.
+      const free = getPlan("free");
+      await pool.query("UPDATE users SET plan = $1, word_limit = $2 WHERE id = $3", [
+        free.id,
+        free.wordLimit,
+        req.userId,
+      ]);
+    }
+
     const usage = await getWordUsage(req.userId);
     res.json({ usage });
   } catch (err) {
@@ -105,43 +169,131 @@ accountRouter.put("/plan", async (req, res, next) => {
   }
 });
 
-// Word packages beyond the monthly plan quota — self-serve for now (no
-// Stripe/payment processing exists yet, same as plan-switching above).
 // quantity must be a whole multiple of 1,000 so the price always divides
 // cleanly; capped well above any realistic single purchase as a sanity
 // backstop against a stray direct API call, not a real business limit.
 const EXTRA_WORDS_MIN = 1000;
 const EXTRA_WORDS_MAX = 500000;
 
-accountRouter.post("/buy-words", async (req, res, next) => {
+// Kicks off a Stripe Checkout Session for either a plan upgrade/change or a
+// one-time extra-words purchase. Nothing here writes plan/word_limit/
+// extra_words_balance directly — that only happens once Stripe confirms
+// payment, via the checkout.session.completed / customer.subscription.updated
+// webhooks (see routes/stripeWebhook.js). This route only ever initiates.
+// Both /account and /plans have a full plan-switching UI (see
+// components/PlanUsagePanel.jsx), so Checkout should bounce back to
+// whichever one the user actually started from — allowlisted rather than
+// accepted as an arbitrary URL, since this becomes part of a redirect target.
+const CHECKOUT_RETURN_PATHS = ["/account", "/plans"];
+
+accountRouter.post("/checkout", async (req, res, next) => {
   try {
-    const quantity = Number(req.body?.quantity);
-    if (!Number.isInteger(quantity) || quantity % 1000 !== 0 || quantity < EXTRA_WORDS_MIN || quantity > EXTRA_WORDS_MAX) {
-      return res.status(400).json({
-        error: `quantity must be a whole multiple of 1,000 between ${EXTRA_WORDS_MIN} and ${EXTRA_WORDS_MAX}.`,
+    const { type } = req.body;
+    const returnTo = CHECKOUT_RETURN_PATHS.includes(req.body?.returnTo) ? req.body.returnTo : "/account";
+
+    if (type === "plan") {
+      const { planId } = req.body;
+      if (!["starter", "pro", "max"].includes(planId)) {
+        return res.status(400).json({ error: `"${planId}" isn't a paid plan.` });
+      }
+      const priceId = priceIdForPlan(planId);
+      if (!priceId) {
+        return res.status(500).json({ error: "This plan isn't configured for checkout yet." });
+      }
+
+      const userResult = await pool.query(
+        "SELECT stripe_subscription_id, subscription_status FROM users WHERE id = $1",
+        [req.userId]
+      );
+      if (!userResult.rows[0]) return res.status(404).json({ error: "User not found." });
+      const { stripe_subscription_id: subscriptionId, subscription_status: status } = userResult.rows[0];
+
+      const stripe = getStripe();
+
+      // Already paying for a different tier — change it in place (Stripe
+      // prorates immediately) rather than starting a second subscription.
+      if (subscriptionId && (status === "active" || status === "trialing")) {
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        await stripe.subscriptions.update(subscriptionId, {
+          items: [{ id: subscription.items.data[0].id, price: priceId }],
+          proration_behavior: "create_prorations",
+        });
+        // customer.subscription.updated webhook applies the new plan to
+        // the DB — respond immediately, frontend re-fetches usage shortly.
+        return res.json({ pending: true, checkoutUrl: null });
+      }
+
+      const customerId = await getOrCreateStripeCustomer(req.userId);
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        customer: customerId,
+        line_items: [{ price: priceId, quantity: 1 }],
+        success_url: `${env.appUrl}${returnTo}?checkout=success`,
+        cancel_url: `${env.appUrl}${returnTo}?checkout=cancel`,
+        metadata: { userId: String(req.userId), planId },
       });
+      return res.json({ pending: false, checkoutUrl: session.url });
     }
 
-    const planResult = await pool.query("SELECT plan FROM users WHERE id = $1", [req.userId]);
-    if (!planResult.rows[0]) return res.status(404).json({ error: "User not found." });
-    const plan = getPlan(planResult.rows[0].plan);
-    if (plan.extraWordPrice == null) {
-      return res.status(402).json({
-        error: "Your current plan doesn't support buying extra words. Upgrade to Starter or above first.",
+    if (type === "words") {
+      const quantity = Number(req.body?.quantity);
+      if (!Number.isInteger(quantity) || quantity % 1000 !== 0 || quantity < EXTRA_WORDS_MIN || quantity > EXTRA_WORDS_MAX) {
+        return res.status(400).json({
+          error: `quantity must be a whole multiple of 1,000 between ${EXTRA_WORDS_MIN} and ${EXTRA_WORDS_MAX}.`,
+        });
+      }
+
+      const planResult = await pool.query("SELECT plan FROM users WHERE id = $1", [req.userId]);
+      if (!planResult.rows[0]) return res.status(404).json({ error: "User not found." });
+      const plan = getPlan(planResult.rows[0].plan);
+      if (plan.extraWordPrice == null) {
+        return res.status(402).json({
+          error: "Your current plan doesn't support buying extra words. Upgrade to Starter or above first.",
+        });
+      }
+
+      const cost = Math.round((quantity / 1000) * plan.extraWordPrice * 100) / 100;
+      const customerId = await getOrCreateStripeCustomer(req.userId);
+
+      const session = await getStripe().checkout.sessions.create({
+        mode: "payment",
+        customer: customerId,
+        line_items: [
+          {
+            price_data: {
+              currency: "usd",
+              unit_amount: Math.round(cost * 100),
+              product_data: { name: `${quantity.toLocaleString()} extra words` },
+            },
+            quantity: 1,
+          },
+        ],
+        success_url: `${env.appUrl}${returnTo}?checkout=success`,
+        cancel_url: `${env.appUrl}${returnTo}?checkout=cancel`,
+        metadata: { userId: String(req.userId), quantity: String(quantity) },
       });
+      return res.json({ checkoutUrl: session.url });
     }
 
-    const cost = Math.round((quantity / 1000) * plan.extraWordPrice * 100) / 100;
+    return res.status(400).json({ error: 'type must be "plan" or "words".' });
+  } catch (err) {
+    next(err);
+  }
+});
 
-    await pool.query("UPDATE users SET extra_words_balance = extra_words_balance + $1 WHERE id = $2", [
-      quantity,
-      req.userId,
-    ]);
-    const usage = await getWordUsage(req.userId);
-    // No real payment has actually happened yet — charged is always false
-    // until Stripe is wired in. Surfaced explicitly so the frontend can be
-    // honest about that instead of implying a real transaction occurred.
-    res.json({ usage, purchase: { quantity, cost, charged: false } });
+// Stripe-hosted billing management (update card, view invoices, cancel) —
+// no need to build any of that ourselves.
+accountRouter.post("/portal", async (req, res, next) => {
+  try {
+    const result = await pool.query("SELECT stripe_customer_id FROM users WHERE id = $1", [req.userId]);
+    if (!result.rows[0]?.stripe_customer_id) {
+      return res.status(400).json({ error: "No billing account yet — subscribe to a paid plan first." });
+    }
+    const session = await getStripe().billingPortal.sessions.create({
+      customer: result.rows[0].stripe_customer_id,
+      return_url: `${env.appUrl}/account`,
+    });
+    res.json({ portalUrl: session.url });
   } catch (err) {
     next(err);
   }
