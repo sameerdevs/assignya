@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import { SparkleIcon, CheckIcon } from "../components/icons.jsx";
 import { api } from "../api/client.js";
 
 const POLL_INTERVAL_MS = 3000;
+const MOCK_TICK_MS = 400;
+const MOCK_TICK_PERCENT = 8;
 
 // Distinct stage keys from the ones the original draft-generation pipeline
 // uses ("humanizing" is already taken there — see pipeline.js/
@@ -17,13 +19,49 @@ const STEPS = [
   { key: "finalizing", label: "Finalizing your document" },
 ];
 
+// Mirrors the real percent bands humanizeWorker.js emits (submitting=10,
+// processing 15-85, finalizing=95) so the dev-only fake progress looks the
+// same as the real thing.
+function mockStageForPercent(percent) {
+  if (percent < 10) return "queued";
+  if (percent < 15) return "submitting";
+  if (percent < 90) return "processing";
+  return "finalizing";
+}
+
 export default function HumanizeStatus() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const devMock = location.state?.devMock;
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
+  const [mockPercent, setMockPercent] = useState(0);
+
+  // Dev-only: simulate progress locally instead of calling the real
+  // humanizer — no draft was ever sent anywhere, nothing is billed.
+  useEffect(() => {
+    if (!devMock) return;
+    const interval = setInterval(() => {
+      setMockPercent((p) => Math.min(100, p + MOCK_TICK_PERCENT));
+    }, MOCK_TICK_MS);
+    return () => clearInterval(interval);
+  }, [devMock]);
 
   useEffect(() => {
+    if (!devMock) return;
+    setJob({ progress_percent: mockPercent, progress_stage: mockStageForPercent(mockPercent) });
+    if (mockPercent >= 100) {
+      navigate(`/review/${id}`, {
+        replace: true,
+        state: { devMock: true, job: { ...location.state.job, humanized: true } },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devMock, mockPercent]);
+
+  useEffect(() => {
+    if (devMock) return;
     let interval;
     const poll = async () => {
       try {
@@ -40,7 +78,7 @@ export default function HumanizeStatus() {
     interval = setInterval(poll, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, navigate]);
+  }, [id, navigate, devMock]);
 
   const failed = job?.status === "awaiting_review" && job?.progress_stage === "failed";
 

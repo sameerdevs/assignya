@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
+import { getWordUsage } from "../services/wordUsage.js";
 
 export const accountRouter = Router();
 accountRouter.use(requireAuth);
@@ -64,28 +65,14 @@ accountRouter.put("/password", async (req, res, next) => {
 });
 
 // Real usage stats (no billing system exists yet, so this reports actual
-// activity rather than any fabricated plan/quota data).
+// activity rather than any fabricated plan/quota data), plus the word_limit
+// quota (null until a package is assigned) so the dashboard can show usage
+// against a real package once one exists.
 accountRouter.get("/usage", async (req, res, next) => {
   try {
-    const result = await pool.query(
-      `SELECT
-         count(*)::int AS drafts_this_month,
-         coalesce(sum(
-           CASE WHEN draft_content IS NOT NULL
-             THEN array_length(regexp_split_to_array(trim(draft_content), '\\s+'), 1)
-             ELSE 0
-           END
-         ), 0)::int AS words_this_month
-       FROM generation_jobs
-       WHERE user_id = $1 AND created_at >= date_trunc('month', now())`,
-      [req.userId]
-    );
-    res.json({
-      usage: {
-        draftsThisMonth: result.rows[0].drafts_this_month,
-        wordsThisMonth: result.rows[0].words_this_month,
-      },
-    });
+    const usage = await getWordUsage(req.userId);
+    if (!usage) return res.status(404).json({ error: "User not found." });
+    res.json({ usage });
   } catch (err) {
     next(err);
   }

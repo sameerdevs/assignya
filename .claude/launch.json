@@ -5,13 +5,15 @@
       "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
-      "port": 5173
+      "port": 5173,
+      "autoPort": true
     },
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "backend"],
-      "port": 4100
+      "runtimeArgs": ["run", "start", "--prefix", "backend"],
+      "port": 4100,
+      "autoPort": true
     }
   ]
 }
