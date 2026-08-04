@@ -6,6 +6,13 @@ import { pool } from "./pool.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.resolve(__dirname, "../../db/migrations");
 
+// The last migration that was already shipped (and therefore already ran,
+// repeatedly, under the old unconditional-rerun behavior below) before
+// schema_migrations tracking was introduced. Only files up to and including
+// this one are safe to backfill as "already applied" without running them —
+// anything newer must still execute for real on a database that predates it.
+const LAST_PRE_TRACKING_MIGRATION = "022_subscription_period_end.sql";
+
 async function run() {
   await pool.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
 
@@ -29,8 +36,9 @@ async function run() {
     // every deploy). Backfill them as applied instead of re-running them —
     // re-running destructive ones (e.g. 018/019, which reset every user's
     // plan back to 'free') would wipe real subscriber state one more time.
-    console.log(`Bootstrapping schema_migrations: marking ${files.length} existing migration(s) as already applied.`);
-    for (const file of files) {
+    const preTrackingFiles = files.filter((f) => f <= LAST_PRE_TRACKING_MIGRATION);
+    console.log(`Bootstrapping schema_migrations: marking ${preTrackingFiles.length} pre-existing migration(s) as already applied.`);
+    for (const file of preTrackingFiles) {
       await pool.query(
         'INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT DO NOTHING;',
         [file]
