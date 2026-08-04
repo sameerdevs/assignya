@@ -66,6 +66,18 @@ services:
         sync: false
       - key: CONTACT_EMAIL_TO
         value: contact@assignya.com
+      # Stripe billing — see src/services/stripe.js and src/config/env.js.
+      # Price IDs come from backend/scripts/createStripeProducts.js output.
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_STARTER
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_MAX
+        sync: false
 
   - type: keyvalue
     name: draft-assistant-redis

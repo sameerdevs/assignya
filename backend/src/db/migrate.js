@@ -9,11 +9,50 @@ const migrationsDir = path.resolve(__dirname, "../../db/migrations");
 async function run() {
   await pool.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
 
+  const { rows: existingTable } = await pool.query(`
+    SELECT to_regclass('public.schema_migrations') IS NOT NULL AS exists;
+  `);
+  const trackingTableIsNew = !existingTable[0].exists;
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+
   const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+
+  if (trackingTableIsNew) {
+    // This table didn't exist before, which means every migration up to
+    // this point has already been applied (they ran unconditionally on
+    // every deploy). Backfill them as applied instead of re-running them —
+    // re-running destructive ones (e.g. 018/019, which reset every user's
+    // plan back to 'free') would wipe real subscriber state one more time.
+    console.log(`Bootstrapping schema_migrations: marking ${files.length} existing migration(s) as already applied.`);
+    for (const file of files) {
+      await pool.query(
+        'INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT DO NOTHING;',
+        [file]
+      );
+    }
+  }
+
+  const { rows } = await pool.query('SELECT filename FROM schema_migrations;');
+  const applied = new Set(rows.map((r) => r.filename));
   for (const file of files) {
+    if (applied.has(file)) continue;
     const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
     console.log(`Applying migration: ${file}`);
-    await pool.query(sql);
+    await pool.query('BEGIN');
+    try {
+      await pool.query(sql);
+      await pool.query('INSERT INTO schema_migrations (filename) VALUES ($1);', [file]);
+      await pool.query('COMMIT');
+    } catch (err) {
+      await pool.query('ROLLBACK');
+      throw err;
+    }
   }
   console.log("Migrations complete.");
   await pool.end();
