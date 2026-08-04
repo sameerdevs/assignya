@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client.js";
-import { StarIcon } from "./icons.jsx";
 import SectionHeader from "./SectionHeader.jsx";
 
 // Self-contained plan/usage/billing UI — owns its own data fetching and
@@ -122,16 +121,7 @@ export default function PlanUsagePanel({ returnTo = "/account" }) {
   };
 
   return (
-    <div className="card card-padded">
-      <SectionHeader
-        icon={<StarIcon width={22} height={22} />}
-        title="Plan & Usage"
-        description="Upgrading a paid plan or buying extra words redirects to Stripe Checkout. Downgrading to Free takes effect immediately."
-      />
-      <a href="/#pricing" className="hint" style={{ display: "inline-block", marginBottom: 16 }}>
-        More info about what each plan includes →
-      </a>
-
+    <>
       {error && <div className="error-banner">{error}</div>}
       {success && (
         <div
@@ -146,98 +136,115 @@ export default function PlanUsagePanel({ returnTo = "/account" }) {
         </div>
       )}
 
-      <div className="two-col">
-        <div className="field">
-          <label>Current Plan</label>
-          <p style={{ margin: 0, fontWeight: 600 }}>{usage ? usage.planName : "..."}</p>
+      <div className="card card-padded" style={{ marginBottom: 20 }}>
+        <SectionHeader
+          title="Usage"
+          description="Your current plan, monthly word usage, and any purchased extra words."
+        />
+
+        <div className="two-col">
+          <div className="field">
+            <label>Current Plan</label>
+            <p style={{ margin: 0, fontWeight: 600 }}>{usage ? usage.planName : "..."}</p>
+          </div>
+          <div className="field">
+            <label>Words Used This Month</label>
+            <p style={{ margin: 0, fontWeight: 600 }}>
+              {usage
+                ? `${usage.wordsThisMonth.toLocaleString()} / ${
+                    usage.wordLimit == null ? "—" : usage.wordLimit.toLocaleString()
+                  }`
+                : "..."}
+            </p>
+          </div>
         </div>
-        <div className="field">
-          <label>Words Used This Month</label>
-          <p style={{ margin: 0, fontWeight: 600 }}>
-            {usage
-              ? `${usage.wordsThisMonth.toLocaleString()} / ${
-                  usage.wordLimit == null ? "—" : usage.wordLimit.toLocaleString()
-                }`
-              : "..."}
+
+        {usage && usage.planId !== "free" && (
+          <button className="btn btn-secondary" onClick={handleManageBilling} style={{ marginBottom: 16 }}>
+            Manage Billing
+          </button>
+        )}
+
+        {usage && usage.extraWordsBalance > 0 && (
+          <p style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
+            Plus <strong>{usage.extraWordsBalance.toLocaleString()}</strong> purchased extra words available.
           </p>
-        </div>
+        )}
+
+        {usage && (
+          <div className="buy-words">
+            {usage.extraWordPrice == null ? (
+              <p className="hint">Upgrade to Starter or above to buy extra words.</p>
+            ) : (
+              <div className="field">
+                <label>Buy Extra Words — {wordQuantity.toLocaleString()} words</label>
+                <input
+                  type="range"
+                  className="slider"
+                  min={1000}
+                  max={usage.wordLimit}
+                  step={1000}
+                  value={Math.min(wordQuantity, usage.wordLimit)}
+                  onChange={(e) => setWordQuantity(Number(e.target.value))}
+                  style={{ width: "100%" }}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: "0.72rem",
+                    color: "var(--color-ink-muted)",
+                  }}
+                >
+                  <span>1,000</span>
+                  <span>{usage.wordLimit.toLocaleString()} (your plan's monthly limit)</span>
+                </div>
+                <button className="btn btn-secondary" onClick={handleBuyWords} disabled={buyingWords} style={{ marginTop: 10 }}>
+                  {buyingWords
+                    ? "Redirecting..."
+                    : `Buy for $${((wordQuantity / 1000) * usage.extraWordPrice).toFixed(2)}`}
+                </button>
+                <span className="hint" style={{ display: "block", marginTop: 6 }}>
+                  ${usage.extraWordPrice.toFixed(2)} / 1,000 words on your plan. Redirects to Stripe
+                  Checkout to complete the purchase.
+                </span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {usage && usage.planId !== "free" && (
-        <button className="btn btn-secondary" onClick={handleManageBilling} style={{ marginBottom: 16 }}>
-          Manage Billing
-        </button>
-      )}
+      <div className="card card-padded">
+        <SectionHeader
+          title="Plans"
+          description="Upgrading a paid plan redirects to Stripe Checkout. Downgrading to Free takes effect immediately."
+        />
+        <a href="/#pricing" className="hint" style={{ display: "inline-block", marginBottom: 16 }}>
+          More info about what each plan includes →
+        </a>
 
-      {usage && usage.extraWordsBalance > 0 && (
-        <p style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
-          Plus <strong>{usage.extraWordsBalance.toLocaleString()}</strong> purchased extra words available.
-        </p>
-      )}
-
-      {usage && (
-        <div className="buy-words">
-          {usage.extraWordPrice == null ? (
-            <p className="hint">Upgrade to Starter or above to buy extra words.</p>
-          ) : (
-            <div className="field">
-              <label>Buy Extra Words — {wordQuantity.toLocaleString()} words</label>
-              <input
-                type="range"
-                className="slider"
-                min={1000}
-                max={usage.wordLimit}
-                step={1000}
-                value={Math.min(wordQuantity, usage.wordLimit)}
-                onChange={(e) => setWordQuantity(Number(e.target.value))}
-                style={{ width: "100%" }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "0.72rem",
-                  color: "var(--color-ink-muted)",
-                }}
-              >
-                <span>1,000</span>
-                <span>{usage.wordLimit.toLocaleString()} (your plan's monthly limit)</span>
-              </div>
-              <button className="btn btn-secondary" onClick={handleBuyWords} disabled={buyingWords} style={{ marginTop: 10 }}>
-                {buyingWords
-                  ? "Redirecting..."
-                  : `Buy for $${((wordQuantity / 1000) * usage.extraWordPrice).toFixed(2)}`}
-              </button>
-              <span className="hint" style={{ display: "block", marginTop: 6 }}>
-                ${usage.extraWordPrice.toFixed(2)} / 1,000 words on your plan. Redirects to Stripe Checkout
-                to complete the purchase.
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {plans && (
-        <div className="plan-picker">
-          {plans.map((plan) => {
-            const isCurrent = usage?.planId === plan.id;
-            return (
-              <div key={plan.id} className={`plan-picker-card ${isCurrent ? "current" : ""}`}>
-                <div className="plan-picker-name">{plan.name}</div>
-                <div className="plan-picker-price">{plan.priceLabel}</div>
-                <div className="plan-picker-words">{plan.wordLimitLabel} words/mo</div>
-                <button
-                  className={`btn btn-block ${isCurrent ? "btn-secondary" : "btn-primary"}`}
-                  onClick={() => handleSwitchPlan(plan.id, plan.name)}
-                  disabled={isCurrent || switchingPlan !== null}
-                >
-                  {isCurrent ? "Current Plan" : switchingPlan === plan.id ? "Switching..." : "Switch"}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+        {plans && (
+          <div className="plan-picker">
+            {plans.map((plan) => {
+              const isCurrent = usage?.planId === plan.id;
+              return (
+                <div key={plan.id} className={`plan-picker-card ${isCurrent ? "current" : ""}`}>
+                  <div className="plan-picker-name">{plan.name}</div>
+                  <div className="plan-picker-price">{plan.priceLabel}</div>
+                  <div className="plan-picker-words">{plan.wordLimitLabel} words/mo</div>
+                  <button
+                    className={`btn btn-block ${isCurrent ? "btn-secondary" : "btn-primary"}`}
+                    onClick={() => handleSwitchPlan(plan.id, plan.name)}
+                    disabled={isCurrent || switchingPlan !== null}
+                  >
+                    {isCurrent ? "Current Plan" : switchingPlan === plan.id ? "Switching..." : "Switch"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

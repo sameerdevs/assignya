@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import OutlinePlanningScreen from "../components/OutlinePlanningScreen.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import { taskSummary, friendlyGenerationError } from "../utils/format.js";
 import { MOCK_TASK_BRIEF, MOCK_OUTLINES, MOCK_RECOMMENDED_INDEX, MOCK_RECOMMENDED_REASON } from "../utils/devMocks.js";
 import { LANGUAGE_OPTIONS } from "../constants/languages.js";
@@ -121,6 +122,7 @@ function StepIndicator({ step }) {
 
 export default function Generate() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState("");
   const [taskBrief, setTaskBrief] = useState("");
@@ -164,6 +166,19 @@ export default function Generate() {
   const [customPageCount, setCustomPageCount] = useState("");
   const [customWordCount, setCustomWordCount] = useState("");
   const [citationStyle, setCitationStyle] = useState("");
+  // One-time prefill from Account Settings' defaults (see Account.jsx's
+  // "Preferences" section) — `user` loads in async after mount, so this
+  // can't just be the useState initializer above. Guarded to apply once so
+  // it never clobbers a selection the student already made, e.g. if
+  // `user` happens to update again later in the session (a profile save
+  // elsewhere triggers refreshUser()).
+  const appliedDefaultsRef = useRef(false);
+  useEffect(() => {
+    if (appliedDefaultsRef.current || !user) return;
+    appliedDefaultsRef.current = true;
+    if (user.default_citation_style) setCitationStyle(user.default_citation_style);
+    if (user.default_output_format) setOutputFormat(user.default_output_format);
+  }, [user]);
   const [useFootnotes, setUseFootnotes] = useState(false);
   const [numberOfSources, setNumberOfSources] = useState("");
   const [knownSources, setKnownSources] = useState("");
