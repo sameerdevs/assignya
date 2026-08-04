@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext.jsx";
 import SiteLock from "./components/SiteLock.jsx";
 import Landing from "./pages/Landing.jsx";
@@ -29,11 +29,14 @@ function ProtectedRoute({ children }) {
 
 // The landing page (and login/signup) redirect an already-signed-in user
 // straight to their dashboard instead of showing marketing copy they don't
-// need to see again.
+// need to see again — except #pricing, which a logged-in user can land on
+// deliberately (see PlanUsagePanel's "More info" link) to compare plans in
+// full without leaving the pricing table's own layout/detail behind.
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return null;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user && location.hash !== "#pricing") return <Navigate to="/dashboard" replace />;
   return children;
 }
 

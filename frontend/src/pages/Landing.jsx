@@ -110,7 +110,6 @@ export default function Landing() {
       />
       <PublicLayout>
       <section className="landing-hero">
-        <div className="landing-hero-glow" aria-hidden="true" />
         <div className="landing-hero-grid">
           <div>
             <span className="landing-eyebrow">

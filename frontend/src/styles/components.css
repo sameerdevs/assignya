@@ -449,8 +449,15 @@
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   background: var(--color-surface);
+  color: var(--color-ink);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.slider {
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  margin: 6px 0;
 }
 
 .input:focus,
@@ -1773,13 +1780,6 @@ input[type="range"] {
   isolation: isolate;
 }
 
-.landing-hero-glow {
-  position: absolute;
-  inset: -20%;
-  z-index: -1;
-  background: rgba(61, 63, 247, 0.16);
-}
-
 .landing-hero-grid {
   position: relative;
   max-width: 1180px;
@@ -2376,7 +2376,6 @@ input[type="range"] {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 20px;
-  align-items: start;
 }
 
 .landing-pricing-card {
@@ -2557,7 +2556,7 @@ input[type="range"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 20px;
+  margin-top: auto;
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 0.82rem;
@@ -3114,7 +3113,6 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-hero-glow,
   .hero-mockup,
   .hero-mockup-badge-check,
   .hero-mockup-badge-ai {

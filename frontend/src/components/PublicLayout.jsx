@@ -1,13 +1,17 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext.jsx";
+
+const SECTION_IDS = ["about", "how-it-works", "pricing", "contact"];
 
 // An in-page-section link (About, How It Works, Pricing) that actually
 // works from anywhere: a plain same-page anchor click when already on the
 // landing page (native smooth-scroll, no navigation), or a route change to
 // "/" followed by a scroll-into-view once the landing page has mounted,
-// when clicked from privacy/terms/contact/etc.
-function SectionLink({ id, children }) {
+// when clicked from privacy/terms/contact/etc. `active` (whichever section
+// is currently in view — see PublicLayout's scroll-spy effect) highlights
+// it the same way the app's own sidebar highlights the current page.
+function SectionLink({ id, active, children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const onLandingPage = location.pathname === "/";
@@ -23,7 +27,7 @@ function SectionLink({ id, children }) {
   };
 
   return (
-    <a href={`/#${id}`} className="nav-link" onClick={handleClick}>
+    <a href={`/#${id}`} className={`nav-link${active ? " active" : ""}`} onClick={handleClick}>
       {children}
     </a>
   );
@@ -37,6 +41,7 @@ function SectionLink({ id, children }) {
 export default function PublicLayout({ children }) {
   const location = useLocation();
   const { theme } = useTheme();
+  const [activeSection, setActiveSection] = useState(null);
 
   // The public marketing site is locked to light, regardless of whatever
   // theme is stored for the actual app (Login/Account/Dashboard) — it's not
@@ -66,6 +71,35 @@ export default function PublicLayout({ children }) {
     }
   }, [location.pathname, location.hash]);
 
+  // Scroll-spy: highlight whichever section's nearest to the top of the
+  // viewport as the user scrolls, the same way the app sidebar highlights
+  // the current page. Only runs on the landing page — the sections these
+  // ids refer to don't exist on any other route.
+  useEffect(() => {
+    if (location.pathname !== "/") {
+      setActiveSection(null);
+      return;
+    }
+    const elements = SECTION_IDS.map((id) => document.getElementById(id)).filter(Boolean);
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Multiple sections can be "intersecting" at once near a boundary —
+        // pick whichever is closest to the top of the viewport, so the nav
+        // switches right as a section's heading crosses into view rather
+        // than lagging behind by half a screen.
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (visible.length === 0) return;
+        const top = visible.reduce((a, b) => (a.boundingClientRect.top < b.boundingClientRect.top ? a : b));
+        setActiveSection(top.target.id);
+      },
+      { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [location.pathname]);
+
   return (
     <div className="public-shell">
       <div className="public-topbar">
@@ -74,10 +108,10 @@ export default function PublicLayout({ children }) {
         </Link>
 
         <div className="public-nav-center">
-          <SectionLink id="about">About</SectionLink>
-          <SectionLink id="how-it-works">How It Works</SectionLink>
-          <SectionLink id="pricing">Pricing</SectionLink>
-          <SectionLink id="contact">Contact</SectionLink>
+          <SectionLink id="about" active={activeSection === "about"}>About</SectionLink>
+          <SectionLink id="how-it-works" active={activeSection === "how-it-works"}>How It Works</SectionLink>
+          <SectionLink id="pricing" active={activeSection === "pricing"}>Pricing</SectionLink>
+          <SectionLink id="contact" active={activeSection === "contact"}>Contact</SectionLink>
           <Link to="/faq" className="nav-link">
             FAQ
           </Link>

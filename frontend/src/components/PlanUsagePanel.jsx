@@ -128,6 +128,9 @@ export default function PlanUsagePanel({ returnTo = "/account" }) {
         title="Plan & Usage"
         description="Upgrading a paid plan or buying extra words redirects to Stripe Checkout. Downgrading to Free takes effect immediately."
       />
+      <a href="/#pricing" className="hint" style={{ display: "inline-block", marginBottom: 16 }}>
+        More info about what each plan includes →
+      </a>
 
       {error && <div className="error-banner">{error}</div>}
       {success && (
@@ -178,25 +181,34 @@ export default function PlanUsagePanel({ returnTo = "/account" }) {
             <p className="hint">Upgrade to Starter or above to buy extra words.</p>
           ) : (
             <div className="field">
-              <label>Buy Extra Words</label>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <select
-                  className="select"
-                  value={wordQuantity}
-                  onChange={(e) => setWordQuantity(Number(e.target.value))}
-                  style={{ maxWidth: 160 }}
-                >
-                  <option value={1000}>1,000 words</option>
-                  <option value={5000}>5,000 words</option>
-                  <option value={10000}>10,000 words</option>
-                </select>
-                <button className="btn btn-secondary" onClick={handleBuyWords} disabled={buyingWords}>
-                  {buyingWords
-                    ? "Redirecting..."
-                    : `Buy for $${((wordQuantity / 1000) * usage.extraWordPrice).toFixed(2)}`}
-                </button>
+              <label>Buy Extra Words — {wordQuantity.toLocaleString()} words</label>
+              <input
+                type="range"
+                className="slider"
+                min={1000}
+                max={usage.wordLimit}
+                step={1000}
+                value={Math.min(wordQuantity, usage.wordLimit)}
+                onChange={(e) => setWordQuantity(Number(e.target.value))}
+                style={{ width: "100%" }}
+              />
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: "0.72rem",
+                  color: "var(--color-ink-muted)",
+                }}
+              >
+                <span>1,000</span>
+                <span>{usage.wordLimit.toLocaleString()} (your plan's monthly limit)</span>
               </div>
-              <span className="hint">
+              <button className="btn btn-secondary" onClick={handleBuyWords} disabled={buyingWords} style={{ marginTop: 10 }}>
+                {buyingWords
+                  ? "Redirecting..."
+                  : `Buy for $${((wordQuantity / 1000) * usage.extraWordPrice).toFixed(2)}`}
+              </button>
+              <span className="hint" style={{ display: "block", marginTop: 6 }}>
                 ${usage.extraWordPrice.toFixed(2)} / 1,000 words on your plan. Redirects to Stripe Checkout
                 to complete the purchase.
               </span>
