@@ -14,7 +14,9 @@ accountRouter.use(requireAuth);
 accountRouter.get("/me", async (req, res, next) => {
   try {
     const result = await pool.query(
-      "SELECT id, name, email, academic_level, created_at FROM users WHERE id = $1",
+      `SELECT id, name, email, academic_level, created_at,
+              default_citation_style, default_output_format
+       FROM users WHERE id = $1`,
       [req.userId]
     );
     if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
@@ -35,9 +37,45 @@ accountRouter.put("/me", async (req, res, next) => {
     }
     const result = await pool.query(
       `UPDATE users SET name = $1, academic_level = $2
-       WHERE id = $3 RETURNING id, name, email, academic_level, created_at`,
+       WHERE id = $3
+       RETURNING id, name, email, academic_level, created_at,
+                 default_citation_style, default_output_format`,
       [name, academicLevel, req.userId]
     );
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// New-project defaults — kept separate from PUT /me since these are
+// preferences, not profile identity, and belong to a different section of
+// the Account Settings page. Generate.jsx prefills its citation-style/
+// output-format fields from these. citationStyle may be "" (meaning "Let
+// AI determine", the same as the dropdown's default option) which is
+// stored as NULL rather than the literal empty string.
+const ALLOWED_DEFAULT_CITATION_STYLES = new Set(["", "APA", "MLA", "Chicago", "Harvard", "IEEE"]);
+const ALLOWED_DEFAULT_OUTPUT_FORMATS = new Set(["docx", "pdf"]);
+
+accountRouter.put("/preferences", async (req, res, next) => {
+  try {
+    const { defaultCitationStyle, defaultOutputFormat } = req.body;
+    if (!ALLOWED_DEFAULT_CITATION_STYLES.has(defaultCitationStyle)) {
+      return res.status(400).json({ error: "Invalid defaultCitationStyle." });
+    }
+    if (!ALLOWED_DEFAULT_OUTPUT_FORMATS.has(defaultOutputFormat)) {
+      return res.status(400).json({ error: "Invalid defaultOutputFormat." });
+    }
+
+    const result = await pool.query(
+      `UPDATE users
+       SET default_citation_style = NULLIF($1, ''), default_output_format = $2
+       WHERE id = $3
+       RETURNING id, name, email, academic_level, created_at,
+                 default_citation_style, default_output_format`,
+      [defaultCitationStyle, defaultOutputFormat, req.userId]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
     res.json({ user: result.rows[0] });
   } catch (err) {
     next(err);
@@ -360,6 +398,45 @@ accountRouter.post("/style-profile/re-extract", async (req, res, next) => {
       [paragraphToUse, JSON.stringify(extractedAttributes), req.userId]
     );
     res.json({ styleProfile: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// A plain JSON snapshot of everything the account owns — profile, style
+// profile, and every project's metadata + draft text. Returned as a normal
+// JSON response (not a file download with Content-Disposition) since the
+// route requires the Bearer auth header a plain browser navigation can't
+// send; the frontend fetches this and builds the downloadable file itself
+// client-side (see downloadJson in api/client.js).
+accountRouter.get("/export", async (req, res, next) => {
+  try {
+    const userResult = await pool.query(
+      `SELECT id, name, email, academic_level, created_at, plan,
+              default_citation_style, default_output_format
+       FROM users WHERE id = $1`,
+      [req.userId]
+    );
+    if (!userResult.rows[0]) return res.status(404).json({ error: "User not found." });
+
+    const styleProfileResult = await pool.query(
+      "SELECT raw_paragraph, extracted_attributes, updated_at FROM style_profiles WHERE user_id = $1",
+      [req.userId]
+    );
+
+    const jobsResult = await pool.query(
+      `SELECT id, title, subject, task_brief, output_format, status, draft_content,
+              summary, created_at, completed_at
+       FROM generation_jobs WHERE user_id = $1 ORDER BY created_at DESC`,
+      [req.userId]
+    );
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      account: userResult.rows[0],
+      styleProfile: styleProfileResult.rows[0] || null,
+      projects: jobsResult.rows,
+    });
   } catch (err) {
     next(err);
   }

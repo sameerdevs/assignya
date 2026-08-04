@@ -1,25 +1,33 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
-import PlanUsagePanel from "../components/PlanUsagePanel.jsx";
 import SectionHeader from "../components/SectionHeader.jsx";
-import { api } from "../api/client.js";
+import { api, downloadJson } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { UsersIcon, SparkleIcon, DocumentPenIcon, MoonIcon, TrashIcon } from "../components/icons.jsx";
 
-const SENTENCE_LENGTHS = ["short", "medium", "long", "varied"];
-const REGISTERS = ["plain", "moderate", "formal", "technical"];
-const WRITING_TONES = ["formal", "balanced", "conversational"];
-const ARGUMENT_STRUCTURES = ["point-by-point", "narrative", "conclusion-first"];
+// "" is always first — lets a dimension be explicitly left unset so
+// generation falls back to its own default for it (see generate.js's
+// styleDescription, which already treats a missing value this way).
+const SENTENCE_LENGTHS = ["", "short", "medium", "long", "varied"];
+const REGISTERS = ["", "plain", "moderate", "formal", "technical"];
+const WRITING_TONES = ["", "formal", "balanced", "conversational"];
+const ARGUMENT_STRUCTURES = ["", "point-by-point", "narrative", "conclusion-first"];
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
+const CITATION_STYLE_OPTIONS = ["", "APA", "MLA", "Chicago", "Harvard", "IEEE"];
+
+// Stored values stay lowercase/hyphenated (what generate.js expects) —
+// this only affects the label shown in the dropdown.
+function titleCase(value) {
+  if (!value) return "Let AI Determine";
+  return value.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 const SENTENCE_LENGTH_HINT = "How long your sentences typically run, used to pace each draft's prose.";
 const REGISTER_HINT = "How formal or technical your natural word choice is.";
 const TONE_HINT = "How formal or relaxed the overall voice of a draft should feel.";
 const STRUCTURE_HINT = "How arguments are organized: one point at a time, a running narrative, or the conclusion stated up front.";
-const CONNECTOR_HINT = "Transition words you tend to reach for, like \"however\" or \"additionally.\"";
 const FIELD_OF_STUDY_HINT = "Grounds examples and terminology in your subject area.";
 
 export default function Account() {
@@ -27,16 +35,21 @@ export default function Account() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [attrs, setAttrs] = useState(null);
-  const [connectorInput, setConnectorInput] = useState("");
   const [rawParagraph, setRawParagraph] = useState("");
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [saving, setSaving] = useState(false);
   const [reExtracting, setReExtracting] = useState(false);
+  const [usage, setUsage] = useState(null);
+  const [exporting, setExporting] = useState(false);
 
   const [name, setName] = useState("");
   const [academicLevel, setAcademicLevel] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const [defaultCitationStyle, setDefaultCitationStyle] = useState("");
+  const [defaultOutputFormat, setDefaultOutputFormat] = useState("docx");
+  const [savingPreferences, setSavingPreferences] = useState(false);
 
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -53,10 +66,15 @@ export default function Account() {
       const { styleProfile } = await api.getStyleProfile();
       setProfile(styleProfile);
       setAttrs(styleProfile.extracted_attributes || {});
-      setConnectorInput((styleProfile.extracted_attributes?.connector_words || []).join(", "));
       setRawParagraph(styleProfile.raw_paragraph || "");
     } catch (err) {
       setError(err.message);
+    }
+    try {
+      const { usage } = await api.getUsage();
+      setUsage(usage);
+    } catch {
+      // Non-critical — the billing summary card just won't render.
     }
   };
 
@@ -68,10 +86,16 @@ export default function Account() {
     if (user) {
       setName(user.name || "");
       setAcademicLevel(user.academic_level || "");
+      setDefaultCitationStyle(user.default_citation_style || "");
+      setDefaultOutputFormat(user.default_output_format || "docx");
     }
   }, [user]);
 
   const profileDirty = user && (name !== user.name || academicLevel !== (user.academic_level || ""));
+  const preferencesDirty =
+    user &&
+    (defaultCitationStyle !== (user.default_citation_style || "") ||
+      defaultOutputFormat !== (user.default_output_format || "docx"));
 
   const handleSaveProfile = async () => {
     setSavingProfile(true);
@@ -85,6 +109,21 @@ export default function Account() {
       setError(err.message);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleSavePreferences = async () => {
+    setSavingPreferences(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.updatePreferences({ defaultCitationStyle, defaultOutputFormat });
+      await refreshUser();
+      setSuccess("Preferences updated.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingPreferences(false);
     }
   };
 
@@ -107,6 +146,19 @@ export default function Account() {
       setError(err.message);
     } finally {
       setChangingPassword(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const data = await api.exportAccountData();
+      downloadJson(data, "assignya-data-export.json");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -133,12 +185,7 @@ export default function Account() {
     setError(null);
     setSuccess(null);
     try {
-      const connector_words = connectorInput
-        .split(",")
-        .map((w) => w.trim())
-        .filter(Boolean)
-        .slice(0, 6);
-      const { styleProfile } = await api.updateStyleProfile({ ...attrs, connector_words });
+      const { styleProfile } = await api.updateStyleProfile(attrs);
       setProfile(styleProfile);
       setAttrs(styleProfile.extracted_attributes);
       setSuccess("Style profile updated.");
@@ -157,7 +204,6 @@ export default function Account() {
       const { styleProfile } = await api.reExtractStyleProfile(rawParagraph);
       setProfile(styleProfile);
       setAttrs(styleProfile.extracted_attributes);
-      setConnectorInput((styleProfile.extracted_attributes?.connector_words || []).join(", "));
       setSuccess("Re-analyzed your writing sample and updated the style profile above.");
     } catch (err) {
       setError(err.message);
@@ -194,11 +240,10 @@ export default function Account() {
           </div>
         )}
 
-        {/* Section 1 — Account */}
+        {/* Profile */}
         <div className="card card-padded" style={{ marginBottom: 20 }}>
           <SectionHeader
-            icon={<UsersIcon width={22} height={22} />}
-            title="Account"
+            title="Profile"
             description="Your name and academic level shape the tone and depth of every draft."
           />
 
@@ -233,192 +278,85 @@ export default function Account() {
           >
             {savingProfile ? "Saving..." : "Save Profile"}
           </button>
+        </div>
 
-          <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid var(--color-border)" }}>
-            {!showPasswordForm ? (
-              <button className="btn btn-secondary" onClick={() => setShowPasswordForm(true)}>
-                Change Password
-              </button>
-            ) : (
-              <div>
+        {/* Security */}
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
+          <SectionHeader
+            title="Security"
+            description="Manage your password."
+          />
+          {!showPasswordForm ? (
+            <button className="btn btn-secondary" onClick={() => setShowPasswordForm(true)}>
+              Change Password
+            </button>
+          ) : (
+            <div>
+              <div className="field">
+                <label>Current Password</label>
+                <input
+                  className="input"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </div>
+              <div className="two-col">
                 <div className="field">
-                  <label>Current Password</label>
+                  <label>New Password</label>
                   <input
                     className="input"
                     type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                  <span className="hint">At least 8 characters.</span>
+                </div>
+                <div className="field">
+                  <label>Confirm New Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                   />
                 </div>
-                <div className="two-col">
-                  <div className="field">
-                    <label>New Password</label>
-                    <input
-                      className="input"
-                      type="password"
-                      minLength={8}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                    />
-                    <span className="hint">At least 8 characters.</span>
-                  </div>
-                  <div className="field">
-                    <label>Confirm New Password</label>
-                    <input
-                      className="input"
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <div style={{ display: "flex", gap: 10 }}>
-                  <button
-                    className="btn btn-primary"
-                    onClick={handleChangePassword}
-                    disabled={changingPassword || !currentPassword || !newPassword}
-                  >
-                    {changingPassword ? "Updating..." : "Update Password"}
-                  </button>
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      setShowPasswordForm(false);
-                      setCurrentPassword("");
-                      setNewPassword("");
-                      setConfirmPassword("");
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
               </div>
-            )}
-          </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  className="btn btn-primary"
+                  onClick={handleChangePassword}
+                  disabled={changingPassword || !currentPassword || !newPassword}
+                >
+                  {changingPassword ? "Updating..." : "Update Password"}
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setShowPasswordForm(false);
+                    setCurrentPassword("");
+                    setNewPassword("");
+                    setConfirmPassword("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Section — Appearance */}
+        {/* Writing Style — sample first (the source), then the attributes
+            extracted from it, since that's the actual order of dependency. */}
         <div className="card card-padded" style={{ marginBottom: 20 }}>
           <SectionHeader
-            icon={<MoonIcon width={22} height={22} />}
-            title="Appearance"
-            description="Choose how Assignya looks on this device. This is saved to this browser only."
+            title="Writing Style"
+            description="A sample of your writing, and the style profile Assignya extracted from it. Both shape how every draft sounds."
           />
-          <ThemeToggle showLabel />
-        </div>
 
-        {/* Section 2 — Writing style profile */}
-        {attrs && (
-          <div className="card card-padded" style={{ marginBottom: 20 }}>
-            <SectionHeader
-              icon={<SparkleIcon width={22} height={22} />}
-              title="Writing Style Profile"
-              description="These settings tell Assignya how to write drafts that sound like you. They're extracted automatically from your writing sample below, but you can also adjust them manually."
-            />
-
-            <div className="style-attr-row">
-              <label>Sentence Length</label>
-              <select
-                className="select"
-                value={attrs.sentence_length || "varied"}
-                onChange={(e) => setAttrs({ ...attrs, sentence_length: e.target.value })}
-              >
-                {SENTENCE_LENGTHS.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">{SENTENCE_LENGTH_HINT}</span>
-            </div>
-
-            <div className="style-attr-row">
-              <label>Vocabulary Register</label>
-              <select
-                className="select"
-                value={attrs.vocabulary_register || "moderate"}
-                onChange={(e) => setAttrs({ ...attrs, vocabulary_register: e.target.value })}
-              >
-                {REGISTERS.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">{REGISTER_HINT}</span>
-            </div>
-
-            <div className="style-attr-row">
-              <label>Writing Tone</label>
-              <select
-                className="select"
-                value={attrs.writing_tone || "balanced"}
-                onChange={(e) => setAttrs({ ...attrs, writing_tone: e.target.value })}
-              >
-                {WRITING_TONES.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">{TONE_HINT}</span>
-            </div>
-
-            <div className="style-attr-row">
-              <label>Argument Structure</label>
-              <select
-                className="select"
-                value={attrs.argument_structure || "point-by-point"}
-                onChange={(e) => setAttrs({ ...attrs, argument_structure: e.target.value })}
-              >
-                {ARGUMENT_STRUCTURES.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">{STRUCTURE_HINT}</span>
-            </div>
-
-            <div className="style-attr-row">
-              <label>Favored Connector Words (comma-separated, up to 6)</label>
-              <input
-                className="input"
-                value={connectorInput}
-                onChange={(e) => setConnectorInput(e.target.value)}
-              />
-              <span className="hint">{CONNECTOR_HINT}</span>
-            </div>
-
-            <div className="style-attr-row">
-              <label>Field of Study</label>
-              <input
-                className="input"
-                value={attrs.field_of_study || ""}
-                onChange={(e) => setAttrs({ ...attrs, field_of_study: e.target.value })}
-              />
-              <span className="hint">{FIELD_OF_STUDY_HINT}</span>
-            </div>
-
-            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Style Profile"}
-            </button>
-            {profile?.updated_at && (
-              <p style={{ marginTop: 12, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
-                Last updated {new Date(profile.updated_at).toLocaleString()}
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Section 3 — Writing sample */}
-        <div className="card card-padded" style={{ marginBottom: 20 }}>
-          <SectionHeader
-            icon={<DocumentPenIcon width={22} height={22} />}
-            title="Writing Sample"
-            description="The source text your style profile above was extracted from. Rewrite it and re-analyze to update those settings with a fresh extraction."
-          />
           <div className="field">
+            <label>Writing Sample</label>
             <textarea
               className="textarea"
               rows={8}
@@ -449,21 +387,193 @@ export default function Account() {
             className="btn btn-secondary"
             onClick={handleReExtract}
             disabled={reExtracting || !paragraphValid}
+            style={{ marginBottom: 22 }}
           >
             {reExtracting ? "Re-analyzing..." : "Re-Analyze Paragraph"}
           </button>
+
+          {attrs && (
+            <div style={{ paddingTop: 18, borderTop: "1px solid var(--color-border)" }}>
+              <div className="style-attr-row">
+                <label>Sentence Length</label>
+                <select
+                  className="select"
+                  value={attrs.sentence_length || ""}
+                  onChange={(e) => setAttrs({ ...attrs, sentence_length: e.target.value })}
+                >
+                  {SENTENCE_LENGTHS.map((v) => (
+                    <option key={v} value={v}>
+                      {titleCase(v)}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">{SENTENCE_LENGTH_HINT}</span>
+              </div>
+
+              <div className="style-attr-row">
+                <label>Vocabulary Register</label>
+                <select
+                  className="select"
+                  value={attrs.vocabulary_register || ""}
+                  onChange={(e) => setAttrs({ ...attrs, vocabulary_register: e.target.value })}
+                >
+                  {REGISTERS.map((v) => (
+                    <option key={v} value={v}>
+                      {titleCase(v)}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">{REGISTER_HINT}</span>
+              </div>
+
+              <div className="style-attr-row">
+                <label>Writing Tone</label>
+                <select
+                  className="select"
+                  value={attrs.writing_tone || ""}
+                  onChange={(e) => setAttrs({ ...attrs, writing_tone: e.target.value })}
+                >
+                  {WRITING_TONES.map((v) => (
+                    <option key={v} value={v}>
+                      {titleCase(v)}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">{TONE_HINT}</span>
+              </div>
+
+              <div className="style-attr-row">
+                <label>Argument Structure</label>
+                <select
+                  className="select"
+                  value={attrs.argument_structure || ""}
+                  onChange={(e) => setAttrs({ ...attrs, argument_structure: e.target.value })}
+                >
+                  {ARGUMENT_STRUCTURES.map((v) => (
+                    <option key={v} value={v}>
+                      {titleCase(v)}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">{STRUCTURE_HINT}</span>
+              </div>
+
+              <div className="style-attr-row">
+                <label>Field of Study</label>
+                <input
+                  className="input"
+                  value={attrs.field_of_study || ""}
+                  onChange={(e) => setAttrs({ ...attrs, field_of_study: e.target.value })}
+                />
+                <span className="hint">{FIELD_OF_STUDY_HINT}</span>
+              </div>
+
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                {saving ? "Saving..." : "Save Style Profile"}
+              </button>
+              {profile?.updated_at && (
+                <p style={{ marginTop: 12, fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
+                  Last updated {new Date(profile.updated_at).toLocaleString()}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Section 4 — Plan & usage. See /plans for the same panel with a
-            dedicated page around it — this lets it be reached either way. */}
-        <div style={{ marginBottom: 20 }}>
-          <PlanUsagePanel returnTo="/account" />
+        {/* Preferences */}
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
+          <SectionHeader
+            title="Preferences"
+            description="Appearance, and the defaults every new project starts with."
+          />
+          <div style={{ marginBottom: 18 }}>
+            <ThemeToggle showLabel />
+            <span className="hint" style={{ display: "block", marginTop: 6 }}>
+              Saved to this browser only.
+            </span>
+          </div>
+
+          <div className="two-col" style={{ paddingTop: 18, borderTop: "1px solid var(--color-border)" }}>
+            <div className="field">
+              <label>Default Citation Style</label>
+              <select
+                className="select"
+                value={defaultCitationStyle}
+                onChange={(e) => setDefaultCitationStyle(e.target.value)}
+              >
+                {CITATION_STYLE_OPTIONS.map((style) => (
+                  <option key={style} value={style}>
+                    {style || "Let AI Determine"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label>Default Output Format</label>
+              <select
+                className="select"
+                value={defaultOutputFormat}
+                onChange={(e) => setDefaultOutputFormat(e.target.value)}
+              >
+                <option value="docx">Word (.docx)</option>
+                <option value="pdf">PDF</option>
+              </select>
+            </div>
+          </div>
+          <span className="hint" style={{ display: "block", marginBottom: 14 }}>
+            Prefills every new project. You can still change either per project.
+          </span>
+          <button
+            className="btn btn-primary"
+            onClick={handleSavePreferences}
+            disabled={savingPreferences || !preferencesDirty}
+          >
+            {savingPreferences ? "Saving..." : "Save Preferences"}
+          </button>
         </div>
 
-        {/* Section 5 — Danger zone */}
+        {/* Billing summary — the full plan-switching UI lives at /plans;
+            this is just enough to stay discoverable from here. */}
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
+          <SectionHeader
+            title="Billing"
+            description="Manage your plan, usage, and buying extra words from a dedicated page."
+          />
+          <div className="two-col" style={{ marginBottom: 16 }}>
+            <div className="field">
+              <label>Current Plan</label>
+              <p style={{ margin: 0, fontWeight: 600 }}>{usage ? usage.planName : "..."}</p>
+            </div>
+            <div className="field">
+              <label>Words Used This Month</label>
+              <p style={{ margin: 0, fontWeight: 600 }}>
+                {usage
+                  ? `${usage.wordsThisMonth.toLocaleString()} / ${
+                      usage.wordLimit == null ? "N/A" : usage.wordLimit.toLocaleString()
+                    }`
+                  : "..."}
+              </p>
+            </div>
+          </div>
+          <Link to="/plans" className="btn btn-secondary">
+            Manage Plan &amp; Usage
+          </Link>
+        </div>
+
+        {/* Your Data */}
+        <div className="card card-padded" style={{ marginBottom: 20 }}>
+          <SectionHeader
+            title="Your Data"
+            description="Download a copy of your profile, style profile, and every project's text as a single JSON file."
+          />
+          <button className="btn btn-secondary" onClick={handleExportData} disabled={exporting}>
+            {exporting ? "Preparing..." : "Download My Data"}
+          </button>
+        </div>
+
+        {/* Danger Zone */}
         <div className="card card-padded" style={{ borderColor: "var(--color-status-failed-text)" }}>
           <SectionHeader
-            icon={<TrashIcon width={22} height={22} />}
             title="Danger Zone"
             description="Permanently delete your account, style profile, and all projects. This cannot be undone."
           />

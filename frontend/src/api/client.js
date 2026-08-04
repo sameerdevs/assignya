@@ -22,6 +22,22 @@ export function resolveFileUrl(relativeUrl) {
   return `${API_BASE}${relativeUrl}`;
 }
 
+// Saves an in-memory object as a downloaded .json file — used for the
+// "Download My Data" export, which (unlike downloadFile above) has no
+// server-side file to fetch by URL; the JSON itself IS the payload, already
+// in hand from the API response.
+export function downloadJson(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(blobUrl);
+}
+
 // A plain <a download> doesn't actually force a save when the file's origin
 // differs from the page's (true whenever the frontend and backend are on
 // separate domains, e.g. Netlify + Render) — browsers ignore the `download`
@@ -78,7 +94,9 @@ export const api = {
 
   me: () => request("/account/me"),
   updateMe: (payload) => request("/account/me", { method: "PUT", body: payload }),
+  updatePreferences: (payload) => request("/account/preferences", { method: "PUT", body: payload }),
   updatePassword: (payload) => request("/account/password", { method: "PUT", body: payload }),
+  exportAccountData: () => request("/account/export"),
   getUsage: () => request("/account/usage"),
   getPlans: () => request("/account/plans"),
   // Downgrading to Free is the only direct plan change (nothing to pay for)

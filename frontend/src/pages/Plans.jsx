@@ -11,10 +11,10 @@ export default function Plans() {
     <AppLayout>
       <Seo noindex path="/plans" />
       <div className="page">
-        <div className="page-header">
+        <div className="page-header" style={{ marginBottom: 12 }}>
           <div>
             <h1>Subscriptions &amp; Plans</h1>
-            <p>Switch plans, manage billing, or buy extra words — no need to dig through Account Settings.</p>
+            <p>Switch plans, manage billing, or buy extra words.</p>
           </div>
         </div>
         <PlanUsagePanel returnTo="/plans" />

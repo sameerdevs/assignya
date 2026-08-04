@@ -29,7 +29,7 @@ export default function AppLayout({ children }) {
           </NavLink>
           <NavLink to="/plans" className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}>
             <span className="sidebar-dot" />
-            Subscriptions &amp; Plans
+            Usage &amp; Plans
           </NavLink>
         </nav>
 
