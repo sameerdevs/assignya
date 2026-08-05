@@ -14,6 +14,8 @@ exactly these keys:
   "font_size_pt": number,        // e.g. 12. Default to 12 if not stated.
   "line_spacing": "single" | "1.5" | "double", // Default to "double" if not stated
                                   // (near-universal academic default).
+  "paragraph_spacing_pt": number, // Space added after each paragraph, in
+                                  // points. Default to 8 if not stated.
   "margin_inches": number,       // Default to 1 if not stated.
   "citation_style": string,      // e.g. "APA 7th edition", "MLA", "Chicago",
                                   // or the specific institutional standard named.
@@ -44,6 +46,7 @@ const DEFAULTS = {
   font_family: "Times New Roman",
   font_size_pt: 12,
   line_spacing: "double",
+  paragraph_spacing_pt: 8,
   margin_inches: 1,
   citation_style: "APA",
   target_word_count: 1800,
@@ -98,6 +101,7 @@ export async function extractFormattingSpec(guidelinesText, academicLevel, jobId
       line_spacing: ["single", "1.5", "double"].includes(parsed.line_spacing)
         ? parsed.line_spacing
         : DEFAULTS.line_spacing,
+      paragraph_spacing_pt: clamp(parsed.paragraph_spacing_pt, 0, 24, DEFAULTS.paragraph_spacing_pt),
       margin_inches: clamp(parsed.margin_inches, 0.5, 2, DEFAULTS.margin_inches),
       citation_style: typeof parsed.citation_style === "string" && parsed.citation_style.trim()
         ? parsed.citation_style.trim()

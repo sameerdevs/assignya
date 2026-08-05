@@ -29,6 +29,62 @@ function mockStageForPercent(percent) {
   return "finalizing";
 }
 
+function countWords(text) {
+  return text?.trim() ? text.trim().split(/\s+/).length : 0;
+}
+
+// Mirrors DraftGenerationScreen.jsx's DraftPreview — same section-by-section
+// live preview card, but "humanizing" rather than "writing" a fresh section,
+// since the sections here already have their original draft text.
+function HumanizePreview({ job, percent }) {
+  const outlineSections = job?.manual_overrides?.selected_outline?.sections;
+  const sections =
+    Array.isArray(outlineSections) && outlineSections.length > 0
+      ? outlineSections
+      : [{ heading: "Introduction" }, { heading: "Body" }, { heading: "Conclusion" }];
+  const totalWords = countWords(job?.draft_content) || job?.formatting_spec?.target_word_count || 1500;
+
+  const total = sections.length;
+  const completed = Math.min(total, Math.floor((percent / 100) * total));
+  const humanizedWords = Math.round((percent / 100) * totalWords);
+
+  return (
+    <div className="card outline-plan-card draft-preview-card">
+      <h4>Live Draft Preview</h4>
+      <div className="draft-preview-sections">
+        {sections.map((section, idx) => {
+          const state = idx < completed ? "done" : idx === completed ? "writing" : "pending";
+          return (
+            <div key={section.number || idx} className={`draft-preview-section ${state}`}>
+              <div className="draft-preview-heading">{section.heading}</div>
+              {state === "done" && (
+                <>
+                  <span className="draft-preview-line" style={{ width: "92%" }} />
+                  <span className="draft-preview-line" style={{ width: "76%" }} />
+                </>
+              )}
+              {state === "writing" && <span className="draft-preview-writing">Humanizing...</span>}
+              {state === "pending" && <span className="draft-preview-pending">Pending</span>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="draft-preview-stats">
+        <div className="draft-preview-stat">
+          <div className="draft-preview-stat-value">{humanizedWords.toLocaleString()}</div>
+          <div className="draft-preview-stat-label">Words humanized</div>
+        </div>
+        <div className="draft-preview-stat">
+          <div className="draft-preview-stat-value">
+            {completed} / {total}
+          </div>
+          <div className="draft-preview-stat-label">Sections completed</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HumanizeStatus() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -114,36 +170,42 @@ export default function HumanizeStatus() {
   return (
     <AppLayout>
       <Seo noindex path="/humanize" />
-      <div className="page" style={{ maxWidth: 720 }}>
+      <div className="page" style={{ maxWidth: 1080 }}>
         {error && <div className="error-banner">{error}</div>}
-        <div className="card outline-plan-main">
-          <div className="outline-plan-icon">
-            <SparkleIcon />
-          </div>
-          <h2>Humanizing Your Draft</h2>
-          <p className="outline-plan-message">
-            Running your draft through Assignya Humanizer™ to smooth flow and vocabulary before export.
-          </p>
+        <div className="humanize-gen-grid">
+          <div className="card outline-plan-main">
+            <div className="outline-plan-icon">
+              <SparkleIcon />
+            </div>
+            <h2>Humanizing Your Draft</h2>
+            <p className="outline-plan-message">
+              Running your draft through Assignya Humanizer™ to smooth flow and vocabulary before export.
+            </p>
 
-          <div className="progress-bar-track outline-plan-bar-track">
-            <div className="progress-bar-fill" style={{ width: `${percent}%` }} />
+            <div className="progress-bar-track outline-plan-bar-track">
+              <div className="progress-bar-fill" style={{ width: `${percent}%` }} />
+            </div>
+
+            <div className="outline-plan-step-label">
+              Step {stepPosition + 1} of {STEPS.length}: {STEPS[stepPosition].label}
+            </div>
+
+            <div className="draft-gen-steps">
+              {STEPS.map((step, idx) => {
+                const isDone = activeIndex === -1 ? false : idx < activeIndex;
+                const isActive = idx === activeIndex;
+                return (
+                  <div key={step.key} className={`progress-step ${isDone ? "done" : ""} ${isActive ? "active" : ""}`}>
+                    <span className="progress-step-marker">{isDone ? <CheckIcon /> : idx + 1}</span>
+                    <span>{step.label}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="outline-plan-step-label">
-            Step {stepPosition + 1} of {STEPS.length}: {STEPS[stepPosition].label}
-          </div>
-
-          <div className="draft-gen-steps">
-            {STEPS.map((step, idx) => {
-              const isDone = activeIndex === -1 ? false : idx < activeIndex;
-              const isActive = idx === activeIndex;
-              return (
-                <div key={step.key} className={`progress-step ${isDone ? "done" : ""} ${isActive ? "active" : ""}`}>
-                  <span className="progress-step-marker">{isDone ? <CheckIcon /> : idx + 1}</span>
-                  <span>{step.label}</span>
-                </div>
-              );
-            })}
+          <div className="outline-plan-side">
+            <HumanizePreview job={job} percent={percent} />
           </div>
         </div>
       </div>

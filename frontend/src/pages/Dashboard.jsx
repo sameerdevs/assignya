@@ -7,7 +7,7 @@ import UsageRing from "../components/UsageRing.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { timeAgo, briefSnippet, taskSummary } from "../utils/format.js";
-import { DotsIcon } from "../components/icons.jsx";
+import { DotsIcon, GraduationCapFilledIcon } from "../components/icons.jsx";
 
 const POLL_INTERVAL_MS = 5000;
 const ACTIVE_STATUSES = new Set(["queued", "running", "humanizing"]);
@@ -199,7 +199,9 @@ export default function Dashboard() {
 
         {jobs && jobs.length === 0 && (
           <div className="empty-state">
-            <div className="empty-state-icon">✦</div>
+            <div className="empty-state-icon">
+              <GraduationCapFilledIcon width={24} height={24} />
+            </div>
             <h3>Start Your First Draft</h3>
             <p>
               Upload an assignment brief and formatting guidelines, and we'll put together a

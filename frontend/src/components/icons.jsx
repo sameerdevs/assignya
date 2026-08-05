@@ -156,6 +156,24 @@ export function GraduationCapIcon(props) {
   );
 }
 
+// Solid/filled mortarboard variant (flat diamond cap + curved front band +
+// hanging tassel with bead and drop) — used where a bolder, filled glyph
+// reads better than the thin-stroke GraduationCapIcon above.
+export function GraduationCapFilledIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width={28} height={28} {...props}>
+      <path d="M12 3.2 22 8.2 12 13.2 2 8.2Z" fill="currentColor" />
+      <path
+        d="M6 9.6v3.6c0 1.5 2.7 2.7 6 2.7s6-1.2 6-2.7V9.6l-6 3-6-3Z"
+        fill="currentColor"
+      />
+      <path d="M22 8.7v5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="22" cy="14.3" r="1.15" fill="currentColor" />
+      <path d="M20.6 16.4c0-1.1.6-1.9 1.4-1.9s1.4.8 1.4 1.9-.6 2.4-1.4 2.4-1.4-1.3-1.4-2.4Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function GlobeIcon(props) {
   return (
     <svg {...base} {...props}>

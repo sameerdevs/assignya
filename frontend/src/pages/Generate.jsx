@@ -56,7 +56,7 @@ const MAX_CUSTOM_WORDS = 24000;
 
 function lengthOptionsFor() {
   return [
-    { key: "", label: "Let AI determine", wordMin: null, wordMax: null },
+    { key: "", label: "Let Assignya Determine", wordMin: null, wordMax: null },
     ...LENGTH_PAGE_BANDS.map(([min, max]) => ({
       key: `${min}-${max}`,
       label: `${min}-${max} pages`,
@@ -74,10 +74,20 @@ const FONT_FAMILY_OPTIONS = ["", "Times New Roman", "Arial", "Calibri", "Georgia
 const FONT_SIZE_OPTIONS = ["", "10", "11", "12", "13", "14"];
 const HEADING_FONT_SIZE_OPTIONS = ["", "12", "14", "16", "18", "20", "24"];
 const LINE_SPACING_OPTIONS = [
-  { value: "", label: "Let AI determine" },
+  { value: "", label: "Let Assignya Determine" },
   { value: "single", label: "Single" },
   { value: "1.5", label: "1.5 lines" },
   { value: "double", label: "Double" },
+];
+// Space after each paragraph, in points — distinct from Line Spacing above
+// (which controls spacing *within* a paragraph's own lines).
+const PARAGRAPH_SPACING_OPTIONS = [
+  { value: "", label: "Let Assignya Determine" },
+  { value: "0", label: "0pt" },
+  { value: "6", label: "6pt" },
+  { value: "8", label: "8pt" },
+  { value: "10", label: "10pt" },
+  { value: "12", label: "12pt" },
 ];
 const MARGIN_MIN = 0.5;
 const MARGIN_MAX = 2;
@@ -131,7 +141,7 @@ export default function Generate() {
   const [assignmentType, setAssignmentType] = useState("");
   const [assignmentTypeOther, setAssignmentTypeOther] = useState("");
   const [thesisAngle, setThesisAngle] = useState("");
-  // "" (Let AI determine, default) and "search" both allow generation to
+  // "" (Let Assignya Determine, default) and "search" both allow generation to
   // look up additional real sources via web search when the student's own
   // known sources don't cover the requested count (see backend
   // sourceCitations.js) — functionally identical, "search" just states the
@@ -186,6 +196,7 @@ export default function Generate() {
   const [fontSizePt, setFontSizePt] = useState("");
   const [headingFontSizePt, setHeadingFontSizePt] = useState("");
   const [lineSpacing, setLineSpacing] = useState("");
+  const [paragraphSpacingPt, setParagraphSpacingPt] = useState("");
   const [marginInches, setMarginInches] = useState("");
   const [alignment, setAlignment] = useState("left");
   const [pageNumbers, setPageNumbers] = useState(true);
@@ -291,6 +302,7 @@ export default function Generate() {
       fontSizePt: fontSizePt || undefined,
       headingFontSizePt: headingFontSizePt || undefined,
       lineSpacing: lineSpacing || undefined,
+      paragraphSpacingPt: paragraphSpacingPt || undefined,
       marginInches: marginInches || undefined,
       alignment,
       pageNumbers,
@@ -461,7 +473,7 @@ export default function Generate() {
                   <select className="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
                     {SUBJECT_OPTIONS.map((v) => (
                       <option key={v} value={v}>
-                        {v || "Let AI determine"}
+                        {v || "Let Assignya Determine"}
                       </option>
                     ))}
                   </select>
@@ -484,7 +496,7 @@ export default function Generate() {
                   >
                     {ASSIGNMENT_TYPE_OPTIONS.map((v) => (
                       <option key={v} value={v}>
-                        {v || "Let AI determine"}
+                        {v || "Let Assignya Determine"}
                       </option>
                     ))}
                   </select>
@@ -574,7 +586,7 @@ export default function Generate() {
                     value={researchMode}
                     onChange={(e) => setResearchMode(e.target.value)}
                   >
-                    <option value="">Let AI determine</option>
+                    <option value="">Let Assignya Determine</option>
                     <option value="instructions">Use only my instructions</option>
                     <option value="search">Find additional academic sources</option>
                   </select>
@@ -613,7 +625,7 @@ export default function Generate() {
             <>
               <h4 style={{ marginBottom: 4 }}>References & Sources</h4>
               <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
-                Leave everything here on "Let AI determine" if you don't have a citation
+                Leave everything here on "Let Assignya Determine" if you don't have a citation
                 requirement.
               </p>
 
@@ -622,7 +634,7 @@ export default function Generate() {
                 <select className="select" value={citationStyle} onChange={(e) => setCitationStyle(e.target.value)}>
                   {CITATION_STYLE_OPTIONS.map((v) => (
                     <option key={v} value={v}>
-                      {v || "Let AI determine"}
+                      {v || "Let Assignya Determine"}
                     </option>
                   ))}
                 </select>
@@ -654,7 +666,7 @@ export default function Generate() {
                 >
                   {NUMBER_OF_SOURCES_OPTIONS.map((v) => (
                     <option key={v} value={v}>
-                      {v || "Let AI determine"}
+                      {v || "Let Assignya Determine"}
                     </option>
                   ))}
                 </select>
@@ -768,7 +780,7 @@ export default function Generate() {
                 <h4 style={{ marginBottom: 4 }}>Precise Formatting (Recommended)</h4>
                 <p style={{ fontSize: "0.85rem", marginBottom: 16 }}>
                   These override anything the AI would otherwise have to guess from your guidelines
-                  text: set what you know, leave the rest on "Let AI determine."
+                  text: set what you know, leave the rest on "Let Assignya Determine."
                 </p>
 
                 <div className="field">
@@ -839,7 +851,7 @@ export default function Generate() {
                   <select className="select" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
                     {FONT_FAMILY_OPTIONS.map((v) => (
                       <option key={v} value={v}>
-                        {v || "Let AI determine"}
+                        {v || "Let Assignya Determine"}
                       </option>
                     ))}
                   </select>
@@ -851,7 +863,7 @@ export default function Generate() {
                     <select className="select" value={fontSizePt} onChange={(e) => setFontSizePt(e.target.value)}>
                       {FONT_SIZE_OPTIONS.map((v) => (
                         <option key={v} value={v}>
-                          {v ? `${v}pt` : "Let AI determine"}
+                          {v ? `${v}pt` : "Let Assignya Determine"}
                         </option>
                       ))}
                     </select>
@@ -865,7 +877,7 @@ export default function Generate() {
                     >
                       {HEADING_FONT_SIZE_OPTIONS.map((v) => (
                         <option key={v} value={v}>
-                          {v ? `${v}pt` : "Let AI determine"}
+                          {v ? `${v}pt` : "Let Assignya Determine"}
                         </option>
                       ))}
                     </select>
@@ -884,6 +896,22 @@ export default function Generate() {
                 </div>
 
                 <div className="field">
+                  <label>Paragraph Spacing</label>
+                  <select
+                    className="select"
+                    value={paragraphSpacingPt}
+                    onChange={(e) => setParagraphSpacingPt(e.target.value)}
+                  >
+                    {PARAGRAPH_SPACING_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="hint">Space added after each paragraph.</span>
+                </div>
+
+                <div className="field">
                   <label>Margins</label>
                   <div className="tone-slider-wrap">
                     <input
@@ -897,7 +925,7 @@ export default function Generate() {
                     <div className="tone-slider-labels">
                       <span>{MARGIN_MIN.toFixed(2)}"</span>
                       <span style={{ fontWeight: 600, color: "var(--color-primary)" }}>
-                        {marginInches ? `${Number(marginInches).toFixed(2)}"` : `Let AI determine (${MARGIN_DEFAULT}" shown)`}
+                        {marginInches ? `${Number(marginInches).toFixed(2)}"` : `Let Assignya Determine (${MARGIN_DEFAULT}" shown)`}
                       </span>
                       <span>{MARGIN_MAX.toFixed(2)}"</span>
                     </div>
@@ -909,7 +937,7 @@ export default function Generate() {
                       style={{ padding: "2px 8px", fontSize: "0.8rem", marginTop: 6 }}
                       onClick={() => setMarginInches("")}
                     >
-                      Reset to "Let AI determine"
+                      Reset to "Let Assignya Determine"
                     </button>
                   )}
                 </div>

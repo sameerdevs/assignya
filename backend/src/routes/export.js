@@ -24,6 +24,12 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 // during initial draft generation) instead of the student staring at a
 // spinning button. Lands back on "awaiting_review" either way once the
 // worker finishes, so the existing Export card is what they see next.
+// TEMPORARY, single-account exception (owner request) — lets
+// sam290505@gmail.com re-humanize a job that's already been exported
+// ("done"), not just one still awaiting review. Everyone else keeps the
+// normal awaiting_review-only rule. Remove this once no longer needed.
+const SPECIAL_ALLOW_DONE_HUMANIZE_USER_ID = "fd3aeed1-f179-4747-9d81-a3346112b582";
+
 exportRouter.post("/:id/humanize", async (req, res, next) => {
   try {
     const jobResult = await pool.query(
@@ -32,7 +38,8 @@ exportRouter.post("/:id/humanize", async (req, res, next) => {
     );
     const job = jobResult.rows[0];
     if (!job) return res.status(404).json({ error: "Job not found." });
-    if (job.status !== "awaiting_review") {
+    const canHumanizeDone = job.status === "done" && req.userId === SPECIAL_ALLOW_DONE_HUMANIZE_USER_ID;
+    if (job.status !== "awaiting_review" && !canHumanizeDone) {
       return res.status(400).json({
         error: `Job must be in 'awaiting_review' to humanize (currently '${job.status}').`,
       });

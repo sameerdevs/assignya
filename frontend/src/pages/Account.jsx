@@ -20,7 +20,7 @@ const CITATION_STYLE_OPTIONS = ["", "APA", "MLA", "Chicago", "Harvard", "IEEE"];
 // Stored values stay lowercase/hyphenated (what generate.js expects) —
 // this only affects the label shown in the dropdown.
 function titleCase(value) {
-  if (!value) return "Let AI Determine";
+  if (!value) return "Let Assignya Determine";
   return value.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -503,7 +503,7 @@ export default function Account() {
               >
                 {CITATION_STYLE_OPTIONS.map((style) => (
                   <option key={style} value={style}>
-                    {style || "Let AI Determine"}
+                    {style || "Let Assignya Determine"}
                   </option>
                 ))}
               </select>

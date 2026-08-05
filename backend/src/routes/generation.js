@@ -176,6 +176,7 @@ generationRouter.post("/", async (req, res, next) => {
       fontSizePt,
       headingFontSizePt,
       lineSpacing,
+      paragraphSpacingPt,
       marginInches,
       alignment,
       pageNumbers,
@@ -247,6 +248,9 @@ generationRouter.post("/", async (req, res, next) => {
       manualOverrides.heading_font_size_pt = Number(headingFontSizePt);
     }
     if (["single", "1.5", "double"].includes(lineSpacing)) manualOverrides.line_spacing = lineSpacing;
+    if (Number.isFinite(Number(paragraphSpacingPt)) && Number(paragraphSpacingPt) >= 0) {
+      manualOverrides.paragraph_spacing_pt = Number(paragraphSpacingPt);
+    }
     if (Number.isFinite(Number(marginInches)) && Number(marginInches) > 0) {
       manualOverrides.margin_inches = Number(marginInches);
     }

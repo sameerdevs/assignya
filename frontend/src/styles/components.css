@@ -3578,6 +3578,23 @@ input[type="range"] {
   align-items: start;
 }
 
+/* Humanize progress screen — same live-preview side card as the draft
+   generation screen above, but only two columns (no quality checklist,
+   since humanizing has no equivalent step-by-step checks to show). */
+.humanize-gen-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(0, 260px);
+  gap: 24px;
+  align-items: start;
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .humanize-gen-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .draft-quality-card h4,
 .draft-preview-card h4 {
   font-size: 0.72rem;

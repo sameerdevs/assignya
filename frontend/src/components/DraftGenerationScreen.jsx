@@ -66,7 +66,7 @@ const TIP_INTERVAL_MS = 4500;
 function QualityChecklist({ percent }) {
   return (
     <div className="card outline-plan-card draft-quality-card">
-      <h4>AI Quality Checks</h4>
+      <h4>Assignya Quality Checks</h4>
       <ul className="draft-quality-list">
         {QUALITY_CHECKS.map((check) => {
           const status = percent >= check.at ? "done" : percent >= check.at - 15 ? "active" : "pending";

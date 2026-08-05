@@ -123,6 +123,9 @@ function resolvePdfFormatting(spec) {
   const headingFontSizeExplicit = Boolean(spec?.heading_font_size_pt);
   const headingFontSize = spec?.heading_font_size_pt || fontSize + 4;
   const lineGap = Math.round(fontSize * (LINE_GAP_MULTIPLIER[spec?.line_spacing] || LINE_GAP_MULTIPLIER.double));
+  // PDFKit's paragraphGap is already in points, unlike docx's twips-based
+  // spacing.after, so this is used as-is with no unit conversion.
+  const paragraphGap = Math.round(spec?.paragraph_spacing_pt ?? 8);
   const margin = Math.round((spec?.margin_inches || 1) * 72);
   const align = PDFKIT_ALIGN_VALUES.has(spec?.alignment) ? spec.alignment : "left";
   const pageNumbers = spec?.page_numbers !== false;
@@ -133,6 +136,7 @@ function resolvePdfFormatting(spec) {
     headingFontSize,
     headingFontSizeExplicit,
     lineGap,
+    paragraphGap,
     margin,
     align,
     pageNumbers,
@@ -170,7 +174,7 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
     ? formattingSpec.charts_max
     : DEFAULT_MAX_VISUAL_ELEMENTS;
   const blocks = sanitizeVisualBlocks(titledBlocks, maxTables, maxCharts);
-  const { regularFont, boldFont, fontSize, headingFontSize, headingFontSizeExplicit, lineGap, margin, align, pageNumbers } =
+  const { regularFont, boldFont, fontSize, headingFontSize, headingFontSizeExplicit, lineGap, paragraphGap, margin, align, pageNumbers } =
     resolvePdfFormatting(formattingSpec);
 
   const doc = new PDFDocument({ margin, bufferPages: true });
@@ -260,7 +264,7 @@ async function renderPdfDirect({ markdown, outputPath, studentName, documentTitl
       continue;
     }
     const plainText = parseInlineRuns(block.text).map((r) => r.text).join("");
-    doc.text(plainText, { lineGap, paragraphGap: 6, align });
+    doc.text(plainText, { lineGap, paragraphGap, align });
   }
 
   // --- Page numbers (bottom center of every page except the cover) ---

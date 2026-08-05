@@ -61,10 +61,24 @@ function resolveFormatting(spec) {
   const headingSizePt = spec?.heading_font_size_pt || fontSizePt + 4;
   const headingBaseSize = Math.round(headingSizePt * 2); // half-points
   const lineSpacing = LINE_SPACING_VALUES[spec?.line_spacing] || LINE_SPACING_VALUES.double;
+  // docx's spacing.after is in twentieths of a point (twips) — same unit as
+  // spacing.line above — so a point value from the user/extraction needs
+  // the same ×20 conversion.
+  const paragraphSpacingTwips = Math.round((spec?.paragraph_spacing_pt ?? 8) * 20);
   const marginTwips = Math.round((spec?.margin_inches || 1) * 1440);
   const alignment = ALIGNMENT_VALUES[spec?.alignment] || AlignmentType.LEFT;
   const pageNumbers = spec?.page_numbers !== false;
-  return { fontFamily, baseSize, headingBaseSize, headingSizeExplicit, lineSpacing, marginTwips, alignment, pageNumbers };
+  return {
+    fontFamily,
+    baseSize,
+    headingBaseSize,
+    headingSizeExplicit,
+    lineSpacing,
+    paragraphSpacingTwips,
+    marginTwips,
+    alignment,
+    pageNumbers,
+  };
 }
 
 // Word's built-in Heading styles default to a colored, non-bold theme font
@@ -351,8 +365,17 @@ export async function renderDocx({
   documentTitle,
   formattingSpec,
 }) {
-  const { fontFamily, baseSize, headingBaseSize, headingSizeExplicit, lineSpacing, marginTwips, alignment, pageNumbers } =
-    resolveFormatting(formattingSpec);
+  const {
+    fontFamily,
+    baseSize,
+    headingBaseSize,
+    headingSizeExplicit,
+    lineSpacing,
+    paragraphSpacingTwips,
+    marginTwips,
+    alignment,
+    pageNumbers,
+  } = resolveFormatting(formattingSpec);
   const headingOverrides = buildHeadingOverrides(fontFamily, headingBaseSize, headingSizeExplicit, lineSpacing);
 
   const allBlocks = parseMarkdownBlocks(markdown);
@@ -390,7 +413,7 @@ export async function renderDocx({
               bullet: block.ordered ? undefined : { level: 0 },
               numbering: block.ordered ? { reference: "default-numbering", level: 0 } : undefined,
               alignment,
-              spacing: { line: lineSpacing },
+              spacing: { line: lineSpacing, after: paragraphSpacingTwips },
               pageBreakBefore: idx === 0 && itemIdx === 0,
             })
         );
@@ -404,7 +427,7 @@ export async function renderDocx({
       return new Paragraph({
         children: inlineRunsToTextRuns(block.text),
         alignment,
-        spacing: { line: lineSpacing },
+        spacing: { line: lineSpacing, after: paragraphSpacingTwips },
         pageBreakBefore: idx === 0,
       });
     })

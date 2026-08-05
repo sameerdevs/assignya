@@ -6,11 +6,19 @@ import StatusBadge from "../components/StatusBadge.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, downloadFile } from "../api/client.js";
 import { taskSummary } from "../utils/format.js";
+import { useAuth } from "../context/AuthContext.jsx";
+
+// TEMPORARY, single-account exception (owner request) — lets this one
+// account re-humanize a job that's already been exported, from the
+// otherwise read-only "done" view. Remove once no longer needed; backend
+// gate lives in routes/export.js's SPECIAL_ALLOW_DONE_HUMANIZE_USER_ID.
+const SPECIAL_ALLOW_DONE_HUMANIZE_EMAIL = "sam290505@gmail.com";
 
 export default function Review() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
   const devMock = location.state?.devMock;
   const [job, setJob] = useState(null);
   const [draft, setDraft] = useState("");
@@ -236,6 +244,16 @@ export default function Review() {
                 >
                   {exporting ? "Re-exporting..." : "Re-Export"}
                 </button>
+                {user?.email === SPECIAL_ALLOW_DONE_HUMANIZE_EMAIL && !job.humanized && (
+                  <button
+                    className="btn btn-secondary btn-block"
+                    style={{ marginTop: 10 }}
+                    onClick={handleStartHumanize}
+                    disabled={startingHumanize}
+                  >
+                    {startingHumanize ? "Starting..." : "Use Humanizer"}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="card card-padded sidebar-section sidebar-section-export">
