@@ -14,6 +14,12 @@ function getTransporter() {
     port: env.smtpPort,
     secure: env.smtpPort === 465,
     auth: { user: env.smtpUser, pass: env.smtpPass },
+    // Nodemailer's defaults (2 min connection/socket timeout) mean a slow or
+    // unreachable SMTP host hangs the whole request that triggered the send
+    // (e.g. forgot-password) for up to 2 minutes. Fail fast instead.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 10_000,
   });
   return transporter;
 }

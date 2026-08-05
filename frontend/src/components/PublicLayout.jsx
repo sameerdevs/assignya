@@ -104,7 +104,7 @@ export default function PublicLayout({ children }) {
     <div className="public-shell">
       <div className="public-topbar">
         <Link to="/" className="brand" style={{ textDecoration: "none" }}>
-          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" width="478" height="120" />
+          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" width="1578" height="393" />
         </Link>
 
         <div className="public-nav-center">
