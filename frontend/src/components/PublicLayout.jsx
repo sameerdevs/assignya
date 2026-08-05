@@ -104,7 +104,7 @@ export default function PublicLayout({ children }) {
     <div className="public-shell">
       <div className="public-topbar">
         <Link to="/" className="brand" style={{ textDecoration: "none" }}>
-          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" width="478" height="120" />
+          <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" width="1578" height="393" />
         </Link>
 
         <div className="public-nav-center">
@@ -132,7 +132,7 @@ export default function PublicLayout({ children }) {
       <footer className="public-footer">
         <div className="public-footer-inner">
           <div className="public-footer-brand">
-            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" width="417" height="108" />
+            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" width="1578" height="393" />
             <p>Turn deadlines into done.</p>
           </div>
           <div className="public-footer-links">
