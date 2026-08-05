@@ -33,7 +33,9 @@
 
 .sidebar-brand-img {
   height: 42px;
-  width: auto;
+  width: 160px;
+  object-fit: contain;
+  object-position: center;
 }
 
 .sidebar-nav {
