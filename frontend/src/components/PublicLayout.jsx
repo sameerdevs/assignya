@@ -132,7 +132,7 @@ export default function PublicLayout({ children }) {
       <footer className="public-footer">
         <div className="public-footer-inner">
           <div className="public-footer-brand">
-            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" width="1578" height="393" />
+            <img src="/assignya-wordmark-dark.png" alt="Assignya" className="public-footer-logo" width="320" height="74" />
             <p>Turn deadlines into done.</p>
           </div>
           <div className="public-footer-links">
