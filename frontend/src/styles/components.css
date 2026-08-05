@@ -1105,7 +1105,9 @@
 
 .auth-logo-img {
   height: 36px;
-  width: auto;
+  width: 140px;
+  object-fit: contain;
+  object-position: center;
 }
 
 .auth-header {
