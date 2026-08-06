@@ -132,9 +132,8 @@ authRouter.post("/forgot-password", async (req, res, next) => {
 
       const resetUrl = `${env.appUrl}/reset-password?token=${rawToken}&email=${encodeURIComponent(email)}`;
       // Fire-and-forget: the client shouldn't be stuck waiting on the
-      // response while a slow/unreachable SMTP host connects (see
-      // services/email.js's own connection timeout, which bounds how long
-      // this can take, but even a few seconds of that is bad UX to block on).
+      // response while sendMail's Resend API call is in flight — even a
+      // couple seconds of that is bad UX to block the response on.
       sendMail({
         to: email,
         subject: "Reset your Assignya password",

@@ -52,18 +52,13 @@ services:
       # Remove both once the product actually launches.
       - key: PRE_LAUNCH_GATE_PASSWORD
         sync: false
-      # Contact form email — see src/services/email.js. SMTP_USER/SMTP_PASS
-      # unset = sending disabled (messages still save to the DB either way).
-      - key: SMTP_HOST
-        value: smtp.zoho.eu
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_USER
+      # Outbound email (contact form, password reset) via Resend — see
+      # src/services/email.js. RESEND_API_KEY unset = sending disabled
+      # (messages still save to the DB either way).
+      - key: RESEND_API_KEY
         sync: false
-      - key: SMTP_PASS
-        sync: false
-      - key: SMTP_FROM
-        sync: false
+      - key: RESEND_FROM
+        value: "Assignya <noreply@assignya.com>"
       - key: CONTACT_EMAIL_TO
         value: contact@assignya.com
       # Stripe billing — see src/services/stripe.js and src/config/env.js.

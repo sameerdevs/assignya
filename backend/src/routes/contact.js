@@ -35,7 +35,7 @@ export const CONTACT_TOPICS = [
 // Public — no auth. This is the landing page's contact form, reachable
 // before anyone has an account. Messages always land in the DB first (the
 // source of truth even if email is unconfigured or the send fails), then
-// best-effort forwarded to contactEmailTo via SMTP — see services/email.js.
+// best-effort forwarded to contactEmailTo via Resend — see services/email.js.
 contactRouter.post("/", async (req, res, next) => {
   try {
     const { name, email, phone, topic, message } = req.body;
