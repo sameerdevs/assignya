@@ -1,7 +1,7 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
-import { GearIcon, HelpIcon } from "./icons.jsx";
+import { GearIcon, HelpIcon, GlobeIcon } from "./icons.jsx";
 
 export default function AppLayout({ children }) {
   const { user, logout } = useAuth();
@@ -54,6 +54,10 @@ export default function AppLayout({ children }) {
           >
             Sign Out
           </button>
+          <Link to="/" className="sidebar-help-btn">
+            <GlobeIcon width={16} height={16} />
+            <span>Visit Website</span>
+          </Link>
         </div>
       </aside>
 
