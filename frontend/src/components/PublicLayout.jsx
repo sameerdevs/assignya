@@ -108,8 +108,8 @@ export default function PublicLayout({ children }) {
         </Link>
 
         <div className="public-nav-center">
-          <SectionLink id="about" active={activeSection === "about"}>About</SectionLink>
           <SectionLink id="how-it-works" active={activeSection === "how-it-works"}>How It Works</SectionLink>
+          <SectionLink id="about" active={activeSection === "about"}>About</SectionLink>
           <SectionLink id="pricing" active={activeSection === "pricing"}>Pricing</SectionLink>
           <SectionLink id="contact" active={activeSection === "contact"}>Contact</SectionLink>
           <Link to="/faq" className="nav-link">
