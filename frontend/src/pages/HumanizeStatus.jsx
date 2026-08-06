@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
-import { SparkleIcon, CheckIcon } from "../components/icons.jsx";
+import { GraduationCapFilledIcon, CheckIcon } from "../components/icons.jsx";
 import { api } from "../api/client.js";
 
 const POLL_INTERVAL_MS = 3000;
@@ -175,7 +175,7 @@ export default function HumanizeStatus() {
         <div className="humanize-gen-grid">
           <div className="card outline-plan-main">
             <div className="outline-plan-icon">
-              <SparkleIcon />
+              <GraduationCapFilledIcon />
             </div>
             <h2>Humanizing Your Draft</h2>
             <p className="outline-plan-message">
