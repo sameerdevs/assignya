@@ -15,6 +15,7 @@ import {
   EditIcon,
   GlobeIcon,
   GraduationCapIcon,
+  GraduationCapFilledIcon,
   ShieldIcon,
   SparkleIcon,
   StarIcon,
@@ -274,6 +275,76 @@ export default function Landing() {
               Sapling, and Content at Scale. Continuously refined to keep pace with the latest AI
               detection technologies.
             </p>
+          </Reveal>
+
+          <Reveal as="div" delay={100} className="landing-humanizer-preview">
+            <div className="card outline-plan-main">
+              <div className="outline-plan-icon">
+                <GraduationCapFilledIcon width={22} height={22} />
+              </div>
+              <h4>Humanizing Your Draft</h4>
+              <p className="outline-plan-message">
+                Running your draft through Assignya Humanizer&trade; to smooth flow and vocabulary
+                before export.
+              </p>
+              <div className="progress-bar-track outline-plan-bar-track">
+                <div className="progress-bar-fill" style={{ width: "35%" }} />
+              </div>
+              <div className="draft-gen-steps">
+                <div className="progress-step done">
+                  <span className="progress-step-marker">
+                    <CheckIcon />
+                  </span>
+                  <span>Queued</span>
+                </div>
+                <div className="progress-step active">
+                  <span className="progress-step-marker">2</span>
+                  <span>Submitting to Assignya Humanizer&trade;</span>
+                </div>
+                <div className="progress-step">
+                  <span className="progress-step-marker">3</span>
+                  <span>Rewriting your draft, section by section</span>
+                </div>
+                <div className="progress-step">
+                  <span className="progress-step-marker">4</span>
+                  <span>Finalizing your document</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="card outline-plan-card draft-preview-card">
+              <h4>Live Draft Preview</h4>
+              <div className="draft-preview-sections">
+                <div className="draft-preview-section writing">
+                  <div className="draft-preview-heading">
+                    Contextual Background: The Emergence of AI Pair Programming in Industry
+                  </div>
+                  <span className="draft-preview-writing">Humanizing...</span>
+                </div>
+                <div className="draft-preview-section pending">
+                  <div className="draft-preview-heading">
+                    Problem Definition: Aligning Academic Assessment with Professional Reality
+                  </div>
+                  <span className="draft-preview-pending">Pending</span>
+                </div>
+                <div className="draft-preview-section pending">
+                  <div className="draft-preview-heading">
+                    Framework for Responsible Innovation and AI Literacy
+                  </div>
+                  <span className="draft-preview-pending">Pending</span>
+                </div>
+              </div>
+              <div className="draft-preview-stats">
+                <div className="draft-preview-stat">
+                  <div className="draft-preview-stat-value">277</div>
+                  <div className="draft-preview-stat-label">Words humanized</div>
+                </div>
+                <div className="draft-preview-stat">
+                  <div className="draft-preview-stat-value">0 / 6</div>
+                  <div className="draft-preview-stat-label">Sections completed</div>
+                </div>
+              </div>
+            </div>
           </Reveal>
         </div>
       </section>
