@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const SECTION_IDS = ["about", "how-it-works", "pricing", "contact"];
 
@@ -41,6 +42,8 @@ function SectionLink({ id, active, children }) {
 export default function PublicLayout({ children }) {
   const location = useLocation();
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const firstName = user?.name?.split(" ")[0] || "there";
   const [activeSection, setActiveSection] = useState(null);
 
   // The public marketing site is locked to light, regardless of whatever
@@ -118,12 +121,20 @@ export default function PublicLayout({ children }) {
         </div>
 
         <div className="public-nav-actions">
-          <Link to="/login" className="nav-link">
-            Log In
-          </Link>
-          <Link to="/signup" className="btn btn-primary">
-            Sign Up
-          </Link>
+          {user ? (
+            <Link to="/dashboard" className="btn btn-primary">
+              {firstName}
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="nav-link">
+                Log In
+              </Link>
+              <Link to="/signup" className="btn btn-primary">
+                Sign Up
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
