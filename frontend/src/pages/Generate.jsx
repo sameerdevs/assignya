@@ -1039,7 +1039,7 @@ export default function Generate() {
                       </div>
                     )}
                     <span className="hint" style={{ gridColumn: "1 / -1" }}>
-                      Hard limits, set independently — the AI may use fewer than either max if it doesn't find
+                      Hard limits, set independently. The AI may use fewer than either max if it doesn't find
                       that many worth including.
                     </span>
                   </div>

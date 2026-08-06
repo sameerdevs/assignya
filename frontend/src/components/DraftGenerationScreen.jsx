@@ -194,6 +194,11 @@ export default function DraftGenerationScreen({ job, stageKey, percent }) {
             );
           })}
         </div>
+
+        <p className="draft-gen-disclaimer">
+          This can take a few minutes, longer for more complex or lengthy assignments. Feel free to
+          leave this page open in the background.
+        </p>
       </div>
 
       <div className="outline-plan-side">

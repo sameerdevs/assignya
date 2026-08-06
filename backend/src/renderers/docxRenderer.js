@@ -467,7 +467,7 @@ export async function renderDocx({
         },
         footers: pageNumbers
           ? {
-              firstPage: new Footer({ children: [new Paragraph({ children: [] })] }),
+              first: new Footer({ children: [new Paragraph({ children: [] })] }),
               default: new Footer({
                 children: [
                   new Paragraph({

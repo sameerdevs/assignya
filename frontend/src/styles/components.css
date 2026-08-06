@@ -3816,6 +3816,13 @@ input[type="range"] {
   margin-top: 24px;
 }
 
+.draft-gen-disclaimer {
+  margin-top: 20px;
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+  max-width: 360px;
+}
+
 .draft-gen-tip-bar {
   grid-column: 1 / -1;
   display: flex;
