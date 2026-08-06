@@ -141,3 +141,14 @@ select {
 ::selection {
   background: var(--color-primary-soft);
 }
+
+/* The default selection color above is a light lavender tuned for white
+   backgrounds — nearly invisible on the landing page's dark navy sections
+   (--landing-ink), so those get their own higher-contrast override. */
+.landing-section-about ::selection,
+.landing-section-dark ::selection,
+.landing-cta ::selection,
+.public-footer ::selection {
+  background: var(--brand-blue);
+  color: white;
+}
