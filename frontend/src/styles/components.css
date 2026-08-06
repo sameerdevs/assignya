@@ -3069,21 +3069,10 @@ input[type="range"] {
 
 /* ---------- Final CTA ---------- */
 .landing-cta {
-  position: relative;
-  overflow: hidden;
   padding: 96px 32px;
   text-align: center;
   background: var(--landing-ink);
   color: white;
-  isolation: isolate;
-}
-
-.landing-cta::before {
-  content: "";
-  position: absolute;
-  inset: -30%;
-  z-index: -1;
-  background: rgba(61, 63, 247, 0.14);
 }
 
 .landing-cta h2 {
