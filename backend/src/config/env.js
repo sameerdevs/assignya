@@ -61,16 +61,12 @@ export const env = {
   // middleware/preLaunchGate.js. Unset in any environment = gate disabled.
   preLaunchGatePassword: process.env.PRE_LAUNCH_GATE_PASSWORD || null,
 
-  // Outbound email (contact form) via SMTP — see services/email.js. Zoho
-  // Mail already hosts this domain's mail (see DNS), so smtp.zoho.eu /
-  // smtp.zoho.com is the natural default; any SMTP-compatible provider
-  // works by overriding SMTP_HOST. Any of the three being unset disables
-  // sending entirely (best-effort, never blocks the contact form itself).
-  smtpHost: process.env.SMTP_HOST || "smtp.zoho.eu",
-  smtpPort: Number(process.env.SMTP_PORT) || 465,
-  smtpUser: process.env.SMTP_USER || null,
-  smtpPass: process.env.SMTP_PASS || null,
-  smtpFrom: process.env.SMTP_FROM || null,
+  // Outbound email (contact form, password reset) via Resend's HTTP API —
+  // see services/email.js. RESEND_API_KEY unset disables sending entirely
+  // (best-effort, never blocks the calling request). RESEND_FROM must be a
+  // verified sender/domain in the Resend dashboard.
+  resendApiKey: process.env.RESEND_API_KEY || null,
+  resendFrom: process.env.RESEND_FROM || "Assignya <onboarding@resend.dev>",
   contactEmailTo: process.env.CONTACT_EMAIL_TO || "contact@assignya.com",
 
   // External "Assignya Humanizer" API — actually Rephrasy's humanizer API
