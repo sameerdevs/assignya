@@ -216,7 +216,7 @@ export default function Dashboard() {
         {jobs && jobs.length > 0 && (
           <>
             <div className="dash-stats-row">
-              <div className="stat-row" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+              <div className="stat-row stat-row-4">
                 <div className="stat-tile">
                   <div className="stat-tile-value">{stats.total}</div>
                   <div className="stat-tile-label">Total Projects</div>

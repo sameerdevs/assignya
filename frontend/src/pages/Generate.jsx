@@ -107,25 +107,21 @@ const STEPS = [
 ];
 
 function StepIndicator({ step }) {
+  const current = STEPS.find((s) => s.key === step);
   return (
-    <div className="two-col" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: 24 }}>
+    <div className="step-indicator">
       {STEPS.map((s) => (
         <div
           key={s.key}
-          style={{
-            textAlign: "center",
-            padding: "10px 6px",
-            borderRadius: "var(--radius-md)",
-            border: `1px solid ${step === s.key ? "var(--color-primary)" : "var(--color-border)"}`,
-            background: step === s.key ? "var(--color-surface-secondary)" : "transparent",
-            fontWeight: step === s.key ? 600 : 400,
-            color: step >= s.key ? "var(--color-ink)" : "var(--color-ink-muted)",
-            fontSize: "0.85rem",
-          }}
+          className={`step-indicator-item${step === s.key ? " active" : ""}${step > s.key ? " done" : ""}`}
         >
-          {s.key}. {s.label}
+          <span className="step-indicator-num">{s.key}</span>
+          <span className="step-indicator-label">{s.label}</span>
         </div>
       ))}
+      <div className="step-indicator-current">
+        Step {step} of {STEPS.length}: {current?.label}
+      </div>
     </div>
   );
 }
