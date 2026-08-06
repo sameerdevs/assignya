@@ -24,28 +24,30 @@ const CONTACT_FUNCTION_ENDPOINT = "/api/contact";
 
 export const TOPIC_GROUPS = [
   {
-    label: "Account",
+    label: "Account & Billing",
     options: [
       "Can't log in to my account",
-      "Billing or subscription issue",
-      "Help cancelling my subscription",
+      "Billing, subscription, or refund issue",
       "Word balance incorrect",
+      "Data privacy or account deletion request",
+      "Security or suspicious activity",
     ],
   },
   {
     label: "Generation",
     options: [
-      "My project is stuck or not generating",
-      "Generation failed or returned an error",
-      "Draft quality doesn't match my brief",
-      "Citations appear incorrect or unverified",
-      "Outlines don't match what I need",
-      "Writing style doesn't reflect my profile",
+      "Project stuck, failed, or won't generate",
+      "Draft doesn't match my brief, style, or citations",
+      "Outline options don't fit what I need",
     ],
   },
   {
     label: "Export",
-    options: ["Document failed to export", "Formatting incorrect in exported file", "Can't download my file"],
+    options: ["Can't export or download my document", "Formatting incorrect in exported file"],
+  },
+  {
+    label: "Feedback",
+    options: ["Need a feature you don't see", "Request a formatting option we don't yet offer"],
   },
   {
     label: "Other",

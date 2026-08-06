@@ -15,18 +15,17 @@ const DATA_URL_PATTERN = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+
 // flat list here since validation only needs membership, not group labels.
 const CONTACT_TOPICS = [
   "Can't log in to my account",
-  "Billing or subscription issue",
-  "Help cancelling my subscription",
+  "Billing, subscription, or refund issue",
   "Word balance incorrect",
-  "My project is stuck or not generating",
-  "Generation failed or returned an error",
-  "Draft quality doesn't match my brief",
-  "Citations appear incorrect or unverified",
-  "Outlines don't match what I need",
-  "Writing style doesn't reflect my profile",
-  "Document failed to export",
+  "Data privacy or account deletion request",
+  "Security or suspicious activity",
+  "Project stuck, failed, or won't generate",
+  "Draft doesn't match my brief, style, or citations",
+  "Outline options don't fit what I need",
+  "Can't export or download my document",
   "Formatting incorrect in exported file",
-  "Can't download my file",
+  "Need a feature you don't see",
+  "Request a formatting option we don't yet offer",
   "Other: describe below",
 ];
 
