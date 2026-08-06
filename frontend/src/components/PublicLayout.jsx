@@ -41,7 +41,7 @@ function SectionLink({ id, active, children }) {
 export default function PublicLayout({ children }) {
   const location = useLocation();
   const { user } = useAuth();
-  const firstName = user?.name?.split(" ")[0] || "there";
+  const firstName = user?.name?.split(" ")[0] || null;
   const [activeSection, setActiveSection] = useState(null);
 
   // The public marketing site is locked to light — enforced centrally in
@@ -113,7 +113,7 @@ export default function PublicLayout({ children }) {
         <div className="public-nav-actions">
           {user ? (
             <Link to="/dashboard" className="btn btn-primary">
-              {firstName}
+              {firstName ? `${firstName}’s Dashboard` : "Your Dashboard"}
             </Link>
           ) : (
             <>

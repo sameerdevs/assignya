@@ -5,8 +5,8 @@
 // backend feature gates (export.js, review.js, generation.js) can read from
 // one shared source instead of hardcoding tier names in multiple places.
 //
-// Free's word_limit (1000) isn't a real monthly budget — it's a rough
-// "2-page preview" cap. No Stripe/billing integration exists yet, so a plan
+// Free's word_limit (100) isn't a real monthly budget — it's a short
+// preview cap. No Stripe/billing integration exists yet, so a plan
 // switch (see routes/account.js's PUT /account/plan) is self-serve and free
 // of charge; it just updates which of these tiers a user's account points at.
 export const PLANS = {
@@ -15,8 +15,8 @@ export const PLANS = {
     name: "Free",
     price: 0,
     priceLabel: "$0/mo",
-    wordLimit: 1000,
-    wordLimitLabel: "2-page preview",
+    wordLimit: 100,
+    wordLimitLabel: "100 words",
     extraWordPrice: null,
     features: {
       fullExport: false,

@@ -25,7 +25,7 @@ const FAQ = [
   },
   {
     q: "What's the difference between the Free preview and a paid plan?",
-    a: "The Free plan generates the first page of your document only, enough to see the structure, tone, and formatting before committing to anything. Paid plans give you the full document, export to Word or PDF, humanisation, project history, and higher word allowances per month.",
+    a: "The Free plan generates a 100-word preview of your document, enough to see the structure, tone, and formatting before committing to anything. Paid plans give you the full document, export to Word or PDF, humanisation, project history, and higher word allowances per month.",
   },
   {
     q: "What subjects and assignment types does Assignya support?",
@@ -54,6 +54,10 @@ const FAQ = [
   {
     q: "Can I edit the draft after it's generated?",
     a: "Yes, nothing is final until you export it. From the review screen you can edit text directly, ask Assignya to rewrite a specific section with your own instructions, or regenerate the whole draft with an adjusted tone. Nothing gets exported until you're happy with it.",
+  },
+  {
+    q: "How do I use Assignya Humanizer?",
+    a: "After your draft is generated and reviewed, you can choose to export it as it is, or run it through Assignya Humanizer™ first. Assignya Humanizer™ enhances flow, vocabulary, and sentence structure to produce more natural, polished academic writing while preserving your original ideas and writing style. It's designed to perform well across widely used AI detection tools, including Turnitin, GPTZero, Originality.ai, Copyleaks, ZeroGPT, Sapling, and Content at Scale, and is continuously refined to keep pace with the latest detection technologies.",
   },
   {
     q: "Can I upload my own references?",

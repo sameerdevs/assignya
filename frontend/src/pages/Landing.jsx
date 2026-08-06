@@ -404,7 +404,7 @@ export default function Landing() {
                 </div>
                 <div className="landing-pricing-card-words">
                   <span className="landing-pricing-card-words-value">{plan.wordsLabel}</span>
-                  {plan.id !== "free" && <span className="landing-pricing-card-words-label">words/month</span>}
+                  <span className="landing-pricing-card-words-label">{plan.id === "free" ? "words" : "words/month"}</span>
                 </div>
                 <Link
                   to={plan.id === "free" ? "/signup" : `/signup?plan=${plan.id}`}
