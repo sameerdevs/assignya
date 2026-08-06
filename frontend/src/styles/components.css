@@ -1789,7 +1789,7 @@ input[type="range"] {
   max-width: 1180px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: 0.85fr 1.15fr;
   gap: 56px;
   align-items: center;
 }
@@ -1900,7 +1900,7 @@ input[type="range"] {
 
 .hero-demo-gif {
   width: 100%;
-  max-width: 560px;
+  max-width: 720px;
   border-radius: 16px;
   box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
   display: block;
