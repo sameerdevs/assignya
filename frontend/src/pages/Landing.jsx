@@ -136,27 +136,15 @@ export default function Landing() {
           </div>
 
           <div className="hero-mockup-wrap">
-            <div className="hero-mockup" aria-hidden="true">
-              <div className="hero-mockup-header">
-                <span className="hero-mockup-dot" />
-                <span className="hero-mockup-dot" />
-                <span className="hero-mockup-dot" />
-                <span className="hero-mockup-title" />
-              </div>
-              <div className="hero-mockup-line" style={{ width: "92%" }} />
-              <div className="hero-mockup-line" style={{ width: "78%" }} />
-              <div className="hero-mockup-line" style={{ width: "85%" }} />
-              <div className="hero-mockup-line" style={{ width: "60%" }} />
-              <div className="hero-mockup-line" style={{ width: "88%", marginTop: 20 }} />
-              <div className="hero-mockup-line" style={{ width: "70%" }} />
-              <div className="hero-mockup-line" style={{ width: "80%" }} />
-            </div>
-            <span className="hero-mockup-badge hero-mockup-badge-check">
-              <CheckIcon /> Draft Ready
-            </span>
-            <span className="hero-mockup-badge hero-mockup-badge-ai">
-              <SparkleIcon /> Matched to Your Style
-            </span>
+            <video
+              src="/assignya-demo.mp4"
+              className="hero-demo-gif"
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-label="Assignya turning an assignment brief into a formatted first draft"
+            />
           </div>
         </div>
       </section>

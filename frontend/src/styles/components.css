@@ -1898,6 +1898,14 @@ input[type="range"] {
   animation: hero-mockup-float 6s ease-in-out infinite;
 }
 
+.hero-demo-gif {
+  width: 100%;
+  max-width: 560px;
+  border-radius: 16px;
+  box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  display: block;
+}
+
 @keyframes hero-mockup-float {
   0%, 100% { transform: rotate(4deg) translateY(0); }
   50% { transform: rotate(4deg) translateY(-10px); }
