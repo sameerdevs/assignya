@@ -135,10 +135,14 @@ export default function Landing() {
           </div>
 
           <div className="hero-mockup-wrap">
-            <img
-              src="/assignya-demo.gif"
-              alt="Assignya turning an assignment brief into a formatted first draft"
+            <video
+              src="/assignya-demo.mp4"
               className="hero-demo-gif"
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-label="Assignya turning an assignment brief into a formatted first draft"
             />
           </div>
         </div>

@@ -1900,7 +1900,7 @@ input[type="range"] {
 
 .hero-demo-gif {
   width: 100%;
-  max-width: 420px;
+  max-width: 560px;
   border-radius: 16px;
   box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
   display: block;
