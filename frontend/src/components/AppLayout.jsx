@@ -41,10 +41,6 @@ export default function AppLayout({ children }) {
               <GearIcon />
             </Link>
           </div>
-          <Link to="/" className="sidebar-help-btn">
-            <GlobeIcon width={16} height={16} />
-            <span>Visit Website</span>
-          </Link>
           <Link to="/contact" target="_blank" rel="noopener noreferrer" className="sidebar-help-btn">
             <HelpIcon width={16} height={16} />
             <span>Help / Support</span>
@@ -58,6 +54,10 @@ export default function AppLayout({ children }) {
           >
             Sign Out
           </button>
+          <Link to="/" className="sidebar-help-btn">
+            <GlobeIcon width={16} height={16} />
+            <span>Visit Website</span>
+          </Link>
         </div>
       </aside>
 
