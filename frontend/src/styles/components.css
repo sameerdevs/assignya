@@ -1902,8 +1902,12 @@ input[type="range"] {
   width: 100%;
   max-width: 720px;
   border-radius: 16px;
-  box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
   display: block;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#0a0e1f, #0a0e1f) padding-box,
+    linear-gradient(135deg, var(--brand-blue), var(--brand-purple)) border-box;
+  box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6), 0 0 40px -4px rgba(155, 92, 246, 0.35);
 }
 
 @keyframes hero-mockup-float {
