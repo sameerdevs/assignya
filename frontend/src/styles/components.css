@@ -1902,9 +1902,19 @@ input[type="range"] {
   width: 100%;
   max-width: 720px;
   border-radius: 16px;
-  display: block;
   border: 2px solid #b7a2ff;
   box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6), 0 0 40px -4px rgba(183, 162, 255, 0.45);
+  overflow: hidden;
+}
+
+.hero-demo-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Crops out the recorded browser's scrollbar strip along the right edge
+     (and evenly on the other sides, so the crop doesn't look one-sided). */
+  transform: scale(1.06);
 }
 
 @keyframes hero-mockup-float {
