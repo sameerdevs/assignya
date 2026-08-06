@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { MenuIcon, CloseIcon } from "./icons.jsx";
 
 const SECTION_IDS = ["about", "how-it-works", "pricing", "contact"];
 
@@ -11,7 +12,7 @@ const SECTION_IDS = ["about", "how-it-works", "pricing", "contact"];
 // when clicked from privacy/terms/contact/etc. `active` (whichever section
 // is currently in view — see PublicLayout's scroll-spy effect) highlights
 // it the same way the app's own sidebar highlights the current page.
-function SectionLink({ id, active, children }) {
+function SectionLink({ id, active, children, onNavigate }) {
   const location = useLocation();
   const navigate = useNavigate();
   const onLandingPage = location.pathname === "/";
@@ -24,6 +25,7 @@ function SectionLink({ id, active, children }) {
       e.preventDefault();
       navigate(`/#${id}`);
     }
+    onNavigate?.();
   };
 
   return (
@@ -43,6 +45,7 @@ export default function PublicLayout({ children }) {
   const { user } = useAuth();
   const firstName = user?.name?.split(" ")[0] || null;
   const [activeSection, setActiveSection] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // The public marketing site is locked to light — enforced centrally in
   // ThemeContext.jsx (keyed off the route), not here. Doing it here too
@@ -96,7 +99,7 @@ export default function PublicLayout({ children }) {
   return (
     <div className="public-shell">
       <div className="public-topbar">
-        <Link to="/" className="brand" style={{ textDecoration: "none" }}>
+        <Link to="/" className="brand" style={{ textDecoration: "none" }} onClick={() => setMenuOpen(false)}>
           <img src="/assignya-wordmark.png" alt="Assignya" className="brand-wordmark-img" width="1578" height="393" />
         </Link>
 
@@ -121,6 +124,51 @@ export default function PublicLayout({ children }) {
                 Log In
               </Link>
               <Link to="/signup" className="btn btn-primary">
+                Sign Up
+              </Link>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="public-nav-toggle"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+        >
+          {menuOpen ? <CloseIcon /> : <MenuIcon />}
+        </button>
+      </div>
+
+      {menuOpen && <div className="public-nav-overlay" onClick={() => setMenuOpen(false)} />}
+      <div className={`public-nav-panel${menuOpen ? " open" : ""}`}>
+        <SectionLink id="how-it-works" active={activeSection === "how-it-works"} onNavigate={() => setMenuOpen(false)}>
+          How It Works
+        </SectionLink>
+        <SectionLink id="about" active={activeSection === "about"} onNavigate={() => setMenuOpen(false)}>
+          About
+        </SectionLink>
+        <SectionLink id="pricing" active={activeSection === "pricing"} onNavigate={() => setMenuOpen(false)}>
+          Pricing
+        </SectionLink>
+        <SectionLink id="contact" active={activeSection === "contact"} onNavigate={() => setMenuOpen(false)}>
+          Contact
+        </SectionLink>
+        <Link to="/faq" className="nav-link" onClick={() => setMenuOpen(false)}>
+          FAQ
+        </Link>
+        <div className="public-nav-panel-actions">
+          {user ? (
+            <Link to="/dashboard" className="btn btn-primary" onClick={() => setMenuOpen(false)}>
+              {firstName ? `${firstName}’s Dashboard` : "Your Dashboard"}
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="nav-link" onClick={() => setMenuOpen(false)}>
+                Log In
+              </Link>
+              <Link to="/signup" className="btn btn-primary" onClick={() => setMenuOpen(false)}>
                 Sign Up
               </Link>
             </>

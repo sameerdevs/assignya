@@ -350,7 +350,7 @@
   .sidebar-help-btn,
   .sidebar-signout-btn {
     width: 100%;
-    justify-content: flex-start;
+    justify-content: center;
   }
   .sidebar-help-btn span {
     display: inline;
@@ -728,7 +728,8 @@
 @media (max-width: 480px) {
   .stat-row,
   .stat-row-4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
   }
 }
 
@@ -1917,6 +1918,20 @@ input[type="range"] {
   .outline-plan-grid > *:nth-child(3) { order: 3; }
 }
 
+@media (max-width: 640px) {
+  .outline-plan-main {
+    padding: 32px 20px;
+  }
+  .outline-plan-icon {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+  }
+  .outline-plan-main h2 {
+    font-size: 1.25rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .outline-plan-icon,
   .progress-step.active .progress-step-marker,
@@ -1974,6 +1989,14 @@ input[type="range"] {
   align-items: center;
   gap: 4px;
   justify-self: end;
+}
+
+.public-nav-toggle {
+  display: none;
+}
+
+.public-nav-panel {
+  display: none;
 }
 
 .public-nav-center .nav-link,
@@ -2546,6 +2569,37 @@ input[type="range"] {
 @media (max-width: 720px) {
   .landing-humanizer-preview {
     flex-direction: column;
+    padding: 14px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+  /* Higher specificity than the mobile .outline-plan-main padding fix
+     elsewhere (compound selector beats a single class regardless of media
+     query source order), so this mockup needs its own explicit override —
+     otherwise the plain .outline-plan-main mobile padding never wins here. */
+  .landing-humanizer-preview .outline-plan-main,
+  .landing-humanizer-preview .draft-preview-card {
+    padding: 16px;
+  }
+  .landing-humanizer-preview .outline-plan-icon {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 10px;
+  }
+  .landing-humanizer-preview .outline-plan-main h2 {
+    font-size: 1.05rem;
+  }
+  .landing-humanizer-preview .outline-plan-message {
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  .landing-humanizer-preview .draft-gen-steps {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .landing-humanizer-preview .draft-preview-sections {
+    gap: 10px;
+    margin-bottom: 12px;
   }
 }
 
@@ -2901,9 +2955,101 @@ input[type="range"] {
   }
 }
 
+/* Below 560px, four full feature-list cards stacked vertically made for an
+   extremely long scroll. Swapped for a horizontal swipeable carousel
+   instead: one card per screen, native scroll-snap (no JS needed for the
+   swipe itself), with a dot row below driven by the IntersectionObserver
+   in Landing.jsx to show which plan is currently centered. */
 @media (max-width: 560px) {
   .landing-pricing-cards {
-    grid-template-columns: 1fr;
+    display: flex;
+    grid-template-columns: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 16px;
+    padding: 22px 20px 12px;
+    margin: -18px -20px 0;
+    scrollbar-width: none;
+  }
+  .landing-pricing-cards::-webkit-scrollbar {
+    display: none;
+  }
+  .landing-pricing-card {
+    flex: 0 0 86%;
+    scroll-snap-align: center;
+  }
+}
+
+.landing-pricing-dots {
+  display: none;
+}
+
+.landing-pricing-controls {
+  display: none;
+}
+
+.landing-pricing-edge-nav {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .landing-pricing-carousel {
+    position: relative;
+  }
+  .landing-pricing-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 18px;
+  }
+  .landing-pricing-edge-nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(10, 14, 31, 0.55);
+    color: white;
+    cursor: pointer;
+    z-index: 5;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .landing-pricing-edge-nav.prev {
+    left: 2px;
+  }
+  .landing-pricing-edge-nav.next {
+    right: 2px;
+  }
+  .landing-pricing-edge-nav:hover:not(:disabled) {
+    background: var(--brand-blue);
+  }
+  .landing-pricing-edge-nav:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .landing-pricing-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .landing-pricing-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+  .landing-pricing-dot.active {
+    background: var(--brand-blue-soft-tint, white);
+    transform: scale(1.3);
   }
 }
 
@@ -3441,6 +3587,7 @@ input[type="range"] {
   }
   .landing-languages-grid {
     grid-template-columns: 1fr;
+    gap: 32px;
   }
   .landing-flowchart {
     grid-template-columns: 1fr;
@@ -3456,8 +3603,66 @@ input[type="range"] {
     padding: 14px 20px;
     grid-template-columns: auto 1fr auto;
   }
-  .public-nav-center {
+  .public-nav-center,
+  .public-nav-actions {
     display: none;
+  }
+  .public-nav-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: end;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .public-nav-toggle:hover {
+    background: var(--color-surface-secondary);
+  }
+  .public-nav-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 31, 0.45);
+    z-index: 190;
+  }
+  .public-nav-panel {
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100vh;
+    width: 82%;
+    max-width: 300px;
+    z-index: 200;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 76px 20px 20px;
+    background: var(--color-surface);
+    border-left: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+  }
+  .public-nav-panel.open {
+    transform: translateX(0);
+  }
+  .public-nav-panel .nav-link {
+    padding: 12px 14px;
+    font-weight: 700;
+  }
+  .public-nav-panel-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
   }
   .landing-hero {
     padding: 100px 20px 72px;
@@ -4107,4 +4312,12 @@ input[type="range"] {
 
 .draft-gen-tip-fade {
   animation: outline-plan-fade-in 0.4s ease;
+}
+
+@media (max-width: 640px) {
+  .draft-gen-tip-bar {
+    padding: 10px 16px;
+    font-size: 0.8rem;
+    text-align: center;
+  }
 }
