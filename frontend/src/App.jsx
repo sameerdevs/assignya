@@ -27,11 +27,14 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// The landing page (and login/signup) redirect an already-signed-in user
-// straight to their dashboard instead of showing marketing copy they don't
-// need to see again — except #pricing, which a logged-in user can land on
-// deliberately (see PlanUsagePanel's "More info" link) to compare plans in
-// full without leaving the pricing table's own layout/detail behind.
+// Login/signup/forgot-password redirect an already-signed-in user straight
+// to their dashboard instead of showing a form they don't need — except
+// #pricing, which a logged-in user can land on deliberately (see
+// PlanUsagePanel's "More info" link) to compare plans in full without
+// leaving the pricing table's own layout/detail behind. The landing page
+// itself is intentionally NOT gated this way — the sidebar's "Visit
+// Website" link needs a signed-in user to actually be able to stay on "/"
+// instead of bouncing straight back to the dashboard.
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -44,14 +47,7 @@ export default function App() {
   return (
     <SiteLock>
       <Routes>
-        <Route
-          path="/"
-          element={
-            <PublicOnlyRoute>
-              <Landing />
-            </PublicOnlyRoute>
-          }
-        />
+        <Route path="/" element={<Landing />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/faq" element={<Faq />} />
