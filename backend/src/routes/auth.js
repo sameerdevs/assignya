@@ -20,15 +20,18 @@ authRouter.post("/signup", async (req, res, next) => {
   try {
     const { name, email, password, academicLevel, aboutYou, newsletterOptIn } = req.body;
 
-    if (!name || !email || !password || !academicLevel || !aboutYou) {
+    if (!name || !email || !password || !academicLevel) {
       return res.status(400).json({
-        error: "name, email, password, academicLevel, and aboutYou are all required.",
+        error: "name, email, password, and academicLevel are all required.",
       });
     }
-    const charCount = aboutYou.trim().length;
-    if (charCount < 150 || charCount > 2000) {
+    // The writing sample is optional at signup now (see WritingSampleModal.jsx —
+    // it's collected via a post-signup prompt instead, to cut signup friction).
+    // Still enforce the length bounds if the student did provide one directly.
+    const trimmedAboutYou = aboutYou?.trim() || "";
+    if (trimmedAboutYou && (trimmedAboutYou.length < 150 || trimmedAboutYou.length > 2000)) {
       return res.status(400).json({
-        error: `The "about you" paragraph must be 150-2000 characters (got ${charCount}).`,
+        error: `The "about you" paragraph must be 150-2000 characters (got ${trimmedAboutYou.length}).`,
       });
     }
     if (password.length < 8) {
@@ -52,19 +55,24 @@ authRouter.post("/signup", async (req, res, next) => {
     // Best-effort style extraction: signup should not hard-fail if the LLM
     // call errors (e.g. no API key configured in a dev environment). The
     // profile row is still created with an empty attributes object and the
-    // user can trigger re-extraction or edit it manually later.
+    // user can trigger re-extraction or edit it manually later. Skipped
+    // entirely when no writing sample was given at signup — the row still
+    // gets created (empty) so the post-signup prompt's re-extract call has
+    // a row to UPDATE later.
     let extractedAttributes = {};
     let extractionError = null;
-    try {
-      extractedAttributes = await extractStyleAttributes(aboutYou);
-    } catch (err) {
-      extractionError = err.message;
+    if (trimmedAboutYou) {
+      try {
+        extractedAttributes = await extractStyleAttributes(trimmedAboutYou);
+      } catch (err) {
+        extractionError = err.message;
+      }
     }
 
     await pool.query(
       `INSERT INTO style_profiles (user_id, raw_paragraph, extracted_attributes)
        VALUES ($1, $2, $3)`,
-      [user.id, aboutYou, JSON.stringify(extractedAttributes)]
+      [user.id, trimmedAboutYou, JSON.stringify(extractedAttributes)]
     );
 
     const token = issueToken(user.id);

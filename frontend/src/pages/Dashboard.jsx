@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import UsageRing from "../components/UsageRing.jsx";
+import WritingSampleModal from "../components/WritingSampleModal.jsx";
 import { api, resolveFileUrl } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { timeAgo, briefSnippet, taskSummary } from "../utils/format.js";
@@ -49,8 +50,21 @@ export default function Dashboard() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busyJobId, setBusyJobId] = useState(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const pollRef = useRef(null);
   const menuRef = useRef(null);
+  const [showWritingSamplePrompt, setShowWritingSamplePrompt] = useState(
+    Boolean(location.state?.promptWritingSample)
+  );
+
+  // Clear the nav state once consumed so it doesn't re-trigger the modal on
+  // a later back-navigation or refresh landing back on /dashboard.
+  useEffect(() => {
+    if (location.state?.promptWritingSample) {
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const load = async () => {
     try {
@@ -175,6 +189,9 @@ export default function Dashboard() {
   return (
     <AppLayout>
       <Seo noindex path="/dashboard" />
+      {showWritingSamplePrompt && (
+        <WritingSampleModal onDone={() => setShowWritingSamplePrompt(false)} />
+      )}
       <div className="page">
         <div className="dash-greeting">
           <h1>
