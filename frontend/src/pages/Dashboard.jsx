@@ -21,11 +21,31 @@ const FILTERS = [
   { key: "failed", label: "Failed", statuses: new Set(["failed"]) },
 ];
 
-function getGreeting() {
+// Rotates on every fresh load (sign-in, reopening the site, a new day,
+// etc.) rather than being tied to time of day like the greeting label —
+// picked once per mount so it doesn't shuffle mid-session on re-render.
+const GREETING_SUBTEXTS = [
+  "Let’s get one step closer to done.",
+  "Ready when you are. Let’s make some progress.",
+  "A little progress goes a long way.",
+  "Let’s turn your plans into progress.",
+  "Your next win starts here.",
+  "Focus on what matters. We’ll handle the rest.",
+  "Let’s make today count.",
+  "One task at a time. You’ve got this.",
+  "Time to make some progress.",
+  "Let’s get things done, together.",
+];
+
+function randomGreetingSubtext() {
+  return GREETING_SUBTEXTS[Math.floor(Math.random() * GREETING_SUBTEXTS.length)];
+}
+
+function getGreeting(subtext) {
   const hour = new Date().getHours();
-  if (hour < 12) return { label: "Good morning", subtext: "Ready to start your next academic draft?" };
-  if (hour < 18) return { label: "Good afternoon", subtext: "Continue where you left off or start something new." };
-  return { label: "Good evening", subtext: "Wrap up today's work, or get a head start on tomorrow's." };
+  if (hour < 12) return { label: "Good morning", subtext };
+  if (hour < 18) return { label: "Good afternoon", subtext };
+  return { label: "Good evening", subtext };
 }
 
 function jobTitle(job) {
@@ -183,7 +203,8 @@ export default function Dashboard() {
     return jobs.filter((j) => active.statuses.has(j.status));
   }, [jobs, filter]);
 
-  const greeting = getGreeting();
+  const greetingSubtextRef = useRef(randomGreetingSubtext());
+  const greeting = getGreeting(greetingSubtextRef.current);
   const firstName = user?.name?.split(" ")[0] || "there";
 
   return (
