@@ -10,6 +10,43 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[+\d][\d\s()-]{5,29}$/;
 const ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024;
 const DATA_URL_PATTERN = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/;
+// Raster formats only. image/svg+xml would pass the pattern above but is an
+// executable document, not a picture.
+const ALLOWED_ATTACHMENT_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+// Filenames land in a MIME part header and, eventually, on whoever opens the
+// mail's disk. Keep them to a flat, boring basename: no CR/LF (header
+// injection), no quotes (breaking out of the quoted-string), no path
+// separators, no leading dots.
+function sanitizeFilename(raw) {
+  const base = (typeof raw === "string" ? raw : "")
+    .replace(/[\r\n"\\/]/g, "")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^\.+/, "")
+    .trim()
+    .slice(0, 100);
+  return base || "attachment";
+}
+
+// Best-effort throttle. Serverless instances don't share memory, so this
+// only slows an attacker down rather than stopping them — it is NOT
+// equivalent to the Redis-backed limiter the API uses
+// (backend/src/middleware/rateLimit.js). If contact-form abuse becomes real,
+// the durable fix is Vercel's own rate limiting / WAF in front of this
+// route, or moving the form to the backend endpoint.
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const RATE_LIMIT_MAX = 5;
+const recentByIp = new Map();
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const hits = (recentByIp.get(ip) || []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+  hits.push(now);
+  recentByIp.set(ip, hits);
+  // Bound the map so a warm instance can't accumulate unbounded keys.
+  if (recentByIp.size > 5000) recentByIp.clear();
+  return hits.length > RATE_LIMIT_MAX;
+}
 
 // Mirrors the grouped options in src/components/ContactForm.jsx — kept as a
 // flat list here since validation only needs membership, not group labels.
@@ -53,13 +90,23 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed." });
   }
 
+  const ip =
+    (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+    req.socket?.remoteAddress ||
+    "unknown";
+  if (isRateLimited(ip)) {
+    return res.status(429).json({ error: "Too many messages sent. Please try again later." });
+  }
+
   const { name, email, phone, topic, subject, message, attachment } = req.body || {};
-  const trimmedName = (name || "").trim();
-  const trimmedEmail = (email || "").trim();
-  const trimmedPhone = (phone || "").trim();
-  const trimmedTopic = (topic || "").trim();
-  const trimmedSubject = (subject || "").trim();
-  const trimmedMessage = (message || "").trim();
+  // typeof guards rather than `|| ""`: an array or object reaching .trim()
+  // would throw and return an unhandled 500 instead of a clean 400.
+  const trimmedName = typeof name === "string" ? name.trim() : "";
+  const trimmedEmail = typeof email === "string" ? email.trim() : "";
+  const trimmedPhone = typeof phone === "string" ? phone.trim() : "";
+  const trimmedTopic = typeof topic === "string" ? topic.trim() : "";
+  const trimmedSubject = typeof subject === "string" ? subject.trim() : "";
+  const trimmedMessage = typeof message === "string" ? message.trim() : "";
 
   if (!trimmedName || trimmedName.length > NAME_MAX) {
     return res.status(400).json({ error: `Name is required and must be under ${NAME_MAX} characters.` });
@@ -84,18 +131,30 @@ export default async function handler(req, res) {
 
   let attachmentPart = null;
   if (attachment) {
-    const match = DATA_URL_PATTERN.exec(attachment.dataUrl || "");
+    if (typeof attachment !== "object" || Array.isArray(attachment)) {
+      return res.status(400).json({ error: "Attachment must be a valid image." });
+    }
+    const match = DATA_URL_PATTERN.exec(typeof attachment.dataUrl === "string" ? attachment.dataUrl : "");
     if (!match) {
       return res.status(400).json({ error: "Attachment must be a valid image." });
     }
     const [, mimeType, base64Data] = match;
+    // Allowlist rather than any image/* the regex happens to match — that
+    // pattern accepts image/svg+xml, which is a scriptable document, not a
+    // picture.
+    if (!ALLOWED_ATTACHMENT_TYPES.has(mimeType)) {
+      return res.status(400).json({ error: "Attachment must be a PNG, JPEG, GIF, or WebP image." });
+    }
     // Base64 payload size ≈ 3/4 of its string length — reject before ever
     // buffering the full decoded bytes.
     if (base64Data.length * 0.75 > ATTACHMENT_MAX_BYTES) {
       return res.status(400).json({ error: "Attachment must be under 3MB." });
     }
     attachmentPart = {
-      filename: (attachment.name || "attachment").slice(0, 200),
+      // The raw client-supplied name went straight into a MIME part header.
+      // Strip anything that could break out of it (CR/LF, quotes) or be read
+      // as a path when someone saves the file.
+      filename: sanitizeFilename(attachment.name),
       content: base64Data,
       encoding: "base64",
       contentType: mimeType,

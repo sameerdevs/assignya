@@ -4,9 +4,9 @@ import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import UsageRing from "../components/UsageRing.jsx";
-import { api, resolveFileUrl } from "../api/client.js";
+import { api, downloadFile } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { timeAgo, briefSnippet, taskSummary } from "../utils/format.js";
+import { timeAgo, briefSnippet, taskSummary, exportFilename } from "../utils/format.js";
 import { DotsIcon, GraduationCapFilledIcon } from "../components/icons.jsx";
 
 const POLL_INTERVAL_MS = 5000;
@@ -318,14 +318,22 @@ export default function Dashboard() {
                           </button>
                         )}
                         {job.status === "done" && job.output_file_url && (
-                          <a
+                          // A plain <a href> can't carry the Authorization
+                          // header, and the download route now requires it —
+                          // documents are no longer served from a public
+                          // static mount. downloadFile fetches the bytes with
+                          // auth and saves them from a blob URL.
+                          <button
                             className="btn btn-secondary"
-                            href={resolveFileUrl(job.output_file_url)}
-                            onClick={(e) => e.stopPropagation()}
-                            download
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              downloadFile(job.id, exportFilename(job)).catch((err) =>
+                                setError(err.message || "Download failed.")
+                              );
+                            }}
                           >
                             Download
-                          </a>
+                          </button>
                         )}
                       </div>
 

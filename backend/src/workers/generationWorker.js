@@ -5,7 +5,7 @@ import { pool } from "../db/pool.js";
 import { runGenerationPipeline } from "../services/generation/pipeline.js";
 import { extractFormattingSpec } from "../services/formattingSpecExtraction.js";
 import { wordCount } from "../services/generation/generate.js";
-import { getWordUsage } from "../services/wordUsage.js";
+import { commitReservation, releaseReservation } from "../services/usageLedger.js";
 
 // Fallback when a job predates the min/max word-band override (or a caller
 // only ever sent a single target) — spreads a ±15% band around whatever
@@ -19,12 +19,15 @@ function resolveWordBand(overrides, formattingSpec) {
 }
 
 async function processJob(job) {
-  const { jobId, sectionInstruction, previousDraft } = job.data;
+  const { jobId, usageEventId, sectionInstruction, previousDraft } = job.data;
 
   const jobRow = await pool.query("SELECT * FROM generation_jobs WHERE id = $1", [jobId]);
   const genJob = jobRow.rows[0];
   if (!genJob) {
     console.warn(`Job ${jobId} no longer exists, skipping.`);
+    // The project was deleted between enqueue and pickup — nothing was
+    // generated, so drop the reservation held for it.
+    await releaseReservation(usageEventId).catch(() => {});
     return;
   }
 
@@ -145,23 +148,13 @@ async function processJob(job) {
       [jobId]
     );
 
-    // Draws down any purchased extra-words balance for whatever portion of
-    // this draft falls beyond the monthly plan quota. Computed from usage
-    // BEFORE this job's own draft_content is saved below (so it correctly
-    // reflects only prior jobs this month), then only the overage this job
-    // specifically causes is deducted — never more than the balance holds.
-    const usageBeforeThisJob = await getWordUsage(genJob.user_id);
-    if (usageBeforeThisJob && usageBeforeThisJob.wordLimit != null) {
-      const thisJobWords = wordCount(markdown);
-      const remainingInPlan = Math.max(0, usageBeforeThisJob.wordLimit - usageBeforeThisJob.wordsThisMonth);
-      const overage = Math.max(0, thisJobWords - remainingInPlan);
-      if (overage > 0) {
-        await pool.query(
-          "UPDATE users SET extra_words_balance = GREATEST(extra_words_balance - $1, 0) WHERE id = $2",
-          [overage, genJob.user_id]
-        );
-      }
-    }
+    // Settle the reservation taken at request time down to the draft's real
+    // length, drawing down any purchased extra-words balance for the portion
+    // that overran the monthly quota. commitReservation does that inside a
+    // single locked transaction; the previous version recomputed usage here
+    // and wrote the deduction separately, which both raced with concurrent
+    // jobs and silently absorbed any overage the balance couldn't cover.
+    await commitReservation(usageEventId, wordCount(markdown));
 
     // Lands in awaiting_review — never auto-advances to done. The user must
     // land on the Review/Edit screen and take an explicit export action.
@@ -173,6 +166,12 @@ async function processJob(job) {
     );
   } catch (err) {
     console.error(`Generation failed for job ${jobId}:`, err);
+    // No draft was produced, so don't charge for it. Best-effort: if this
+    // release fails the user is over-charged by one reservation, which is
+    // the safe direction to fail compared with handing out free generations.
+    await releaseReservation(usageEventId).catch((releaseErr) =>
+      console.warn(`[job ${jobId}] failed to release usage reservation: ${releaseErr.message}`)
+    );
     await pool.query(
       `UPDATE generation_jobs SET status = 'failed', error_message = $1 WHERE id = $2`,
       [err.message, jobId]

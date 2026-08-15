@@ -1,3 +1,11 @@
+// Shared by the Review page's export buttons and the Dashboard's download
+// button, which both save the file through an authenticated fetch now that
+// documents are no longer served from a public static path.
+export function exportFilename(job, format = null) {
+  const resolved = format || job.output_format || "docx";
+  return `${(job.title || "draft").replace(/[^\w-]+/g, "_")}.${resolved}`;
+}
+
 export function timeAgo(dateString) {
   if (!dateString) return "";
   const diffMs = Date.now() - new Date(dateString).getTime();

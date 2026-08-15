@@ -5,14 +5,15 @@ import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, downloadFile } from "../api/client.js";
-import { taskSummary } from "../utils/format.js";
+import { taskSummary, exportFilename } from "../utils/format.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
-// TEMPORARY, single-account exception (owner request) — lets this one
-// account re-humanize a job that's already been exported, from the
-// otherwise read-only "done" view. Remove once no longer needed; backend
-// gate lives in routes/export.js's SPECIAL_ALLOW_DONE_HUMANIZE_USER_ID.
-const SPECIAL_ALLOW_DONE_HUMANIZE_EMAIL = "sam290505@gmail.com";
+// The per-account exception that allows re-humanizing an already-exported
+// job now comes from the server as user.allow_rehumanize_done. It used to be
+// a hardcoded email address compared client-side — which put a real user's
+// personal email into the public JS bundle, and gated the button on a value
+// the client controls. The backend check in routes/export.js is the one
+// that actually enforces it; this only decides whether to draw the button.
 
 export default function Review() {
   const { id } = useParams();
@@ -94,8 +95,6 @@ export default function Review() {
     }
   };
 
-  const exportFilename = (exportedJob, format) =>
-    `${(exportedJob.title || "draft").replace(/[^\w-]+/g, "_")}.${format}`;
 
   // "Export as is" — a single request, no humanizer involved. Saves the
   // file straight to disk via a blob download instead of a plain <a href>,
@@ -118,7 +117,7 @@ export default function Review() {
       await saveDraft();
       const { job: exportedJob } = await api.exportJob(id, { humanize: false, format: resolvedFormat });
       if (exportedJob.output_file_url) {
-        await downloadFile(exportedJob.output_file_url, exportFilename(exportedJob, resolvedFormat));
+        await downloadFile(exportedJob.id, exportFilename(exportedJob, resolvedFormat));
       }
     } catch (err) {
       setError(err.message);
@@ -220,7 +219,7 @@ export default function Review() {
                 {job.output_file_url && (
                   <button
                     className="btn btn-primary btn-block"
-                    onClick={() => downloadFile(job.output_file_url, exportFilename(job, job.output_format))}
+                    onClick={() => downloadFile(job.id, exportFilename(job, job.output_format))}
                   >
                     Download {job.output_format.toUpperCase()}
                   </button>
@@ -244,7 +243,7 @@ export default function Review() {
                 >
                   {exporting ? "Re-exporting..." : "Re-Export"}
                 </button>
-                {user?.email === SPECIAL_ALLOW_DONE_HUMANIZE_EMAIL && !job.humanized && (
+                {user?.allow_rehumanize_done && !job.humanized && (
                   <button
                     className="btn btn-secondary btn-block"
                     style={{ marginTop: 10 }}

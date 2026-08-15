@@ -8,6 +8,9 @@ import { renderPdfToFile } from "../renderers/pdfRenderer.js";
 import { buildDisclosureMetadata } from "../services/disclosureMetadata.js";
 import { humanizeQueue } from "../services/queue.js";
 import { getUserPlan, planUpgradeError } from "../services/planGate.js";
+import { getWordUsage, hasWordsRemaining } from "../services/wordUsage.js";
+import { humanizeLimiter, exportLimiter } from "../middleware/rateLimit.js";
+import { requireUuidParam } from "../utils/validation.js";
 import { env } from "../config/env.js";
 
 export const exportRouter = Router();
@@ -15,6 +18,57 @@ exportRouter.use(requireAuth);
 
 const OUTPUT_DIR = path.resolve("output");
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+
+const CONTENT_TYPES = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pdf: "application/pdf",
+};
+
+// Authenticated, ownership-checked document download.
+//
+// Replaces `app.use("/files", express.static(...))` in server.js, which
+// served every rendered document to anyone who asked, with no auth check of
+// any kind — the job UUID in the URL was the only thing standing between a
+// stranger and a student's finished assignment. UUIDs aren't a permission
+// model: they leak through browser history, shared links, and Referer
+// headers, and they never expire.
+exportRouter.get("/:id/download", requireUuidParam("id"), async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT id, title, output_format, output_file_url FROM generation_jobs WHERE id = $1 AND user_id = $2",
+      [req.params.id, req.userId]
+    );
+    const job = result.rows[0];
+    if (!job || !job.output_file_url) {
+      return res.status(404).json({ error: "File not found." });
+    }
+
+    const format = job.output_format === "pdf" ? "pdf" : "docx";
+    // Built from the job's own id, never from user input, so there is no
+    // path-traversal surface here regardless of what the client sends.
+    const filePath = path.join(OUTPUT_DIR, `${job.id}.${format}`);
+    if (!fs.existsSync(filePath)) {
+      // The host's disk is ephemeral (see render.yaml notes) — a redeploy
+      // wipes output/. Say so plainly instead of 500-ing.
+      return res.status(410).json({
+        error: "This file is no longer available on the server. Re-export the project to generate it again.",
+      });
+    }
+
+    const safeTitle = (job.title || "assignya-draft")
+      .replace(/[^a-zA-Z0-9 _-]/g, "")
+      .trim()
+      .slice(0, 80) || "assignya-draft";
+
+    res.setHeader("Content-Type", CONTENT_TYPES[format]);
+    res.setHeader("Content-Disposition", `attachment; filename="${safeTitle}.${format}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Kicks off the external Assignya Humanizer API pass as a background job
 // (see workers/humanizeWorker.js) rather than blocking this request on it —
@@ -24,13 +78,11 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 // during initial draft generation) instead of the student staring at a
 // spinning button. Lands back on "awaiting_review" either way once the
 // worker finishes, so the existing Export card is what they see next.
-// TEMPORARY, single-account exception (owner request) — lets
-// sam290505@gmail.com re-humanize a job that's already been exported
-// ("done"), not just one still awaiting review. Everyone else keeps the
-// normal awaiting_review-only rule. Remove this once no longer needed.
-const SPECIAL_ALLOW_DONE_HUMANIZE_USER_ID = "fd3aeed1-f179-4747-9d81-a3346112b582";
-
-exportRouter.post("/:id/humanize", async (req, res, next) => {
+// The per-account exception that lets a job already exported ("done") be
+// re-humanized now lives on users.allow_rehumanize_done, not in a hardcoded
+// UUID constant here (which also carried a real user's email address in a
+// source comment — see db/migrations/025_session_revocation_and_flags.sql).
+exportRouter.post("/:id/humanize", requireUuidParam("id"), humanizeLimiter, async (req, res, next) => {
   try {
     const jobResult = await pool.query(
       "SELECT * FROM generation_jobs WHERE id = $1 AND user_id = $2",
@@ -38,7 +90,11 @@ exportRouter.post("/:id/humanize", async (req, res, next) => {
     );
     const job = jobResult.rows[0];
     if (!job) return res.status(404).json({ error: "Job not found." });
-    const canHumanizeDone = job.status === "done" && req.userId === SPECIAL_ALLOW_DONE_HUMANIZE_USER_ID;
+
+    const flagResult = await pool.query("SELECT allow_rehumanize_done FROM users WHERE id = $1", [
+      req.userId,
+    ]);
+    const canHumanizeDone = job.status === "done" && flagResult.rows[0]?.allow_rehumanize_done === true;
     if (job.status !== "awaiting_review" && !canHumanizeDone) {
       return res.status(400).json({
         error: `Job must be in 'awaiting_review' to humanize (currently '${job.status}').`,
@@ -51,6 +107,17 @@ exportRouter.post("/:id/humanize", async (req, res, next) => {
     const plan = await getUserPlan(req.userId);
     if (!plan.features.humanizer) {
       return res.status(402).json(planUpgradeError("Assignya Humanizer™"));
+    }
+
+    // A humanize pass costs one paid third-party request per section, so an
+    // account with no words left shouldn't be able to keep triggering them.
+    // The worker records the actual cost once the pass completes.
+    const usage = await getWordUsage(req.userId);
+    if (!hasWordsRemaining(usage)) {
+      return res.status(402).json({
+        error: "You've used all the words in your current plan for this month.",
+        usage,
+      });
     }
 
     const updated = await pool.query(
@@ -71,7 +138,7 @@ exportRouter.post("/:id/humanize", async (req, res, next) => {
 // The ONLY endpoint that can move a job to `done`. This is the explicit,
 // separate action the user takes from the Review/Edit screen — there is no
 // path here from job creation directly to a file.
-exportRouter.post("/:id", async (req, res, next) => {
+exportRouter.post("/:id", requireUuidParam("id"), exportLimiter, async (req, res, next) => {
   try {
     const jobResult = await pool.query(
       "SELECT * FROM generation_jobs WHERE id = $1 AND user_id = $2",
@@ -140,7 +207,10 @@ exportRouter.post("/:id", async (req, res, next) => {
       });
     }
 
-    const fileUrl = `/files/${filename}`;
+    // Points at the authenticated download route rather than the old public
+    // /files static mount. Still doubles as the "this job has a rendered
+    // file" flag the dashboard and review page check for.
+    const fileUrl = `/api/export/${job.id}/download`;
     const updated = await pool.query(
       `UPDATE generation_jobs
        SET status = 'done',

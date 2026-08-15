@@ -8,6 +8,12 @@ services:
     startCommand: npm run start
     healthCheckPath: /health
     envVars:
+      # Explicit rather than relying on Render's default: src/config/env.js
+      # refuses to boot without JWT_SECRET / DATABASE_URL / FRONTEND_URL when
+      # this is "production", and that fail-closed behaviour is the whole
+      # point — it must not be conditional on an implicit default.
+      - key: NODE_ENV
+        value: production
       - key: PORT
         value: 4100
       - key: JWT_SECRET

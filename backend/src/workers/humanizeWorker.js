@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 import { connection, HUMANIZE_QUEUE_NAME } from "../services/queue.js";
 import { pool } from "../db/pool.js";
 import { humanizeMarkdownDraft } from "../services/humanizerApi.js";
+import { recordUsage } from "../services/usageLedger.js";
+import { wordCount } from "../services/generation/generate.js";
 
 // Mirrors generationWorker.js's shape: a job row moves into a transient
 // status ("humanizing" here, "running" there) while progress_stage/
@@ -42,6 +44,19 @@ async function processJob(job) {
     });
 
     await onProgress("finalizing", 95);
+
+    // A humanize pass is one paid third-party request per section over the
+    // whole document, and was previously charged nothing at all — only the
+    // final draft's length counted toward usage, and this rewrites in place
+    // without changing it much. Charged after the fact rather than reserved
+    // up front because the route already refused the request if the account
+    // was out of words, and a partial pass still cost real money.
+    await recordUsage({
+      userId: genJob.user_id,
+      jobId,
+      action: "humanize",
+      words: wordCount(humanized || ""),
+    }).catch((err) => console.warn(`[job ${jobId}] failed to record humanize usage: ${err.message}`));
 
     await pool.query(
       `UPDATE generation_jobs

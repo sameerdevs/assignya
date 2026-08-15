@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { pool } from "../db/pool.js";
+import { newsletterLimiter } from "../middleware/rateLimit.js";
 
 export const newsletterRouter = Router();
 
@@ -9,9 +10,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Public — no auth. Landing-page footer signup, for visitors who haven't
 // (and may never) create an account. Explicit opt-in action (typing an
 // email and clicking Subscribe), never pre-filled or pre-checked anywhere.
-newsletterRouter.post("/subscribe", async (req, res, next) => {
+newsletterRouter.post("/subscribe", newsletterLimiter, async (req, res, next) => {
   try {
-    const email = (req.body.email || "").trim().toLowerCase();
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
     if (!EMAIL_PATTERN.test(email) || email.length > EMAIL_MAX) {
       return res.status(400).json({ error: "A valid email address is required." });
     }

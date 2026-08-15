@@ -6,8 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // "/files" is gone: documents are served from the authenticated
+      // /api/export/:id/download route now, not a public static mount.
       "/api": "http://localhost:4100",
-      "/files": "http://localhost:4100",
     },
   },
 });
