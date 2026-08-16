@@ -34,11 +34,14 @@ export const PLANS = {
   starter: {
     id: "starter",
     name: "Starter",
-    price: 20,
-    priceLabel: "$20/mo",
+    // TEST PRICING — original: price 20, "$20/mo", extraWordPrice 1.0.
+    // See PRICING_TEST_MODE.md to revert. 0.5 is Stripe's minimum charge
+    // ($0.50 USD); anything lower is rejected outright.
+    price: 0.5,
+    priceLabel: "$0.50/mo",
     wordLimit: 20000,
     wordLimitLabel: "20,000",
-    extraWordPrice: 1.0,
+    extraWordPrice: 0.5,
     features: {
       fullExport: true,
       citations: true,
@@ -55,11 +58,13 @@ export const PLANS = {
   pro: {
     id: "pro",
     name: "Pro",
-    price: 35,
-    priceLabel: "$35/mo",
+    // TEST PRICING — original: price 35, "$35/mo", extraWordPrice 0.9.
+    // See PRICING_TEST_MODE.md to revert.
+    price: 0.5,
+    priceLabel: "$0.50/mo",
     wordLimit: 50000,
     wordLimitLabel: "50,000",
-    extraWordPrice: 0.9,
+    extraWordPrice: 0.5,
     features: {
       fullExport: true,
       citations: true,
@@ -76,8 +81,10 @@ export const PLANS = {
   max: {
     id: "max",
     name: "Max",
-    price: 80,
-    priceLabel: "$80/mo",
+    // TEST PRICING — original: price 80, "$80/mo". extraWordPrice was
+    // already 0.5 and is unchanged. See PRICING_TEST_MODE.md to revert.
+    price: 0.5,
+    priceLabel: "$0.50/mo",
     wordLimit: 200000,
     wordLimitLabel: "200,000",
     extraWordPrice: 0.5,
