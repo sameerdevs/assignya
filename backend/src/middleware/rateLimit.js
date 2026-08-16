@@ -82,41 +82,70 @@ export function rateLimit({ bucket, limit, windowMs, key, message = DEFAULT_MESS
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
-// Credential endpoints — per IP, since there's no authenticated user yet.
+// Credential endpoints — keyed per IP, since there's no authenticated user
+// yet. The numbers have to account for who actually uses this product:
+// students, who overwhelmingly share an IP. A university campus NATs
+// hundreds of people behind one address, and mobile carriers do the same
+// via CGNAT. A cap tuned for "one attacker on one connection" silently locks
+// out a whole lecture hall, and the sixth person that hour just sees an
+// error they can do nothing about.
+//
+// So these are set high enough that a busy shared network never notices
+// them, and are aimed only at scripted floods. The real protection against
+// mass free-account abuse is not here anyway — it's the word quota, which
+// caps a free account at 100 words, making farmed accounts nearly worthless.
+
 export const loginLimiter = rateLimit({
   bucket: "login",
-  limit: 10,
+  limit: 60,
   windowMs: 15 * MINUTE,
-  message: "Too many sign-in attempts. Please wait 15 minutes and try again.",
+  message: "Too many sign-in attempts from this network. Please wait a few minutes and try again.",
 });
 
 export const signupLimiter = rateLimit({
   bucket: "signup",
-  limit: 5,
+  limit: 30,
   windowMs: HOUR,
-  message: "Too many accounts created from this network. Please try again later.",
+  message: "Too many accounts created from this network in the last hour. Please try again later.",
 });
 
-// Password reset sends real email through Resend. Unthrottled, this is both
-// a bill and a way to get your sending domain flagged for spam.
+// Password reset sends real email through Resend, so it's both a bill and a
+// way to get your sending domain flagged for spam. Capped per IP generously,
+// and separately per email address below so one person's inbox can't be
+// flooded even from many IPs.
 export const passwordResetLimiter = rateLimit({
-  bucket: "pwreset",
+  bucket: "pwreset-ip",
+  limit: 20,
+  windowMs: HOUR,
+  message: "Too many password reset requests. Please try again later.",
+});
+
+// Per-recipient cap. Keyed on the email in the request body rather than the
+// caller's IP, because inbox flooding is the abuse worth stopping here and
+// rotating IPs would defeat a purely per-IP limit. Worst case for a genuine
+// user is waiting an hour after five attempts, which is recoverable; the
+// endpoint returns the same response either way so this leaks nothing about
+// whether an account exists.
+export const passwordResetEmailLimiter = rateLimit({
+  bucket: "pwreset-email",
   limit: 5,
   windowMs: HOUR,
-  message: "Too many password reset requests. Please try again in an hour.",
+  key: (req) =>
+    typeof req.body?.email === "string" ? `e:${req.body.email.trim().toLowerCase()}` : "e:unknown",
+  message: "Too many password reset requests for that email. Please try again later.",
 });
 
 // Public, unauthenticated, writes to the DB and sends mail.
 export const contactLimiter = rateLimit({
   bucket: "contact",
-  limit: 5,
+  limit: 20,
   windowMs: HOUR,
-  message: "Too many messages sent. Please try again in an hour.",
+  message: "Too many messages sent from this network. Please try again later.",
 });
 
 export const newsletterLimiter = rateLimit({
   bucket: "newsletter",
-  limit: 10,
+  limit: 30,
   windowMs: HOUR,
 });
 
@@ -190,6 +219,63 @@ export const exportLimiter = rateLimit({
   limit: 30,
   windowMs: HOUR,
 });
+
+// ---------------------------------------------------------------------------
+// Failed-login lockout.
+//
+// Distinct from every limiter above, and solving a different problem. Those
+// count *requests from a source*, whether or not the password was right — so
+// somebody patiently guessing one account's password from one address stays
+// under them indefinitely. This counts *wrong passwords against one account*,
+// which is the thing that actually protects the account.
+//
+// Keyed on the submitted email, and applied whether or not that email has an
+// account, so it leaks nothing about who is registered. It's a cooldown, not
+// a permanent lock: the counter expires on its own, and a correct password
+// clears it immediately. That matters because an attacker can otherwise lock
+// a real user out of their own account by deliberately failing — a hard lock
+// would turn this control into a denial-of-service tool.
+// ---------------------------------------------------------------------------
+
+const FAILED_LOGIN_LIMIT = 8;
+const FAILED_LOGIN_WINDOW_MS = 15 * MINUTE;
+
+function failureKey(email) {
+  return `authfail:${String(email).trim().toLowerCase()}`;
+}
+
+/** Number of seconds left on the cooldown, or 0 if the account isn't locked. */
+export async function loginLockoutSeconds(email) {
+  try {
+    const count = Number(await connection.get(failureKey(email))) || 0;
+    if (count < FAILED_LOGIN_LIMIT) return 0;
+    const ttlMs = await connection.pttl(failureKey(email));
+    return ttlMs > 0 ? Math.ceil(ttlMs / 1000) : 0;
+  } catch (err) {
+    // Same fail-open reasoning as the limiters above: a Redis outage must
+    // not lock every user out of their account.
+    console.error("[loginLockout] Redis error, allowing attempt:", err.message);
+    return 0;
+  }
+}
+
+export async function recordLoginFailure(email) {
+  try {
+    const key = failureKey(email);
+    const count = await connection.incr(key);
+    if (count === 1) await connection.pexpire(key, FAILED_LOGIN_WINDOW_MS);
+  } catch (err) {
+    console.error("[loginLockout] failed to record failure:", err.message);
+  }
+}
+
+export async function clearLoginFailures(email) {
+  try {
+    await connection.del(failureKey(email));
+  } catch {
+    // Non-fatal: a stale counter expires on its own within the window.
+  }
+}
 
 // Catch-all backstop across the whole authenticated API, so an endpoint
 // nobody thought to limit individually still can't be hammered.
