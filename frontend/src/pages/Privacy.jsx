@@ -1,12 +1,11 @@
 import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 
-// Placeholders in [BRACKETS] mark spots that need your actual legal entity
-// details before this goes live — see the chat for the full list. This is
-// a structurally complete starting draft informed by GDPR Art. 6/12-22 and
-// EU AI Act Article 50 disclosure requirements, not a substitute for a
-// lawyer's review before publishing, especially given payment processing
-// and an international (EU/Gulf) user base.
+// Informed by GDPR Art. 6/12-22 and EU AI Act Article 50 disclosure
+// requirements, not a substitute for a lawyer's review before publishing,
+// especially given payment processing and an international (EU/Gulf) user
+// base. A registered address and governing jurisdiction can be added to
+// section 11 once the legal entity is finalized.
 export default function Privacy() {
   return (
     <>
@@ -16,16 +15,15 @@ export default function Privacy() {
         <div className="page-header">
           <div>
             <h1>Privacy Policy</h1>
-            <p>Last updated: [DATE]</p>
+            <p>Last updated: August 6, 2026</p>
           </div>
         </div>
 
         <div className="card card-padded legal-body">
           <p>
-            This Privacy Policy explains how [COMPANY LEGAL NAME] ("Assignya", "we", "us")
-            collects, uses, and protects your personal data when you use our website and drafting
-            service (the "Service"). We are the data controller for the personal data described
-            below.
+            This Privacy Policy explains how Assignya ("we", "us") collects, uses, and protects
+            your personal data when you use our website and drafting service (the "Service"). We
+            are the data controller for the personal data described below.
           </p>
 
           <h2>1. Information we collect</h2>
@@ -55,17 +53,12 @@ export default function Privacy() {
             train their models beyond what their own terms specify. We do not sell your data to
             any third party.
           </p>
-          <p>
-            Consistent with EU AI Act Article 50(2) transparency requirements, every document you
-            export from Assignya carries a machine-readable disclosure marking it as AI-assisted.
-          </p>
-
           <h2>4. Data retention</h2>
           <p>
             We retain your account and draft data for as long as your account is active. If you
-            delete your account, we delete your personal data and drafts within [RETENTION
-            PERIOD, e.g. 30 days], except where we're required to retain records (e.g. payment
-            records) for legal or tax purposes.
+            delete your account, your personal data and drafts are deleted immediately, except
+            where we're required to retain records (e.g. payment records held by our payment
+            provider) for legal or tax purposes.
           </p>
 
           <h2>5. Your rights</h2>
@@ -85,9 +78,9 @@ export default function Privacy() {
 
           <h2>6. Cookies</h2>
           <p>
-            We use only the cookies/local storage strictly necessary to keep you signed in.
-            [Update this section if analytics or marketing cookies are added: those require
-            a consent banner before they run.]
+            We use only the cookies and local storage strictly necessary to keep you signed in.
+            We do not use analytics or marketing cookies. If that changes in the future, this
+            section will be updated and a consent banner will be shown before any such cookies run.
           </p>
 
           <h2>7. International data transfers</h2>
@@ -120,8 +113,6 @@ export default function Privacy() {
           <h2>11. Contact</h2>
           <p>
             Questions about this policy or your data: <a href="mailto:info@assignya.com">info@assignya.com</a>
-            <br />
-            [COMPANY LEGAL NAME], [REGISTERED ADDRESS], [JURISDICTION]
           </p>
         </div>
       </div>

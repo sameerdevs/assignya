@@ -25,6 +25,23 @@
   height: 100vh;
 }
 
+.sidebar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-menu-toggle {
+  display: none;
+}
+
+.sidebar-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .sidebar-brand {
   display: flex;
   justify-content: center;
@@ -245,6 +262,11 @@
 }
 
 
+/* Below 860px the persistent sidebar becomes a slim top bar (logo + a
+   hamburger toggle) with everything else — nav links, account row, help,
+   sign out — moved into a collapsible dropdown panel (.sidebar-panel),
+   opened via AppLayout.jsx's menuOpen state. Nothing is force-fit into one
+   row anymore; the panel is just a normal full-width stacked list. */
 @media (max-width: 860px) {
   .app-shell {
     flex-direction: column;
@@ -253,33 +275,87 @@
     width: 100%;
     height: auto;
     position: relative;
-    flex-direction: row;
-    align-items: center;
+    flex-direction: column;
     padding: 14px 18px;
   }
+  .sidebar-top-row {
+    justify-content: space-between;
+  }
   .sidebar-brand {
-    padding: 0 14px 0 0;
-  }
-  .sidebar-nav {
-    flex-direction: row;
-    flex: 1;
-  }
-  .sidebar-bottom {
-    flex-direction: row;
-    margin-top: 0;
-    padding-top: 0;
-  }
-  .sidebar-user-box {
-    background: none;
-    border: none;
     padding: 0;
   }
-  .sidebar-avatar,
-  .sidebar-user-name {
-    display: none;
+  .sidebar-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .sidebar-menu-toggle:hover {
+    background: var(--color-surface-secondary);
+  }
+  .sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 31, 0.45);
+    z-index: 190;
+  }
+  .sidebar-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100vh;
+    height: 100dvh;
+    width: 82%;
+    max-width: 300px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 0;
+    padding: 20px 16px;
+    background: var(--color-surface);
+    border-top: none;
+    border-left: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+  }
+  .sidebar.menu-open .sidebar-panel {
+    transform: translateX(0);
+  }
+  .sidebar-nav {
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sidebar-link {
+    padding: 12px 14px;
+    font-size: 0.95rem;
+  }
+  .sidebar-bottom {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+  }
+  .sidebar-user-box {
+    padding: 8px 10px;
+  }
+  .sidebar-help-btn,
+  .sidebar-signout-btn {
+    width: 100%;
+    justify-content: center;
   }
   .sidebar-help-btn span {
-    display: none;
+    display: inline;
   }
 }
 
@@ -332,8 +408,22 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   margin-bottom: 28px;
   gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 24px 16px 56px;
+  }
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .page-header > *:last-child {
+    align-self: flex-start;
+  }
 }
 
 .page-header h1 {
@@ -626,9 +716,22 @@
   margin-bottom: 32px;
 }
 
+.stat-row-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 @media (max-width: 900px) {
-  .stat-row {
+  .stat-row,
+  .stat-row-4 {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-row,
+  .stat-row-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
   }
 }
 
@@ -876,6 +979,67 @@
   z-index: 20;
 }
 
+/* Placed after the unconditional rules above (not before) so these actually
+   win the cascade at equal specificity — an earlier version of this block
+   sat above them in the file and was silently overridden back to desktop
+   values, which is why the mobile job-card layout wasn't taking effect. */
+@media (max-width: 640px) {
+  .job-row {
+    position: relative;
+    flex-wrap: wrap;
+    padding-right: 50px;
+  }
+  .job-main {
+    flex-basis: 100%;
+  }
+  .job-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .job-updated {
+    text-align: left;
+  }
+  .job-action-slot {
+    flex-basis: 100%;
+  }
+  .job-action-slot .btn {
+    width: auto;
+    min-width: 120px;
+  }
+  .job-menu-wrap {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+  }
+  /* The anchored dropdown (right: 0 relative to a button pinned near the
+     card's edge) could end up positioned past the viewport edge depending
+     on the card's own width. A fixed bottom sheet sidesteps that entirely —
+     it's always fully on-screen no matter where the trigger button sits. */
+  .job-menu {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    min-width: 0;
+    width: 100%;
+    border-radius: 16px 16px 0 0;
+    border: 1px solid var(--color-border);
+    border-bottom: none;
+    box-shadow: 0 -8px 30px rgba(10, 14, 31, 0.25);
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 250;
+  }
+  .job-menu-item {
+    padding: 13px 14px;
+    font-size: 0.92rem;
+  }
+}
+
 .job-menu-item {
   display: block;
   width: 100%;
@@ -904,7 +1068,7 @@
 }
 
 .dash-greeting h1 {
-  font-size: 1.9rem;
+  font-size: 2.3rem;
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--color-ink);
@@ -913,7 +1077,7 @@
 
 .dash-greeting p {
   margin-top: 6px;
-  font-size: 0.92rem;
+  font-size: 1.05rem;
   color: var(--color-ink-muted);
 }
 
@@ -1165,6 +1329,104 @@ input[type="range"] {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
+}
+
+/* Generate.jsx's 3-step wizard tracker. Desktop/tablet: three labeled
+   boxes side by side. Mobile: collapses to three connected number circles
+   plus a single caption line for the active step, avoiding the uneven box
+   heights that came from wrapping "Formatting & Guidelines" onto two lines
+   inside a narrow column. */
+.step-indicator {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.step-indicator-current {
+  display: none;
+}
+
+.step-indicator-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+}
+
+.step-indicator-item.active {
+  border-color: var(--color-primary);
+  background: var(--color-surface-secondary);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.step-indicator-item.done {
+  color: var(--color-ink);
+}
+
+.step-indicator-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.step-indicator-item.active .step-indicator-num {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}
+
+@media (max-width: 480px) {
+  .step-indicator {
+    grid-template-columns: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .step-indicator-item {
+    flex: none;
+    padding: 0;
+    border: none;
+    background: none !important;
+  }
+  .step-indicator-item + .step-indicator-item {
+    position: relative;
+  }
+  .step-indicator-item + .step-indicator-item::before {
+    content: "";
+    width: 20px;
+    height: 1px;
+    background: var(--color-border);
+    margin-right: 10px;
+  }
+  .step-indicator-label {
+    display: none;
+  }
+  .step-indicator-current {
+    display: block;
+    width: 100%;
+    text-align: center;
+    margin-top: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
 }
 
 .plan-picker {
@@ -1658,6 +1920,20 @@ input[type="range"] {
   .outline-plan-grid > *:nth-child(3) { order: 3; }
 }
 
+@media (max-width: 640px) {
+  .outline-plan-main {
+    padding: 32px 20px;
+  }
+  .outline-plan-icon {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+  }
+  .outline-plan-main h2 {
+    font-size: 1.25rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .outline-plan-icon,
   .progress-step.active .progress-step-marker,
@@ -1715,6 +1991,14 @@ input[type="range"] {
   align-items: center;
   gap: 4px;
   justify-self: end;
+}
+
+.public-nav-toggle {
+  display: none;
+}
+
+.public-nav-panel {
+  display: none;
 }
 
 .public-nav-center .nav-link,
@@ -2287,6 +2571,37 @@ input[type="range"] {
 @media (max-width: 720px) {
   .landing-humanizer-preview {
     flex-direction: column;
+    padding: 14px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+  /* Higher specificity than the mobile .outline-plan-main padding fix
+     elsewhere (compound selector beats a single class regardless of media
+     query source order), so this mockup needs its own explicit override —
+     otherwise the plain .outline-plan-main mobile padding never wins here. */
+  .landing-humanizer-preview .outline-plan-main,
+  .landing-humanizer-preview .draft-preview-card {
+    padding: 16px;
+  }
+  .landing-humanizer-preview .outline-plan-icon {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 10px;
+  }
+  .landing-humanizer-preview .outline-plan-main h2 {
+    font-size: 1.05rem;
+  }
+  .landing-humanizer-preview .outline-plan-message {
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  .landing-humanizer-preview .draft-gen-steps {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .landing-humanizer-preview .draft-preview-sections {
+    gap: 10px;
+    margin-bottom: 12px;
   }
 }
 
@@ -2642,9 +2957,101 @@ input[type="range"] {
   }
 }
 
+/* Below 560px, four full feature-list cards stacked vertically made for an
+   extremely long scroll. Swapped for a horizontal swipeable carousel
+   instead: one card per screen, native scroll-snap (no JS needed for the
+   swipe itself), with a dot row below driven by the IntersectionObserver
+   in Landing.jsx to show which plan is currently centered. */
 @media (max-width: 560px) {
   .landing-pricing-cards {
-    grid-template-columns: 1fr;
+    display: flex;
+    grid-template-columns: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 16px;
+    padding: 22px 20px 12px;
+    margin: -18px -20px 0;
+    scrollbar-width: none;
+  }
+  .landing-pricing-cards::-webkit-scrollbar {
+    display: none;
+  }
+  .landing-pricing-card {
+    flex: 0 0 86%;
+    scroll-snap-align: center;
+  }
+}
+
+.landing-pricing-dots {
+  display: none;
+}
+
+.landing-pricing-controls {
+  display: none;
+}
+
+.landing-pricing-edge-nav {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .landing-pricing-carousel {
+    position: relative;
+  }
+  .landing-pricing-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 18px;
+  }
+  .landing-pricing-edge-nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(10, 14, 31, 0.55);
+    color: white;
+    cursor: pointer;
+    z-index: 5;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .landing-pricing-edge-nav.prev {
+    left: 2px;
+  }
+  .landing-pricing-edge-nav.next {
+    right: 2px;
+  }
+  .landing-pricing-edge-nav:hover:not(:disabled) {
+    background: var(--brand-blue);
+  }
+  .landing-pricing-edge-nav:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .landing-pricing-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .landing-pricing-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+  .landing-pricing-dot.active {
+    background: var(--brand-blue-soft-tint, white);
+    transform: scale(1.3);
   }
 }
 
@@ -3182,6 +3589,7 @@ input[type="range"] {
   }
   .landing-languages-grid {
     grid-template-columns: 1fr;
+    gap: 32px;
   }
   .landing-flowchart {
     grid-template-columns: 1fr;
@@ -3197,8 +3605,66 @@ input[type="range"] {
     padding: 14px 20px;
     grid-template-columns: auto 1fr auto;
   }
-  .public-nav-center {
+  .public-nav-center,
+  .public-nav-actions {
     display: none;
+  }
+  .public-nav-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: end;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .public-nav-toggle:hover {
+    background: var(--color-surface-secondary);
+  }
+  .public-nav-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 31, 0.45);
+    z-index: 190;
+  }
+  .public-nav-panel {
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100vh;
+    width: 82%;
+    max-width: 300px;
+    z-index: 200;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 76px 20px 20px;
+    background: var(--color-surface);
+    border-left: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+  }
+  .public-nav-panel.open {
+    transform: translateX(0);
+  }
+  .public-nav-panel .nav-link {
+    padding: 12px 14px;
+    font-weight: 700;
+  }
+  .public-nav-panel-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
   }
   .landing-hero {
     padding: 100px 20px 72px;
@@ -3525,6 +3991,64 @@ input[type="range"] {
   overflow: hidden;
 }
 
+/* Post-signup "tell us about your writing" prompt — see
+   WritingSampleModal.jsx. Same overlay/card pattern as the outline
+   comparison modal above, just narrower and without a header/close button
+   (this one is meant to be answered or explicitly skipped, not dismissed
+   by clicking outside — no onClick on the overlay itself). */
+.writing-sample-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 26, 51, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 100;
+  animation: outline-compare-fade-in 0.2s ease;
+}
+
+.writing-sample-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  max-width: 560px;
+  width: 100%;
+  padding: 28px;
+}
+
+.writing-sample-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+.writing-sample-modal h2 {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+}
+
+.writing-sample-lede {
+  color: var(--color-ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+
+.writing-sample-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .outline-compare-header {
   display: flex;
   align-items: center;
@@ -3848,4 +4372,12 @@ input[type="range"] {
 
 .draft-gen-tip-fade {
   animation: outline-plan-fade-in 0.4s ease;
+}
+
+@media (max-width: 640px) {
+  .draft-gen-tip-bar {
+    padding: 10px 16px;
+    font-size: 0.8rem;
+    text-align: center;
+  }
 }

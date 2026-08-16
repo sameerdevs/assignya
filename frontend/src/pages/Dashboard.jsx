@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import UsageRing from "../components/UsageRing.jsx";
+import WritingSampleModal from "../components/WritingSampleModal.jsx";
+// downloadFile, not resolveFileUrl: documents are no longer served from a
+// public static path, so the download has to be an authenticated fetch
+// rather than a plain link. resolveFileUrl has no remaining use here.
 import { api, downloadFile } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { timeAgo, briefSnippet, taskSummary, exportFilename } from "../utils/format.js";
@@ -20,11 +24,31 @@ const FILTERS = [
   { key: "failed", label: "Failed", statuses: new Set(["failed"]) },
 ];
 
-function getGreeting() {
+// Rotates on every fresh load (sign-in, reopening the site, a new day,
+// etc.) rather than being tied to time of day like the greeting label —
+// picked once per mount so it doesn't shuffle mid-session on re-render.
+const GREETING_SUBTEXTS = [
+  "Let’s get one step closer to done.",
+  "Ready when you are. Let’s make some progress.",
+  "A little progress goes a long way.",
+  "Let’s turn your plans into progress.",
+  "Your next win starts here.",
+  "Focus on what matters. We’ll handle the rest.",
+  "Let’s make today count.",
+  "One task at a time. You’ve got this.",
+  "Time to make some progress.",
+  "Let’s get things done, together.",
+];
+
+function randomGreetingSubtext() {
+  return GREETING_SUBTEXTS[Math.floor(Math.random() * GREETING_SUBTEXTS.length)];
+}
+
+function getGreeting(subtext) {
   const hour = new Date().getHours();
-  if (hour < 12) return { label: "Good morning", subtext: "Ready to start your next academic draft?" };
-  if (hour < 18) return { label: "Good afternoon", subtext: "Continue where you left off or start something new." };
-  return { label: "Good evening", subtext: "Wrap up today's work, or get a head start on tomorrow's." };
+  if (hour < 12) return { label: "Good morning", subtext };
+  if (hour < 18) return { label: "Good afternoon", subtext };
+  return { label: "Good evening", subtext };
 }
 
 function jobTitle(job) {
@@ -49,8 +73,21 @@ export default function Dashboard() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busyJobId, setBusyJobId] = useState(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const pollRef = useRef(null);
   const menuRef = useRef(null);
+  const [showWritingSamplePrompt, setShowWritingSamplePrompt] = useState(
+    Boolean(location.state?.promptWritingSample)
+  );
+
+  // Clear the nav state once consumed so it doesn't re-trigger the modal on
+  // a later back-navigation or refresh landing back on /dashboard.
+  useEffect(() => {
+    if (location.state?.promptWritingSample) {
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const load = async () => {
     try {
@@ -169,12 +206,16 @@ export default function Dashboard() {
     return jobs.filter((j) => active.statuses.has(j.status));
   }, [jobs, filter]);
 
-  const greeting = getGreeting();
+  const greetingSubtextRef = useRef(randomGreetingSubtext());
+  const greeting = getGreeting(greetingSubtextRef.current);
   const firstName = user?.name?.split(" ")[0] || "there";
 
   return (
     <AppLayout>
       <Seo noindex path="/dashboard" />
+      {showWritingSamplePrompt && (
+        <WritingSampleModal onDone={() => setShowWritingSamplePrompt(false)} />
+      )}
       <div className="page">
         <div className="dash-greeting">
           <h1>
@@ -216,7 +257,7 @@ export default function Dashboard() {
         {jobs && jobs.length > 0 && (
           <>
             <div className="dash-stats-row">
-              <div className="stat-row" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+              <div className="stat-row stat-row-4">
                 <div className="stat-tile">
                   <div className="stat-tile-value">{stats.total}</div>
                   <div className="stat-tile-label">Total Projects</div>

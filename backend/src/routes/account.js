@@ -10,6 +10,8 @@ import { getWordUsage } from "../services/wordUsage.js";
 import { PLANS, getPlan } from "../config/plans.js";
 import { env } from "../config/env.js";
 import { getStripe, getOrCreateStripeCustomer, priceIdForPlan } from "../services/stripe.js";
+import { styleExtractionLimiter } from "../middleware/rateLimit.js";
+import { asString } from "../utils/validation.js";
 
 export const accountRouter = Router();
 accountRouter.use(requireAuth);
@@ -416,10 +418,20 @@ accountRouter.put("/style-profile", async (req, res, next) => {
 });
 
 // Re-run extraction from a new (or edited) raw paragraph.
-accountRouter.post("/style-profile/re-extract", async (req, res, next) => {
+// Reachable by every account and now part of onboarding (the post-signup
+// writing-sample prompt calls it), so it's throttled — it's an LLM round
+// trip, and rawParagraph goes straight into the prompt.
+accountRouter.post("/style-profile/re-extract", styleExtractionLimiter, async (req, res, next) => {
   try {
-    const { rawParagraph } = req.body;
-    const paragraph = rawParagraph || null;
+    // Bounded at the same 2000 characters the signup form enforces. Without
+    // a cap, this endpoint accepted an arbitrarily long paragraph and paid
+    // to send all of it to the provider.
+    const paragraph = asString(req.body.rawParagraph, { maxLength: 2000 });
+    if (req.body.rawParagraph !== undefined && paragraph === null) {
+      return res.status(400).json({
+        error: "The writing sample must be text of 2000 characters or fewer.",
+      });
+    }
 
     let paragraphToUse = paragraph;
     if (!paragraphToUse) {

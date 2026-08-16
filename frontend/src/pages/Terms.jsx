@@ -1,11 +1,9 @@
 import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 
-// Placeholders in [BRACKETS] mark spots that need your actual legal entity
-// details before this goes live. Structurally complete starting draft, not
-// a substitute for a lawyer's review — see the chat for the full list of
-// what to confirm before publishing (governing law, refund policy once
-// pricing is set, entity name/address).
+// Structurally complete draft, not a substitute for a lawyer's review. A
+// governing-law jurisdiction can be added to sections 11/12 once the legal
+// entity is finalized.
 export default function Terms() {
   return (
     <>
@@ -15,22 +13,24 @@ export default function Terms() {
         <div className="page-header">
           <div>
             <h1>Terms &amp; Conditions</h1>
-            <p>Last updated: [DATE]</p>
+            <p>Last updated: August 6, 2026</p>
           </div>
         </div>
 
         <div className="card card-padded legal-body">
           <p>
             These Terms & Conditions ("Terms") govern your use of Assignya, operated by
-            [COMPANY LEGAL NAME] ("we", "us"). By creating an account or using the Service, you
-            agree to these Terms.
+            Assignya ("we", "us"). By creating an account or using the Service, you agree to
+            these Terms.
           </p>
 
           <h2>1. What Assignya is</h2>
           <p>
-            Assignya generates a structured first draft of an academic document based on the
-            brief and preferences you provide. <strong>It is a drafting aid, not a
-            submission-ready output.</strong> You are solely responsible for reviewing, editing,
+            Assignya produces a polished, structured first draft that's designed to be
+            submission-ready after your review. Instead of spending hours researching,
+            structuring, formatting, and writing, you'll have a professionally organized draft
+            in minutes. <strong>It is a drafting aid, and the output is only submission-ready
+            once you have reviewed it.</strong> You are solely responsible for reviewing, editing,
             fact-checking, and citing sources appropriately before submitting any work derived
             from the Service, and for ensuring your use complies with your institution's academic
             integrity policies. We are not responsible for any academic consequences arising from
@@ -45,11 +45,13 @@ export default function Terms() {
           </ul>
 
           <h2>3. Payment and billing</h2>
-          <p>
-            [Pricing model and billing terms (one-time payment, subscription renewal terms,
-            and refund policy) to be finalized here once pricing is set. Payments are
-            processed by Stripe; we do not store your full card details.]
-          </p>
+          <ul>
+            <li>Paid plans are billed as a recurring monthly subscription that renews automatically until cancelled.</li>
+            <li>Additional words beyond your plan's monthly limit can be purchased separately as a one-time, non-recurring charge.</li>
+            <li>All payments are processed by Stripe; we do not store your full card details on our own servers.</li>
+            <li>You can cancel your subscription at any time from your account's billing settings to stop future renewals. Cancelling does not refund the current billing period.</li>
+            <li>All payments, including subscription renewals and extra-word purchases, are final and non-refundable.</li>
+          </ul>
 
           <h2>4. Acceptable use</h2>
           <p>You agree not to:</p>
@@ -87,7 +89,7 @@ export default function Terms() {
 
           <h2>8. Limitation of liability</h2>
           <p>
-            To the maximum extent permitted by law, [COMPANY LEGAL NAME] is not liable for
+            To the maximum extent permitted by law, Assignya is not liable for
             indirect, incidental, or consequential damages arising from your use of the Service,
             including academic penalties resulting from misuse of generated content. Our total
             liability for any claim is limited to the amount you paid us in the 12 months before
@@ -106,14 +108,9 @@ export default function Terms() {
             change takes effect constitutes acceptance of the updated Terms.
           </p>
 
-          <h2>11. Governing law</h2>
-          <p>These Terms are governed by the laws of [JURISDICTION].</p>
-
-          <h2>12. Contact</h2>
+          <h2>11. Contact</h2>
           <p>
             <a href="mailto:info@assignya.com">info@assignya.com</a>
-            <br />
-            [COMPANY LEGAL NAME], [REGISTERED ADDRESS], [JURISDICTION]
           </p>
         </div>
       </div>

@@ -151,6 +151,18 @@ export const humanizeLimiter = rateLimit({
   message: "Too many humanize requests. Please wait a while before trying again.",
 });
 
+// Style extraction. Small per call, but it's an LLM round trip and it sits
+// in the onboarding path (the post-signup writing-sample prompt), so it's
+// reachable by every account. Limited rather than charged against the word
+// quota: billing someone for setting up their own profile would be a hostile
+// way to open the product.
+export const styleExtractionLimiter = rateLimit({
+  bucket: "style-extract",
+  limit: 15,
+  windowMs: HOUR,
+  message: "Too many writing-sample updates. Please wait a while before trying again.",
+});
+
 // Rendering a docx/PDF spawns LibreOffice — CPU-bound, and on a small
 // instance a handful of concurrent conversions is enough to stall the API.
 export const exportLimiter = rateLimit({

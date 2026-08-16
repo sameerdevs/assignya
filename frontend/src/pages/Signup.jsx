@@ -21,25 +21,17 @@ export default function Signup() {
     email: "",
     password: "",
     academicLevel: "",
-    aboutYou: "",
     newsletterOptIn: true,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const charCount = form.aboutYou.trim().length;
-  const charCountValid = charCount >= 150 && charCount <= 2000;
-
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    if (!charCountValid) {
-      setError(`Your "about you" paragraph must be 150-2000 characters (currently ${charCount}).`);
-      return;
-    }
     setSubmitting(true);
     try {
       await signup(form);
@@ -61,7 +53,10 @@ export default function Signup() {
           // rather than stranding a successfully-created account on an error.
         }
       }
-      navigate("/dashboard");
+      // promptWritingSample tells Dashboard.jsx to show WritingSampleModal
+      // once, right after a fresh signup — not on every visit with an empty
+      // style profile, just this first landing.
+      navigate("/dashboard", { state: { promptWritingSample: true } });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -138,40 +133,6 @@ export default function Signup() {
               </button>
             </div>
             <span className="hint">At least 8 characters.</span>
-          </div>
-
-          <div className="field">
-            <label>
-              Tell Us About Your Writing (150-2000 characters) <span className="required-asterisk">*</span>
-            </label>
-            <textarea
-              className="textarea"
-              required
-              rows={8}
-              placeholder="Describe your field of study, how you usually write, words or phrases you tend to use, and anything else that captures your voice..."
-              value={form.aboutYou}
-              onChange={update("aboutYou")}
-            />
-            <span className="hint" style={{ color: charCountValid ? undefined : "var(--color-status-failed-text)" }}>
-              {charCount} / 150-2000 characters. We'll analyze this once to build your editable style
-              profile, which you can review and change anytime in Account settings.
-            </span>
-            <div
-              style={{
-                marginTop: 10,
-                padding: "10px 14px",
-                borderRadius: "var(--radius-md)",
-                background: "var(--color-surface-secondary)",
-                fontSize: "0.85rem",
-                color: "var(--color-ink-muted)",
-              }}
-            >
-              <strong>Example:</strong> "I'm a second-year Business Management student. I write in
-              fairly short sentences and try to get to the point quickly. I tend to use formal
-              language but not overly academic, more like a professional email than a journal
-              article. I usually build arguments step by step rather than opening with a
-              conclusion."
-            </div>
           </div>
 
           <label

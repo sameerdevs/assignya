@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
@@ -7,8 +7,10 @@ import ContactForm from "../components/ContactForm.jsx";
 import NewsletterForm from "../components/NewsletterForm.jsx";
 import Testimonials from "../components/Testimonials.jsx";
 import {
+  ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
+  ChevronRightIcon,
   ClockIcon,
   CompassIcon,
   DocumentPenIcon,
@@ -101,6 +103,37 @@ const CONTACT_BENEFITS = [
 export default function Landing() {
   const [activeLanguage, setActiveLanguage] = useState(0);
   const preview = LANGUAGE_PREVIEWS[activeLanguage];
+
+  // Mobile-only swipeable pricing carousel: CSS handles the actual
+  // scroll-snap swiping, this just tracks which card is currently centered
+  // so the dot indicator below can highlight it. Harmless on desktop, where
+  // the cards render as a static grid and the dots are hidden entirely.
+  const [activePlan, setActivePlan] = useState(0);
+  const pricingTrackRef = useRef(null);
+  const pricingCardRefs = useRef([]);
+
+  useEffect(() => {
+    const track = pricingTrackRef.current;
+    if (!track) return;
+    const cards = pricingCardRefs.current.filter(Boolean);
+    if (cards.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const mostVisible = entries.reduce((a, b) => (b.intersectionRatio > a.intersectionRatio ? b : a));
+        if (mostVisible.intersectionRatio > 0.5) {
+          setActivePlan(cards.indexOf(mostVisible.target));
+        }
+      },
+      { root: track, threshold: [0.5, 0.75, 1] }
+    );
+    cards.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const scrollToPlan = (index) => {
+    pricingCardRefs.current[index]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  };
 
   return (
     <>
@@ -385,10 +418,30 @@ export default function Landing() {
           <p className="landing-section-lede">Start free, upgrade whenever your workload does.</p>
         </Reveal>
         <Reveal as="div" delay={100} className="landing-section-inner">
-          <div className="landing-pricing-cards">
+          <div className="landing-pricing-carousel">
+            <button
+              type="button"
+              className="landing-pricing-edge-nav prev"
+              onClick={() => scrollToPlan(Math.max(0, activePlan - 1))}
+              disabled={activePlan === 0}
+              aria-label="Previous plan"
+            >
+              <ArrowLeftIcon />
+            </button>
+            <button
+              type="button"
+              className="landing-pricing-edge-nav next"
+              onClick={() => scrollToPlan(Math.min(PLAN_CARDS.length - 1, activePlan + 1))}
+              disabled={activePlan === PLAN_CARDS.length - 1}
+              aria-label="Next plan"
+            >
+              <ChevronRightIcon />
+            </button>
+            <div className="landing-pricing-cards" ref={pricingTrackRef}>
             {PLAN_CARDS.map((plan, planIndex) => (
               <div
                 key={plan.id}
+                ref={(el) => (pricingCardRefs.current[planIndex] = el)}
                 className={`landing-pricing-card ${plan.highlighted ? "highlighted" : ""}`}
               >
                 {plan.highlighted && (
@@ -404,7 +457,7 @@ export default function Landing() {
                 </div>
                 <div className="landing-pricing-card-words">
                   <span className="landing-pricing-card-words-value">{plan.wordsLabel}</span>
-                  {plan.id !== "free" && <span className="landing-pricing-card-words-label">words/month</span>}
+                  <span className="landing-pricing-card-words-label">{plan.id === "free" ? "words" : "words/month"}</span>
                 </div>
                 <Link
                   to={plan.id === "free" ? "/signup" : `/signup?plan=${plan.id}`}
@@ -437,6 +490,20 @@ export default function Landing() {
                 </div>
               </div>
             ))}
+            </div>
+          </div>
+          <div className="landing-pricing-controls">
+            <div className="landing-pricing-dots">
+              {PLAN_CARDS.map((plan, i) => (
+                <button
+                  key={plan.id}
+                  type="button"
+                  className={`landing-pricing-dot${i === activePlan ? " active" : ""}`}
+                  onClick={() => scrollToPlan(i)}
+                  aria-label={`Show ${plan.name} plan`}
+                />
+              ))}
+            </div>
           </div>
         </Reveal>
       </section>
