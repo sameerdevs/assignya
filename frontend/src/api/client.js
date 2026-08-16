@@ -14,9 +14,8 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-// Job.output_file_url is stored as a relative "/files/..." path; resolve it
-// against the API origin so download links work when the frontend and
-// backend are on different domains.
+// Resolves a backend-relative path against the API origin, so links work
+// when the frontend and backend are on different domains.
 export function resolveFileUrl(relativeUrl) {
   if (!relativeUrl) return relativeUrl;
   return `${API_BASE}${relativeUrl}`;
@@ -38,15 +37,29 @@ export function downloadJson(data, filename) {
   URL.revokeObjectURL(blobUrl);
 }
 
-// A plain <a download> doesn't actually force a save when the file's origin
-// differs from the page's (true whenever the frontend and backend are on
-// separate domains, e.g. Netlify + Render) — browsers ignore the `download`
-// attribute cross-origin and just navigate to the file, which for a PDF
-// means it opens inline in a new tab instead of saving. Fetching the bytes
-// ourselves and downloading from a same-origin blob: URL sidesteps that.
-export async function downloadFile(relativeUrl, filename) {
-  const res = await fetch(resolveFileUrl(relativeUrl));
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+// Fetches a rendered document and saves it.
+//
+// Two reasons this can't be a plain <a download>. First, the `download`
+// attribute is ignored cross-origin (frontend and backend are on separate
+// domains), so a PDF would open inline instead of saving. Second — and now
+// the binding constraint — documents are served from an authenticated,
+// ownership-checked route rather than a public static path, so the request
+// has to carry the Bearer token, which a browser navigation can't do.
+//
+// Takes a job id rather than a URL: the route is derived here so a stale
+// output_file_url from an older record can't point the download anywhere
+// unexpected.
+export async function downloadFile(jobId, filename) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (SITE_LOCK_PASSWORD) headers["X-Pre-Launch-Password"] = SITE_LOCK_PASSWORD;
+
+  const res = await fetch(`${API_BASE}/api/export/${jobId}/download`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.error || `Download failed (${res.status})`);
+  }
   const blob = await res.blob();
   const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement("a");

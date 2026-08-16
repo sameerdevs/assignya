@@ -1,10 +1,15 @@
 import { pool } from "../db/pool.js";
 import { getPlan } from "../config/plans.js";
 
-// Single source of truth for "how many words has this user generated this
+// Single source of truth for "how many words has this user consumed this
 // month, and how many are they allowed" — used both to render the usage
-// ring (account.js) and to gate new generations (generation.js) so the two
-// can never disagree about what a user's remaining balance is.
+// ring (account.js) and to gate new work (generation.js, review.js,
+// export.js) so the two can never disagree.
+//
+// Reads usage_events, NOT generation_jobs. Summing live job rows (the
+// previous implementation) meant a deleted project refunded its own cost:
+// generate, copy the draft out, delete the project, quota back to zero.
+// See db/migrations/024_usage_ledger.sql.
 export async function getWordUsage(userId) {
   const result = await pool.query(
     `SELECT
@@ -12,42 +17,46 @@ export async function getWordUsage(userId) {
        u.word_limit,
        u.extra_words_balance,
        u.current_period_end,
-       count(j.*)::int AS drafts_this_month,
-       coalesce(sum(
-         CASE WHEN j.draft_content IS NOT NULL
-           THEN array_length(regexp_split_to_array(trim(j.draft_content), '\\s+'), 1)
-           ELSE 0
-         END
-       ), 0)::int AS words_this_month
+       (SELECT count(*)::int
+          FROM usage_events e
+         WHERE e.user_id = u.id
+           AND e.action IN ('draft', 'regenerate')
+           AND e.created_at >= date_trunc('month', now())) AS drafts_this_month,
+       (SELECT coalesce(sum(e.words), 0)::int
+          FROM usage_events e
+         WHERE e.user_id = u.id
+           AND e.created_at >= date_trunc('month', now())) AS words_this_month
      FROM users u
-     LEFT JOIN generation_jobs j
-       ON j.user_id = u.id AND j.created_at >= date_trunc('month', now())
-     WHERE u.id = $1
-     GROUP BY u.plan, u.word_limit, u.extra_words_balance, u.current_period_end`,
+     WHERE u.id = $1`,
     [userId]
   );
   if (!result.rows[0]) return null;
-  const { plan, word_limit, extra_words_balance, current_period_end, drafts_this_month, words_this_month } =
-    result.rows[0];
+
+  const {
+    plan,
+    word_limit: wordLimit,
+    extra_words_balance: extraWordsBalance,
+    current_period_end: currentPeriodEnd,
+    drafts_this_month: draftsThisMonth,
+    words_this_month: wordsThisMonth,
+  } = result.rows[0];
+
   const planConfig = getPlan(plan);
-  // Purchased extra words are a standing credit on top of the monthly plan
-  // quota (see generationWorker.js, which draws down extra_words_balance
-  // once the plan quota for the month is used up) — added in here so
-  // "words remaining" reflects the full picture, not just the plan alone.
   const wordsRemaining =
-    word_limit == null ? null : Math.max(0, word_limit - words_this_month) + extra_words_balance;
+    wordLimit == null ? null : Math.max(0, wordLimit - wordsThisMonth) + extraWordsBalance;
+
   return {
     planId: planConfig.id,
     planName: planConfig.name,
-    draftsThisMonth: drafts_this_month,
-    wordsThisMonth: words_this_month,
-    wordLimit: word_limit,
-    extraWordsBalance: extra_words_balance,
+    draftsThisMonth,
+    wordsThisMonth,
+    wordLimit,
+    extraWordsBalance,
     extraWordPrice: planConfig.extraWordPrice,
     wordsRemaining,
     // ISO string (or null on Free / no active subscription) — the
     // dashboard's plan badge turns this into "Renews in X days".
-    renewsAt: current_period_end ? current_period_end.toISOString() : null,
+    renewsAt: currentPeriodEnd ? currentPeriodEnd.toISOString() : null,
   };
 }
 
@@ -55,6 +64,10 @@ export async function getWordUsage(userId) {
 // left" — a user shouldn't be able to generate anything until a package is
 // actually on their account, purchased or manually assigned. Purchased
 // extra words count toward the total even after the monthly quota runs out.
+//
+// This is the cheap read-only check used for UI and for early rejection.
+// The authoritative, race-free check is reserveWords() in usageLedger.js —
+// anything that actually spends money must go through that, not this.
 export function hasWordsRemaining(usage) {
   if (!usage || usage.wordLimit == null) return false;
   return usage.wordsThisMonth < usage.wordLimit || usage.extraWordsBalance > 0;

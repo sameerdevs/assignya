@@ -1,3 +1,18 @@
+# ---------------------------------------------------------------------------
+# NOT THE LIVE DEPLOYMENT CONFIG. The frontend deploys to Vercel — see
+# frontend/vercel.json.
+#
+# This file is kept only so an accidental Netlify import doesn't build from
+# nothing. Deploying to Netlify from it would silently break the contact
+# form: the form posts to a same-origin /api/contact, which on Vercel is the
+# serverless function at frontend/api/contact.js. Netlify does not run
+# functions from that directory, so the catch-all redirect below would answer
+# that POST with index.html and every message would be lost with no error.
+#
+# If you ever do move to Netlify, port frontend/api/contact.js to
+# netlify/functions/ and add an explicit /api/* redirect BEFORE the catch-all.
+# ---------------------------------------------------------------------------
+
 [build]
   base = "frontend"
   command = "npm run build"

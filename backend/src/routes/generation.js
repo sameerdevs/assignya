@@ -1,14 +1,55 @@
 import { Router } from "express";
+import fs from "node:fs";
+import path from "node:path";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
 import { generateOutlineOptions } from "../services/generation/outlineOptions.js";
 import { summarizeDraft } from "../services/generation/generate.js";
-import { getWordUsage, hasWordsRemaining } from "../services/wordUsage.js";
+import { getWordUsage } from "../services/wordUsage.js";
+import {
+  reserveWords,
+  commitReservation,
+  releaseReservation,
+  OUTLINE_OPTIONS_WORD_COST,
+} from "../services/usageLedger.js";
 import { getPlan } from "../config/plans.js";
+import { generationLimiter, outlineLimiter } from "../middleware/rateLimit.js";
+import { requireUuidParam } from "../utils/validation.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
+
+const OUTPUT_DIR = path.resolve("output");
+
+// Turns a failed quota reservation into the 402 the frontend already knows
+// how to render, so the two rejection reasons ("no plan at all" vs "out of
+// words") keep their distinct copy.
+function quotaError(reservation, usage) {
+  if (reservation.reason === "no_plan") {
+    return {
+      error:
+        "No word plan is active on your account yet. Choose a plan in Account settings before generating drafts.",
+      usage,
+    };
+  }
+  // "You're out of words" and "this single draft is longer than what's left"
+  // are different problems with different fixes, and conflating them sends a
+  // user who could just pick a shorter length off to the pricing page. The
+  // second case is now common by design: reserving the full requested length
+  // up front is what stopped an over-length request being generated first and
+  // absorbed for free afterwards.
+  if (reservation.available > 0) {
+    return {
+      error: `This draft needs about ${reservation.requested.toLocaleString()} words, but you have ${reservation.available.toLocaleString()} left this month. Choose a shorter length, or add words in Account settings.`,
+      usage,
+    };
+  }
+  return {
+    error: "You've used all the words in your current plan for this month.",
+    usage,
+  };
+}
 
 const ALLOWED_OUTPUT_FORMATS = new Set(["docx", "pdf"]);
 const ALLOWED_VISUAL_ELEMENTS = new Set(["tables", "charts"]);
@@ -52,7 +93,7 @@ generationRouter.get("/", async (req, res, next) => {
   }
 });
 
-generationRouter.get("/:id", async (req, res, next) => {
+generationRouter.get("/:id", requireUuidParam("id"), async (req, res, next) => {
   try {
     const result = await pool.query(
       `SELECT * FROM generation_jobs WHERE id = $1 AND user_id = $2`,
@@ -87,7 +128,7 @@ generationRouter.get("/:id", async (req, res, next) => {
 // Generates 3 outline options for the student to pick between before any
 // full prose is written — no job is created here, this is a cheap planning
 // call the Generate page calls directly from the form.
-generationRouter.post("/outline-options", async (req, res, next) => {
+generationRouter.post("/outline-options", outlineLimiter, async (req, res, next) => {
   try {
     const {
       taskBrief,
@@ -100,11 +141,24 @@ generationRouter.post("/outline-options", async (req, res, next) => {
       language,
     } = req.body;
 
-    const trimmedBrief = (taskBrief || "").trim();
+    const trimmedBrief = typeof taskBrief === "string" ? taskBrief.trim() : "";
     if (trimmedBrief.length < TASK_BRIEF_MIN || trimmedBrief.length > TASK_BRIEF_MAX) {
       return res.status(400).json({
         error: `Task description must be between ${TASK_BRIEF_MIN} and ${TASK_BRIEF_MAX} characters.`,
       });
+    }
+
+    // This endpoint creates no generation_job row, which is exactly why it
+    // used to be billed at zero no matter how often it was called — the
+    // cheapest way in the whole product to spend provider tokens for free.
+    // It now draws against the same quota as everything else.
+    const reservation = await reserveWords({
+      userId: req.userId,
+      words: OUTLINE_OPTIONS_WORD_COST,
+      action: "outline_options",
+    });
+    if (!reservation.ok) {
+      return res.status(402).json(quotaError(reservation, await getWordUsage(req.userId)));
     }
 
     const wordMin = Number.isFinite(Number(targetWordCountMin)) && Number(targetWordCountMin) > 0
@@ -114,18 +168,25 @@ generationRouter.post("/outline-options", async (req, res, next) => {
       ? Math.min(Number(targetWordCountMax), MAX_TARGET_WORD_COUNT)
       : Math.round(wordMin * 1.3);
 
-    const { outlines, recommendedIndex, recommendedReason } = await generateOutlineOptions({
-      taskBrief: trimmedBrief,
-      subject: subject?.trim() || null,
-      assignmentType: assignmentType?.trim() || null,
-      thesisAngle: thesisAngle?.trim() || null,
-      academicLevel: academicLevel?.trim() || null,
-      wordMin,
-      wordMax,
-      language: ALLOWED_LANGUAGES.has(language) ? language : "English",
-    });
+    try {
+      const { outlines, recommendedIndex, recommendedReason } = await generateOutlineOptions({
+        taskBrief: trimmedBrief,
+        subject: typeof subject === "string" ? subject.trim() || null : null,
+        assignmentType: typeof assignmentType === "string" ? assignmentType.trim() || null : null,
+        thesisAngle: typeof thesisAngle === "string" ? thesisAngle.trim() || null : null,
+        academicLevel: typeof academicLevel === "string" ? academicLevel.trim() || null : null,
+        wordMin,
+        wordMax,
+        language: ALLOWED_LANGUAGES.has(language) ? language : "English",
+      });
 
-    res.json({ outlines, recommendedIndex, recommendedReason });
+      await commitReservation(reservation.eventId, OUTLINE_OPTIONS_WORD_COST);
+      res.json({ outlines, recommendedIndex, recommendedReason });
+    } catch (err) {
+      // Nothing usable came back, so don't charge for it.
+      await releaseReservation(reservation.eventId).catch(() => {});
+      throw err;
+    }
   } catch (err) {
     next(err);
   }
@@ -136,22 +197,9 @@ generationRouter.post("/outline-options", async (req, res, next) => {
 // length, formatting) comes from dropdowns instead of a PDF/docx upload, so
 // the model isn't left to reconcile unstructured document text against
 // prose guidelines.
-generationRouter.post("/", async (req, res, next) => {
+generationRouter.post("/", generationLimiter, async (req, res, next) => {
   try {
-    // TEMPORARILY DISABLED for testing (owner request, 2026-08-03) — remove
-    // this early-return block to restore the word-package gate. Currently
-    // nobody on the deployed site is blocked from generating, regardless of
-    // plan/usage.
     const usage = await getWordUsage(req.userId);
-    // if (!hasWordsRemaining(usage)) {
-    //   return res.status(402).json({
-    //     error:
-    //       usage?.wordLimit == null
-    //         ? "No word plan is active on your account yet. Contact us to get a package assigned before generating drafts."
-    //         : "You've used all the words in your current plan for this month.",
-    //     usage,
-    //   });
-    // }
 
     const {
       title,
@@ -345,6 +393,29 @@ generationRouter.post("/", async (req, res, next) => {
     if (institutionName?.trim()) manualOverrides.institution_name = institutionName.trim().slice(0, IDENTITY_FIELD_MAX);
     if (department?.trim()) manualOverrides.department = department.trim().slice(0, IDENTITY_FIELD_MAX);
 
+    // Quota is reserved BEFORE the job is queued, at the largest word count
+    // this request could produce. Two reasons it has to work this way:
+    //
+    //  - Checking after the fact means the words are already spent. The old
+    //    code did the check at creation time and the deduction only once the
+    //    worker finished, so anything the plan didn't cover was simply
+    //    absorbed for free.
+    //  - The check and the write happen inside one locked transaction (see
+    //    reserveWords), so firing 20 concurrent requests against a 1-word
+    //    balance no longer lets all 20 through.
+    //
+    // The reservation is settled to the draft's real length by the worker.
+    const estimatedWords =
+      manualOverrides.target_word_count_max || manualOverrides.target_word_count || 1800;
+    const reservation = await reserveWords({
+      userId: req.userId,
+      words: estimatedWords,
+      action: "draft",
+    });
+    if (!reservation.ok) {
+      return res.status(402).json(quotaError(reservation, usage));
+    }
+
     const result = await pool.query(
       `INSERT INTO generation_jobs
          (user_id, title, subject, task_brief, formatting_guidelines, known_sources, output_format, tone_value, manual_overrides, status)
@@ -364,12 +435,17 @@ generationRouter.post("/", async (req, res, next) => {
     );
     const job = result.rows[0];
 
+    // Link the reservation to the job now that the job exists, for the
+    // admin usage view. ON DELETE SET NULL on this FK is deliberate: the
+    // charge outlives the project it paid for.
+    await pool.query("UPDATE usage_events SET job_id = $1 WHERE id = $2", [job.id, reservation.eventId]);
+
     // Pro/Max's "priority generation queue" perk: BullMQ processes lower
     // priority numbers first, and jobs with no priority set sort after any
     // that have one — so this is the entire mechanism, no separate queue.
     await generationQueue.add(
       "generate-draft",
-      { jobId: job.id },
+      { jobId: job.id, usageEventId: reservation.eventId },
       plan.features.priorityGeneration ? { priority: 1 } : {}
     );
 
@@ -383,7 +459,7 @@ generationRouter.post("/", async (req, res, next) => {
 // re-queues the job for a fresh draft; it does NOT skip the review step —
 // the job returns to `awaiting_review` once the worker finishes, same as
 // the first pass.
-generationRouter.post("/:id/regenerate", async (req, res, next) => {
+generationRouter.post("/:id/regenerate", requireUuidParam("id"), generationLimiter, async (req, res, next) => {
   try {
     const { toneValue, sectionInstruction } = req.body;
     const existing = await pool.query(
@@ -394,8 +470,29 @@ generationRouter.post("/:id/regenerate", async (req, res, next) => {
     if (existing.rows[0].status === "done") {
       return res.status(400).json({ error: "This job has already been exported and cannot be regenerated." });
     }
+    // A job already queued or mid-flight has an outstanding reservation;
+    // re-queueing it would stack a second one and run two workers over the
+    // same row.
+    if (existing.rows[0].status === "queued" || existing.rows[0].status === "running") {
+      return res.status(409).json({ error: "This project is already generating. Wait for it to finish." });
+    }
 
     const tone = Number.isFinite(Number(toneValue)) ? Number(toneValue) : existing.rows[0].tone_value;
+
+    // Every regeneration is a fresh full-draft LLM call and is charged as
+    // one. Previously only the surviving draft counted, so regenerating a
+    // job 100 times cost 100 drafts and billed for one.
+    const overrides = existing.rows[0].manual_overrides || {};
+    const estimatedWords = overrides.target_word_count_max || overrides.target_word_count || 1800;
+    const reservation = await reserveWords({
+      userId: req.userId,
+      words: estimatedWords,
+      action: "regenerate",
+      jobId: req.params.id,
+    });
+    if (!reservation.ok) {
+      return res.status(402).json(quotaError(reservation, await getWordUsage(req.userId)));
+    }
 
     await pool.query(
       `UPDATE generation_jobs SET status = 'queued', tone_value = $1 WHERE id = $2`,
@@ -404,7 +501,8 @@ generationRouter.post("/:id/regenerate", async (req, res, next) => {
 
     await generationQueue.add("generate-draft", {
       jobId: req.params.id,
-      sectionInstruction: sectionInstruction || null,
+      usageEventId: reservation.eventId,
+      sectionInstruction: typeof sectionInstruction === "string" ? sectionInstruction.slice(0, 2000) : null,
       previousDraft: existing.rows[0].draft_content,
     });
 
@@ -414,13 +512,29 @@ generationRouter.post("/:id/regenerate", async (req, res, next) => {
   }
 });
 
-generationRouter.delete("/:id", async (req, res, next) => {
+generationRouter.delete("/:id", requireUuidParam("id"), async (req, res, next) => {
   try {
     const result = await pool.query(
       "DELETE FROM generation_jobs WHERE id = $1 AND user_id = $2 RETURNING id",
       [req.params.id, req.userId]
     );
     if (!result.rows[0]) return res.status(404).json({ error: "Job not found." });
+
+    // Deleting the row previously left the rendered document sitting in
+    // output/ indefinitely, still readable by anyone holding the URL. "Delete
+    // my project" has to mean the file too.
+    // Note: usage_events rows deliberately survive this (ON DELETE SET NULL)
+    // — deleting a project must not refund the words it consumed.
+    for (const ext of ["docx", "pdf"]) {
+      fs.promises
+        .unlink(path.join(OUTPUT_DIR, `${req.params.id}.${ext}`))
+        .catch((err) => {
+          if (err.code !== "ENOENT") {
+            console.warn(`[job ${req.params.id}] failed to remove ${ext} on delete: ${err.message}`);
+          }
+        });
+    }
+
     res.json({ ok: true });
   } catch (err) {
     next(err);

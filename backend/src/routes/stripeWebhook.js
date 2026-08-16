@@ -26,8 +26,17 @@ stripeWebhookRouter.post("/", async (req, res) => {
   // more than once in the ordinary course of things — skip anything
   // already applied so a retry can't double-credit a word purchase or
   // reapply a stale subscription state over a newer one.
-  const seen = await pool.query("SELECT 1 FROM stripe_events WHERE id = $1", [event.id]);
-  if (seen.rows[0]) {
+  //
+  // Claiming the event with an INSERT is what makes this safe. The previous
+  // version did SELECT-then-(much later)-INSERT, so two copies of the same
+  // event delivered in parallel both saw "not seen yet" and both ran the
+  // handler — crediting a words purchase twice. The primary key on
+  // stripe_events.id means exactly one of them wins the insert here.
+  const claim = await pool.query(
+    "INSERT INTO stripe_events (id, type) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    [event.id, event.type]
+  );
+  if (claim.rowCount === 0) {
     return res.json({ received: true, duplicate: true });
   }
 
@@ -73,15 +82,16 @@ stripeWebhookRouter.post("/", async (req, res) => {
         break; // Unhandled event types are expected — Stripe sends many more than we act on.
     }
 
-    await pool.query("INSERT INTO stripe_events (id, type) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-      event.id,
-      event.type,
-    ]);
     res.json({ received: true });
   } catch (err) {
-    // No stripe_events row was inserted, so a 5xx here makes Stripe retry
-    // the same event — safe, since the idempotency check above means a
-    // retry after a partial failure can't double-apply what succeeded.
+    // Release the claim so Stripe's retry of this event isn't rejected as a
+    // duplicate and silently dropped. The 5xx below is what triggers that
+    // retry.
+    await pool
+      .query("DELETE FROM stripe_events WHERE id = $1", [event.id])
+      .catch((cleanupErr) =>
+        console.error(`[stripe webhook] failed to release claim on ${event.id}:`, cleanupErr.message)
+      );
     console.error(`[stripe webhook] handler failed for ${event.type}:`, err);
     res.status(500).json({ error: "Webhook handler failed." });
   }

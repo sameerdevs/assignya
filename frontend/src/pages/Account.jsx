@@ -4,7 +4,7 @@ import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import SectionHeader from "../components/SectionHeader.jsx";
-import { api, downloadJson } from "../api/client.js";
+import { api, downloadJson, setToken } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 // "" is always first — lets a dimension be explicitly left unset so
@@ -136,8 +136,13 @@ export default function Account() {
     }
     setChangingPassword(true);
     try {
-      await api.updatePassword({ currentPassword, newPassword });
-      setSuccess("Password changed.");
+      const { token } = await api.updatePassword({ currentPassword, newPassword });
+      // Changing the password revokes every token issued before it, this
+      // tab's included. The server hands back a fresh one so the person who
+      // just changed it isn't bounced to the login screen — while any other
+      // session (including an attacker's) is signed out, which is the point.
+      if (token) setToken(token);
+      setSuccess("Password changed. Any other devices signed in to this account have been signed out.");
       setShowPasswordForm(false);
       setCurrentPassword("");
       setNewPassword("");

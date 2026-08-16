@@ -84,10 +84,16 @@ landing in the exported `.docx`).
 Deferred, per spec: PPTX/XLSX output, billing, org/team accounts,
 regenerate-from-history, and formatting chip presets beyond APA/MLA/Chicago.
 
-## Deploying (Netlify frontend + Render backend)
+## Deploying (Vercel frontend + Render backend)
 
-Netlify only hosts static sites, so the split is: **frontend on Netlify**,
+The split is: **frontend on Vercel** (see [`frontend/vercel.json`](frontend/vercel.json)),
 **backend (API + worker + Postgres + Redis) on Render**.
+
+> Vercel, not Netlify. The root [`netlify.toml`](netlify.toml) is stale config
+> kept only so an accidental Netlify import doesn't build from nothing —
+> deploying there would silently break the contact form, which relies on the
+> Vercel serverless function at `frontend/api/contact.js`. See the comment at
+> the top of that file.
 
 ### 1. Backend + data stores on Render
 

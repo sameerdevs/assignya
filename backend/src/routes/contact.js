@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { pool } from "../db/pool.js";
 import { sendMail } from "../services/email.js";
+import { contactLimiter } from "../middleware/rateLimit.js";
 
 export const contactRouter = Router();
 
@@ -36,14 +37,16 @@ export const CONTACT_TOPICS = [
 // before anyone has an account. Messages always land in the DB first (the
 // source of truth even if email is unconfigured or the send fails), then
 // best-effort forwarded to contactEmailTo via Resend — see services/email.js.
-contactRouter.post("/", async (req, res, next) => {
+contactRouter.post("/", contactLimiter, async (req, res, next) => {
   try {
     const { name, email, phone, topic, message } = req.body;
-    const trimmedName = (name || "").trim();
-    const trimmedEmail = (email || "").trim();
-    const trimmedPhone = (phone || "").trim();
-    const trimmedTopic = (topic || "").trim();
-    const trimmedMessage = (message || "").trim();
+    // typeof guards, not `|| ""` — an array or object would otherwise reach
+    // .trim() and throw a 500 instead of returning a clean 400.
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+    const trimmedEmail = typeof email === "string" ? email.trim() : "";
+    const trimmedPhone = typeof phone === "string" ? phone.trim() : "";
+    const trimmedTopic = typeof topic === "string" ? topic.trim() : "";
+    const trimmedMessage = typeof message === "string" ? message.trim() : "";
 
     if (!trimmedName || trimmedName.length > NAME_MAX) {
       return res.status(400).json({ error: `Name is required and must be under ${NAME_MAX} characters.` });

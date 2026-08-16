@@ -1,5 +1,8 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import fs from "node:fs";
+import path from "node:path";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
@@ -7,15 +10,28 @@ import { getWordUsage } from "../services/wordUsage.js";
 import { PLANS, getPlan } from "../config/plans.js";
 import { env } from "../config/env.js";
 import { getStripe, getOrCreateStripeCustomer, priceIdForPlan } from "../services/stripe.js";
+import { styleExtractionLimiter } from "../middleware/rateLimit.js";
+import { asString } from "../utils/validation.js";
 
 export const accountRouter = Router();
 accountRouter.use(requireAuth);
+
+const OUTPUT_DIR = path.resolve("output");
+
+// Mirrors routes/auth.js's issueToken — used after a password change, which
+// invalidates the caller's current token along with everyone else's.
+function issueToken(userId, tokenVersion = 0) {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, env.jwtSecret, {
+    expiresIn: "7d",
+    algorithm: "HS256",
+  });
+}
 
 accountRouter.get("/me", async (req, res, next) => {
   try {
     const result = await pool.query(
       `SELECT id, name, email, academic_level, created_at,
-              default_citation_style, default_output_format
+              default_citation_style, default_output_format, allow_rehumanize_done
        FROM users WHERE id = $1`,
       [req.userId]
     );
@@ -115,7 +131,26 @@ accountRouter.delete("/me", async (req, res, next) => {
       }
     }
 
+    // Collect the rendered files before the cascade removes the job rows
+    // that name them — otherwise erasure leaves every exported document
+    // sitting on disk after the account that owned it is gone.
+    const jobsResult = await pool.query(
+      "SELECT id, output_format FROM generation_jobs WHERE user_id = $1 AND output_file_url IS NOT NULL",
+      [req.userId]
+    );
+
     await pool.query("DELETE FROM users WHERE id = $1", [req.userId]);
+
+    for (const job of jobsResult.rows) {
+      for (const ext of ["docx", "pdf"]) {
+        fs.promises.unlink(path.join(OUTPUT_DIR, `${job.id}.${ext}`)).catch((err) => {
+          if (err.code !== "ENOENT") {
+            console.warn(`[account delete] failed to remove ${job.id}.${ext}: ${err.message}`);
+          }
+        });
+      }
+    }
+
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -138,8 +173,19 @@ accountRouter.put("/password", async (req, res, next) => {
     if (!matches) return res.status(401).json({ error: "Current password is incorrect." });
 
     const newHash = await bcrypt.hash(newPassword, 12);
-    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [newHash, req.userId]);
-    res.json({ ok: true });
+    // Bumping token_version revokes every JWT issued before this moment
+    // (see middleware/auth.js). Changing your password is usually an
+    // attempt to cut off someone who has access; leaving their existing
+    // 7-day token working would defeat it.
+    await pool.query(
+      "UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2",
+      [newHash, req.userId]
+    );
+    // The caller's own token is now stale too — hand back a fresh one so
+    // the user isn't logged out of the tab they just changed it in.
+    const versionResult = await pool.query("SELECT token_version FROM users WHERE id = $1", [req.userId]);
+    const token = issueToken(req.userId, versionResult.rows[0].token_version);
+    res.json({ ok: true, token });
   } catch (err) {
     next(err);
   }
@@ -372,10 +418,20 @@ accountRouter.put("/style-profile", async (req, res, next) => {
 });
 
 // Re-run extraction from a new (or edited) raw paragraph.
-accountRouter.post("/style-profile/re-extract", async (req, res, next) => {
+// Reachable by every account and now part of onboarding (the post-signup
+// writing-sample prompt calls it), so it's throttled — it's an LLM round
+// trip, and rawParagraph goes straight into the prompt.
+accountRouter.post("/style-profile/re-extract", styleExtractionLimiter, async (req, res, next) => {
   try {
-    const { rawParagraph } = req.body;
-    const paragraph = rawParagraph || null;
+    // Bounded at the same 2000 characters the signup form enforces. Without
+    // a cap, this endpoint accepted an arbitrarily long paragraph and paid
+    // to send all of it to the provider.
+    const paragraph = asString(req.body.rawParagraph, { maxLength: 2000 });
+    if (req.body.rawParagraph !== undefined && paragraph === null) {
+      return res.status(400).json({
+        error: "The writing sample must be text of 2000 characters or fewer.",
+      });
+    }
 
     let paragraphToUse = paragraph;
     if (!paragraphToUse) {

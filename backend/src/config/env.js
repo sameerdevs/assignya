@@ -2,10 +2,34 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+const nodeEnv = process.env.NODE_ENV || "development";
+const isProduction = nodeEnv === "production";
+
+// Secrets that must never fall back to a default in production. The old
+// `process.env.JWT_SECRET || "dev-secret-do-not-use-in-prod"` meant a
+// deploy that lost its env var (a typo, a fresh service, a worker started
+// without the API's config) still booted happily — and every JWT it issued
+// was forgeable by anyone who'd read this file on GitHub. Failing to boot
+// is dramatically better than silently authenticating strangers.
+function requiredInProduction(name, value, { fallback = null } = {}) {
+  if (value) return value;
+  if (isProduction) {
+    throw new Error(
+      `${name} is not set. Refusing to start in production without it — see backend/.env.example.`
+    );
+  }
+  console.warn(`[env] ${name} is unset; using an insecure development fallback. Never do this in production.`);
+  return fallback;
+}
+
 export const env = {
+  nodeEnv,
+  isProduction,
   port: process.env.PORT || 4000,
-  jwtSecret: process.env.JWT_SECRET || "dev-secret-do-not-use-in-prod",
-  databaseUrl: process.env.DATABASE_URL,
+  jwtSecret: requiredInProduction("JWT_SECRET", process.env.JWT_SECRET, {
+    fallback: "dev-secret-do-not-use-in-prod",
+  }),
+  databaseUrl: requiredInProduction("DATABASE_URL", process.env.DATABASE_URL),
   redisUrl: process.env.REDIS_URL || "redis://localhost:6379",
   // Which LLM provider drives generation. Swapping this (plus the matching
   // API key) is the whole mechanism for comparing providers — no other code
@@ -40,8 +64,16 @@ export const env = {
 
   libreofficePath: process.env.LIBREOFFICE_PATH || "soffice",
   // Comma-separated list of allowed frontend origins for CORS (e.g. your
-  // Netlify URL). Falls back to reflecting any origin in local dev.
-  frontendUrls: (process.env.FRONTEND_URL || "")
+  // Vercel URL). Previously an empty value made server.js pass
+  // `origin: true` to the cors middleware, which reflects *whatever origin
+  // asked* — so a typo'd or missing FRONTEND_URL silently turned the API
+  // into an open-CORS endpoint rather than failing visibly. In production
+  // it's now required; in dev it defaults to the Vite dev server only.
+  frontendUrls: (
+    requiredInProduction("FRONTEND_URL", process.env.FRONTEND_URL, {
+      fallback: "http://localhost:5173",
+    }) || ""
+  )
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
