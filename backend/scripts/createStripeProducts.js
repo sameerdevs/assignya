@@ -44,6 +44,12 @@ async function main() {
         unit_amount: Math.round(plan.price * 100),
         currency: "usd",
         recurring: { interval: "month" },
+        // Explicit rather than left to inherit the account's "Default tax
+        // behavior" setting (Settings > Tax) — that's dashboard state
+        // someone could change later without noticing it silently flips how
+        // every future price here displays tax. Exclusive means tax is
+        // added on top of unit_amount at checkout, not baked into it.
+        tax_behavior: "exclusive",
       },
       { idempotencyKey: `assignya-price-${planId}` }
     );

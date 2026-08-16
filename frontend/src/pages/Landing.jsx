@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 import Reveal from "../components/Reveal.jsx";
 import ContactForm from "../components/ContactForm.jsx";
 import NewsletterForm from "../components/NewsletterForm.jsx";
 import Testimonials from "../components/Testimonials.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { api } from "../api/client.js";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -103,6 +105,38 @@ const CONTACT_BENEFITS = [
 export default function Landing() {
   const [activeLanguage, setActiveLanguage] = useState(0);
   const preview = LANGUAGE_PREVIEWS[activeLanguage];
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [checkoutPlanId, setCheckoutPlanId] = useState(null);
+  const [checkoutError, setCheckoutError] = useState(null);
+
+  // Signed-in visitors picking a paid plan straight from the landing page
+  // used to get bounced to /signup, which PublicOnlyRoute then redirects
+  // to /dashboard for an already-authenticated user — losing the ?plan=
+  // param and the whole point of clicking the card. Send them to Stripe
+  // Checkout directly instead. Logged-out visitors are unaffected: they
+  // still need to create an account first, so /signup?plan= is unchanged.
+  const handlePaidPlanClick = async (planId) => {
+    setCheckoutError(null);
+    setCheckoutPlanId(planId);
+    try {
+      const { pending, checkoutUrl } = await api.checkoutPlan(planId, "/plans");
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+      if (pending) {
+        // Already on a paid plan — Stripe applied the change in place with
+        // nothing to check out. Usage & Plans reflects it once loaded.
+        navigate("/plans");
+        return;
+      }
+      setCheckoutPlanId(null);
+    } catch (err) {
+      setCheckoutError(err.message || "Couldn't start checkout. Please try again.");
+      setCheckoutPlanId(null);
+    }
+  };
 
   // Mobile-only swipeable pricing carousel: CSS handles the actual
   // scroll-snap swiping, this just tracks which card is currently centered
@@ -418,6 +452,11 @@ export default function Landing() {
           <p className="landing-section-lede">Start free, upgrade whenever your workload does.</p>
         </Reveal>
         <Reveal as="div" delay={100} className="landing-section-inner">
+          {checkoutError && (
+            <div className="error-banner" style={{ marginBottom: 20 }}>
+              {checkoutError}
+            </div>
+          )}
           <div className="landing-pricing-carousel">
             <button
               type="button"
@@ -459,12 +498,23 @@ export default function Landing() {
                   <span className="landing-pricing-card-words-value">{plan.wordsLabel}</span>
                   <span className="landing-pricing-card-words-label">{plan.id === "free" ? "words" : "words/month"}</span>
                 </div>
-                <Link
-                  to={plan.id === "free" ? "/signup" : `/signup?plan=${plan.id}`}
-                  className={`landing-pricing-card-cta ${plan.highlighted ? "highlighted" : ""}`}
-                >
-                  {plan.cta}
-                </Link>
+                {user && plan.id !== "free" ? (
+                  <button
+                    type="button"
+                    onClick={() => handlePaidPlanClick(plan.id)}
+                    disabled={checkoutPlanId === plan.id}
+                    className={`landing-pricing-card-cta ${plan.highlighted ? "highlighted" : ""}`}
+                  >
+                    {checkoutPlanId === plan.id ? "Redirecting..." : plan.cta}
+                  </button>
+                ) : (
+                  <Link
+                    to={plan.id === "free" ? "/signup" : `/signup?plan=${plan.id}`}
+                    className={`landing-pricing-card-cta ${plan.highlighted ? "highlighted" : ""}`}
+                  >
+                    {plan.cta}
+                  </Link>
+                )}
                 <ul className="landing-pricing-card-features">
                   {PLAN_FEATURE_ROWS.map((row) => {
                     const value = row.values[planIndex];
