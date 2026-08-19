@@ -491,7 +491,9 @@ export default function Landing() {
                 </div>
                 <div className="landing-pricing-card-words">
                   <span className="landing-pricing-card-words-value">{plan.wordsLabel}</span>
-                  <span className="landing-pricing-card-words-label">{plan.id === "free" ? "words" : "words/month"}</span>
+                  <span className="landing-pricing-card-words-label">
+                    {plan.id === "free" ? "Only" : "words/month"}
+                  </span>
                 </div>
                 {user && plan.id !== "free" ? (
                   <button
