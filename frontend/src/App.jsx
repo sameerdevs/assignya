@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext.jsx";
 import SiteLock from "./components/SiteLock.jsx";
 import Landing from "./pages/Landing.jsx";
@@ -21,6 +21,7 @@ import Account from "./pages/Account.jsx";
 import Plans from "./pages/Plans.jsx";
 import AdminUsage from "./pages/AdminUsage.jsx";
 import AppLayout from "./components/AppLayout.jsx";
+import { ShieldIcon } from "./components/icons.jsx";
 
 // Unlike PublicOnlyRoute below, this genuinely has to wait — it can't know
 // whether to show private content until the session check resolves. It shows
@@ -78,15 +79,22 @@ function VerifiedOnlyRoute({ children }) {
   if (user && user.email_verified === false) {
     return (
       <AppLayout>
-        <div className="card" style={{ maxWidth: 620, margin: "2rem auto" }}>
-          <h2 style={{ marginTop: 0 }}>Confirm your email to start a project</h2>
+        <div className="empty-state">
+          <div className="empty-state-icon">
+            <ShieldIcon width={24} height={24} />
+          </div>
+          <h3>Confirm Your Email to Start a Project</h3>
           <p>
-            We sent a confirmation link to <strong>{user.email}</strong>. Once you
-            confirm it, you can create projects and generate drafts.
+            We sent a confirmation link to <strong>{user.email}</strong>. Open it and
+            you'll be able to create projects and generate drafts right away.
           </p>
-          <p style={{ marginBottom: 0 }}>
-            Use the “Resend the email” link in the banner above if it hasn't arrived.
+          <p style={{ fontSize: "0.85rem" }}>
+            Can't find it? Check your spam folder, or use “Resend the email” in the
+            banner at the top of the page.
           </p>
+          <Link to="/dashboard" className="btn btn-secondary">
+            Back to Dashboard
+          </Link>
         </div>
       </AppLayout>
     );
