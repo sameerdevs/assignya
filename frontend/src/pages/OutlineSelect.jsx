@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
+import FreeLimitModal from "../components/FreeLimitModal.jsx";
 import { api } from "../api/client.js";
 import { CheckIcon, LayersIcon, StarIcon } from "../components/icons.jsx";
 
@@ -121,6 +122,26 @@ export default function OutlineSelect() {
   const [showCompare, setShowCompare] = useState(false);
   const gridRef = useRef(null);
 
+  // Free stops here by design (see backend/src/config/plans.js's
+  // draftGeneration flag) — outline options are as far as it goes.
+  // Fetched once on mount rather than gated by a route-level prop so this
+  // page doesn't need a different wrapper for Free vs paid students; the
+  // paywall only ever shows once they actually try to proceed.
+  const [isFreePlan, setIsFreePlan] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getUsage()
+      .then(({ usage }) => {
+        if (!cancelled) setIsFreePlan(usage?.planId === "free");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // The full summary/reason text must always show in full (never truncated),
   // but its length varies per outline — so the preview box below it would
   // otherwise start at a different height on every card. Measures each
@@ -161,6 +182,11 @@ export default function OutlineSelect() {
   }
 
   const handleChoose = async (index) => {
+    if (isFreePlan) {
+      setChosenIndex(index);
+      setShowPaywall(true);
+      return;
+    }
     setError(null);
     setChosenIndex(index);
     setSubmitting(true);
@@ -174,6 +200,10 @@ export default function OutlineSelect() {
   };
 
   const handleSkip = async () => {
+    if (isFreePlan) {
+      setShowPaywall(true);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -197,6 +227,14 @@ export default function OutlineSelect() {
   return (
     <AppLayout>
       <Seo noindex path="/generate/outline" />
+      {showPaywall && (
+        <FreeLimitModal
+          onDismiss={() => setShowPaywall(false)}
+          title="You've reached the Free plan's limit"
+          body="The Free plan lets you preview outline options, but writing the full draft is a paid feature. Pick a plan whenever you're ready, your outlines and project details are saved either way."
+          primaryLabel="Choose a Plan"
+        />
+      )}
       <div className="page">
         <div className="outline-select-header">
           <h1>Choose Your Draft Structure</h1>

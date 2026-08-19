@@ -9,7 +9,7 @@ export const PLAN_CARDS = [
     tagline: "Try Assignya out.",
     priceLabel: "$0",
     cta: "Get Free",
-    wordsLabel: "100",
+    wordsLabel: "Outline previews",
     extraWordsLabel: "—",
   },
   {

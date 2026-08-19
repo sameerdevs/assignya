@@ -231,7 +231,9 @@ export default function PlanUsagePanel({ returnTo = "/account" }) {
                 <div key={plan.id} className={`plan-picker-card ${isCurrent ? "current" : ""}`}>
                   <div className="plan-picker-name">{plan.name}</div>
                   <div className="plan-picker-price">{plan.priceLabel}</div>
-                  <div className="plan-picker-words">{plan.wordLimitLabel} words/mo</div>
+                  <div className="plan-picker-words">
+                    {plan.id === "free" ? plan.wordLimitLabel : `${plan.wordLimitLabel} words/mo`}
+                  </div>
                   <button
                     className={`btn btn-block ${isCurrent ? "btn-secondary" : "btn-primary"}`}
                     onClick={() => handleSwitchPlan(plan.id, plan.name)}

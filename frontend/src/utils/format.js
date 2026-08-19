@@ -32,6 +32,19 @@ export function briefSnippet(text, maxLen = 90) {
 export function friendlyGenerationError(rawMessage) {
   const msg = (rawMessage || "").toLowerCase();
 
+  // Word-quota rejection (backend/src/routes/generation.js's quotaError,
+  // returned as a 402 whenever a requested draft length needs more words
+  // than the account has left this month — the most common way to hit this
+  // is picking a large exact word count rather than one of the smaller
+  // page-count presets). The backend's message is already specific and
+  // actionable, so it's passed through as-is instead of being replaced —
+  // rewording it would only throw away the exact numbers it already gives.
+  if (msg.includes("words left this month")) {
+    return {
+      title: rawMessage,
+      suggestion: "",
+    };
+  }
   if (msg.includes("overloaded") || msg.includes("high demand") || msg.includes("503") || msg.includes("unavailable")) {
     return {
       title: "Our AI provider was temporarily overloaded while writing this draft.",
@@ -42,6 +55,18 @@ export function friendlyGenerationError(rawMessage) {
     return {
       title: "We've hit a temporary usage limit with our AI provider.",
       suggestion: "Wait a few minutes, then click Retry.",
+    };
+  }
+  // Our own per-account draft-start limiter (backend/src/middleware/
+  // rateLimit.js's generationLimiter) — distinct from the provider-side
+  // rate limit above. Retrying immediately won't help here, unlike most
+  // other cases in this function, so the copy has to say so rather than
+  // reflexively telling them to click Retry.
+  if (msg.includes("started a lot of drafts")) {
+    return {
+      title: "You've started several drafts in a short time.",
+      suggestion:
+        "This is a per-account limit to keep generation running smoothly for everyone. Wait a while before starting another, retrying right away won't help.",
     };
   }
   if (msg.includes("api_key") || msg.includes("api key")) {

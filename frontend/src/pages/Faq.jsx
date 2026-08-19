@@ -25,7 +25,7 @@ const FAQ = [
   },
   {
     q: "What's the difference between the Free preview and a paid plan?",
-    a: "The Free plan generates a 100-word preview of your document, enough to see the structure, tone, and formatting before committing to anything. Paid plans give you the full document, export to Word or PDF, humanisation, project history, and higher word allowances per month.",
+    a: "The Free plan lets you set up a project and preview a few outline options for it, enough to see how Assignya structures your assignment before committing to anything. Paid plans generate the full document, with export to Word or PDF, humanisation, project history, and word allowances per month.",
   },
   {
     q: "What subjects and assignment types does Assignya support?",

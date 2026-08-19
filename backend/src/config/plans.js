@@ -5,20 +5,29 @@
 // backend feature gates (export.js, review.js, generation.js) can read from
 // one shared source instead of hardcoding tier names in multiple places.
 //
-// Free's word_limit (100) isn't a real monthly budget — it's a short
-// preview cap. No Stripe/billing integration exists yet, so a plan
-// switch (see routes/account.js's PUT /account/plan) is self-serve and free
-// of charge; it just updates which of these tiers a user's account points at.
+// Free no longer generates any actual draft content at all — it only lets a
+// student go through the brief -> outline-options flow, then hits a paywall
+// the moment they'd otherwise start real draft generation (see
+// generation.js's POST / gate on features.draftGeneration, and
+// OutlineSelect.jsx's paywall for the frontend side of the same rule).
+// word_limit (1200) isn't a real drafting budget either — it exists only so
+// a Free account can afford a handful of outline-options calls per month
+// (see usageLedger.js's flat OUTLINE_OPTIONS_WORD_COST), not so it can
+// afford to write anything. No Stripe/billing integration exists yet, so a
+// plan switch (see routes/account.js's PUT /account/plan) is self-serve and
+// free of charge; it just updates which of these tiers a user's account
+// points at.
 export const PLANS = {
   free: {
     id: "free",
     name: "Free",
     price: 0,
     priceLabel: "$0/mo",
-    wordLimit: 100,
-    wordLimitLabel: "100 words",
+    wordLimit: 1200,
+    wordLimitLabel: "Outline previews only",
     extraWordPrice: null,
     features: {
+      draftGeneration: false,
       fullExport: false,
       citations: false,
       styleMatched: false,
@@ -44,6 +53,7 @@ export const PLANS = {
     wordLimitLabel: "20,000",
     extraWordPrice: 1.0,
     features: {
+      draftGeneration: true,
       fullExport: true,
       citations: true,
       styleMatched: true,
@@ -69,6 +79,7 @@ export const PLANS = {
     wordLimitLabel: "50,000",
     extraWordPrice: 0.9,
     features: {
+      draftGeneration: true,
       fullExport: true,
       citations: true,
       styleMatched: true,
@@ -94,6 +105,7 @@ export const PLANS = {
     wordLimitLabel: "200,000",
     extraWordPrice: 0.5,
     features: {
+      draftGeneration: true,
       fullExport: true,
       citations: true,
       styleMatched: true,

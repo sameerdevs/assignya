@@ -376,7 +376,7 @@ export default function Generate() {
       setOutlineCompleted(true);
     } catch (err) {
       const { title, suggestion } = friendlyGenerationError(err.message);
-      setError(`${title} ${suggestion}`);
+      setError(suggestion ? `${title} ${suggestion}` : title);
       setLoadingOutlines(false);
     }
   };

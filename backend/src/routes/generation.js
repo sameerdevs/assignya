@@ -14,6 +14,7 @@ import {
   OUTLINE_OPTIONS_WORD_COST,
 } from "../services/usageLedger.js";
 import { getPlan } from "../config/plans.js";
+import { planUpgradeError } from "../services/planGate.js";
 import { generationLimiter, outlineLimiter } from "../middleware/rateLimit.js";
 import { requireUuidParam } from "../utils/validation.js";
 
@@ -200,6 +201,16 @@ generationRouter.post("/outline-options", outlineLimiter, async (req, res, next)
 generationRouter.post("/", generationLimiter, async (req, res, next) => {
   try {
     const usage = await getWordUsage(req.userId);
+
+    // Free no longer generates real draft content at all — outline options
+    // are as far as it goes (see config/plans.js's draftGeneration flag and
+    // OutlineSelect.jsx's paywall, which is the frontend's half of this same
+    // rule and should normally stop the request before it even gets here).
+    // Checked here too since the frontend gate is only a UX nicety, not
+    // something a direct API call is bound by.
+    if (!getPlan(usage.planId).features.draftGeneration) {
+      return res.status(402).json(planUpgradeError("full draft generation"));
+    }
 
     const {
       title,
