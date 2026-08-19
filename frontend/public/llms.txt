@@ -1,0 +1,48 @@
+# Assignya
+
+> Assignya turns an assignment brief into a structured, style-matched first
+> draft that the student reviews and edits before export. It analyses a
+> writing sample into a style profile so drafts read in the student's own
+> voice, cites only real verifiable sources, and formats citations in APA,
+> MLA, Chicago, Harvard, or IEEE.
+
+Assignya is a web application for university and college students. It is a
+drafting assistant: the student always reviews and edits before anything is
+exported, and the tool is positioned for learning support rather than for
+submitting unedited work.
+
+## What it does
+
+- Takes an assignment brief, question, or scenario and produces outline
+  options, then a full first draft from the chosen outline.
+- Matches the student's own writing style via a style profile built from a
+  short writing sample, editable at any time in Account settings.
+- Cites only real, verifiable sources. An automated check traces every
+  citation to an actual source before the draft is delivered.
+- Formats citations and reference lists in APA, MLA, Chicago, Harvard, or IEEE.
+- Exports to Word (.docx) and PDF.
+- Works in the browser on desktop and mobile with nothing to install.
+
+## Plans
+
+- Free: outline previews only, no full draft generation.
+- Starter ($20/mo): 20,000 words.
+- Pro ($35/mo): 50,000 words.
+- Max ($80/mo): 200,000 words.
+
+Subscriptions can be cancelled at any time.
+
+## Pages
+
+- [Home](https://www.assignya.com/): product overview and pricing.
+- [FAQ](https://www.assignya.com/faq): detailed answers on style matching,
+  citation accuracy, privacy, supported subjects, languages, and billing.
+- [Contact](https://www.assignya.com/contact): support enquiries.
+- [Privacy](https://www.assignya.com/privacy): how student work is handled.
+- [Terms](https://www.assignya.com/terms): terms of service.
+
+## Notes
+
+Assignments and writing samples are private to the student's account and are
+not shared or published. Signed-in areas (dashboard, project generation,
+account) are not indexable and are excluded in robots.txt.

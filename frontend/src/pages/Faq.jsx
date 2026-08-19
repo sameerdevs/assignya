@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import Seo from "../components/Seo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
 import { ChevronDownIcon } from "../components/icons.jsx";
@@ -78,8 +79,25 @@ const FAQ = [
 ];
 
 export default function Faq() {
+  // FAQPage structured data, generated from the FAQ array above rather than
+  // written out separately so the two can't drift apart. This is what makes
+  // the questions eligible for Google's rich results, and it's the most
+  // machine-readable form of the answers for anything else parsing the page.
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQ.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  };
+
   return (
     <>
+      <Helmet>
+        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
+      </Helmet>
       <Seo
         title="FAQ - Assignya"
         description="Answers to the questions students ask most about Assignya: writing style matching, citation accuracy, pricing, and how the review step works."

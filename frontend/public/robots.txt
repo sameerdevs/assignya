@@ -1,3 +1,14 @@
+# Everything public is open to every crawler, including the AI ones —
+# GPTBot and OAI-SearchBot (OpenAI/ChatGPT), ClaudeBot (Anthropic),
+# PerplexityBot, Google-Extended (Gemini), CCBot (Common Crawl) and the
+# rest. That is deliberate: being readable by those crawlers is how the
+# product turns up when someone asks an assistant for a tool like this.
+#
+# They are covered by the wildcard below rather than by named blocks on
+# purpose. A named "User-agent: GPTBot" block would make that bot use ONLY
+# that block and ignore every Disallow here, which would expose the signed-in
+# routes. One wildcard keeps the rules in a single place and applies them to
+# everyone.
 User-agent: *
 Allow: /
 Disallow: /dashboard
@@ -8,5 +19,6 @@ Disallow: /account
 Disallow: /admin/
 Disallow: /forgot-password
 Disallow: /reset-password
+Disallow: /verify-email
 
 Sitemap: https://www.assignya.com/sitemap.xml
