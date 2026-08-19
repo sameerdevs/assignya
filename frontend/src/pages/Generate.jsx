@@ -4,6 +4,7 @@ import AppLayout from "../components/AppLayout.jsx";
 import Seo from "../components/Seo.jsx";
 import OutlinePlanningScreen from "../components/OutlinePlanningScreen.jsx";
 import DevSkipButton from "../components/DevSkipButton.jsx";
+import FreeLimitModal from "../components/FreeLimitModal.jsx";
 import { api } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { taskSummary, friendlyGenerationError } from "../utils/format.js";
@@ -185,6 +186,25 @@ export default function Generate() {
     if (user.default_citation_style) setCitationStyle(user.default_citation_style);
     if (user.default_output_format) setOutputFormat(user.default_output_format);
   }, [user]);
+
+  // Second touchpoint for the same soft reminder as Review.jsx: a Free
+  // student who dismissed it after their last generation and came straight
+  // back to start another project gets told again, once, on arrival here.
+  const [showLimitModal, setShowLimitModal] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getUsage()
+      .then(({ usage }) => {
+        if (!cancelled && usage?.planId === "free" && usage.wordsRemaining <= 0) {
+          setShowLimitModal(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [useFootnotes, setUseFootnotes] = useState(false);
   const [numberOfSources, setNumberOfSources] = useState("");
   const [knownSources, setKnownSources] = useState("");
@@ -423,6 +443,7 @@ export default function Generate() {
   return (
     <AppLayout>
       <Seo noindex path="/generate" />
+      {showLimitModal && <FreeLimitModal onDismiss={() => setShowLimitModal(false)} />}
       <div className="page">
         <div className="page-header">
           <div>

@@ -41,12 +41,21 @@ function withTimeout(promise, label) {
 }
 
 // Transient provider errors — model temporarily overloaded, rate-limited,
-// or a momentary gateway hiccup — are worth a couple of quick retries
-// instead of failing the whole generation job outright, since they usually
-// clear within seconds. Anything else (bad API key, invalid request) fails
-// immediately since retrying won't help.
+// a momentary gateway hiccup, or a stalled/slow request timing out — are
+// worth a couple of quick retries instead of failing the whole generation
+// job outright, since they usually clear on the next attempt. Anything else
+// (bad API key, invalid request) fails immediately since retrying won't help.
+//
+// Timeouts were NOT matched here previously — withTimeout()'s own "timed
+// out after Ns" message doesn't contain any of "overloaded"/"rate limit"/
+// etc., and a timeout Error has no .status/.code — so a slow request (which
+// on a long draft is one of the single most common failure modes) got zero
+// retries and skipped the Gemini fallback-model path entirely, failing the
+// whole job outright after the customer had already waited the full
+// REQUEST_TIMEOUT_MS. This was the actual cause behind most of the generic
+// "Something interrupted the generation process" failures users were seeing.
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
-const RETRYABLE_MESSAGE_PATTERN = /UNAVAILABLE|overloaded|high demand|rate.?limit/i;
+const RETRYABLE_MESSAGE_PATTERN = /UNAVAILABLE|overloaded|high demand|rate.?limit|timed out|timeout|ECONNRESET|ETIMEDOUT|ECONNABORTED/i;
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 1500;
 

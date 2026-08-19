@@ -7,6 +7,7 @@ import DevSkipButton from "../components/DevSkipButton.jsx";
 import { api, downloadFile } from "../api/client.js";
 import { taskSummary, exportFilename } from "../utils/format.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import FreeLimitModal from "../components/FreeLimitModal.jsx";
 
 // The per-account exception that allows re-humanizing an already-exported
 // job now comes from the server as user.allow_rehumanize_done. It used to be
@@ -31,6 +32,7 @@ export default function Review() {
   const [sectionHeading, setSectionHeading] = useState("");
   const [sectionInstruction, setSectionInstruction] = useState("");
   const [applyingSection, setApplyingSection] = useState(false);
+  const [showLimitModal, setShowLimitModal] = useState(false);
 
   const load = async () => {
     // Dev-only: the mock job was never created on the backend, so there's
@@ -59,6 +61,29 @@ export default function Review() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // Soft one-time nudge, right as a student first sees their freshly
+  // generated draft: if they're on Free and just used up this month's
+  // 100-word allowance, let them know now rather than have them discover it
+  // only when the next generation silently fails. Skipped for dev-mock jobs
+  // (never real usage) and doesn't re-check on every render, just once when
+  // the job first resolves into the reviewable state.
+  useEffect(() => {
+    if (devMock || job?.status !== "awaiting_review") return;
+    let cancelled = false;
+    api
+      .getUsage()
+      .then(({ usage }) => {
+        if (!cancelled && usage?.planId === "free" && usage.wordsRemaining <= 0) {
+          setShowLimitModal(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.status]);
 
   const saveDraft = async () => {
     if (devMock) return;
@@ -167,6 +192,7 @@ export default function Review() {
   return (
     <AppLayout>
       <Seo noindex path="/review" />
+      {showLimitModal && <FreeLimitModal onDismiss={() => setShowLimitModal(false)} />}
       <div className="page" style={{ maxWidth: 1120 }}>
         <div className="page-header">
           <div>

@@ -57,6 +57,13 @@ export function friendlyGenerationError(rawMessage) {
         "Click Retry. This usually succeeds on the next attempt. If it keeps failing, try shortening your task description or making it more specific, since very long or unusual briefs make this more likely.",
     };
   }
+  if (msg.includes("timed out") || msg.includes("timeout")) {
+    return {
+      title: "This draft took longer than expected to generate.",
+      suggestion:
+        "This can happen with longer or more complex assignments. Click Retry, it usually goes through on the next attempt.",
+    };
+  }
   return {
     title: "Something interrupted the generation process.",
     suggestion: "Click Retry. If it keeps failing, try shortening or clarifying your task description and generating again.",

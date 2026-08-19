@@ -235,11 +235,6 @@ export default function Landing() {
                   <h3>{step.title}</h3>
                   <p>{step.body}</p>
                 </Reveal>
-                {i < STEPS.length - 1 && (
-                  <span className="landing-flow-arrow" aria-hidden="true">
-                    <ArrowRightIcon />
-                  </span>
-                )}
               </Fragment>
             ))}
           </div>
