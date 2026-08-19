@@ -21,9 +21,20 @@ import Account from "./pages/Account.jsx";
 import Plans from "./pages/Plans.jsx";
 import AdminUsage from "./pages/AdminUsage.jsx";
 
+// Unlike PublicOnlyRoute below, this genuinely has to wait — it can't know
+// whether to show private content until the session check resolves. It shows
+// a spinner rather than returning null, because the API it's waiting on can
+// cold-start for 30s+ and a blank screen for that long is indistinguishable
+// from the site being broken.
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div style={{ display: "flex", justifyContent: "center", padding: "4rem" }}>
+        <div className="spinner" role="status" aria-label="Loading" />
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
@@ -39,7 +50,15 @@ function ProtectedRoute({ children }) {
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return null;
+  // Render the form immediately instead of blocking on the session check.
+  // That check is only a convenience — bouncing an already-signed-in user to
+  // their dashboard — not a security boundary, and nothing behind it is
+  // private. Blocking on it meant that whenever the API cold-started (Render
+  // spins the service down; /me has been measured at 22s+), /signup and
+  // /login rendered as a blank white page, and refreshing only restarted the
+  // same wait. A signed-in user now sees the form for a moment before the
+  // redirect, which is a far better failure than a blank screen.
+  if (loading) return children;
   if (user && location.hash !== "#pricing") return <Navigate to="/dashboard" replace />;
   return children;
 }
