@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import { GearIcon, HelpIcon, GlobeIcon, MenuIcon, CloseIcon } from "./icons.jsx";
+import EmailVerificationBanner from "./EmailVerificationBanner.jsx";
 
 export default function AppLayout({ children }) {
   const { user, logout } = useAuth();
@@ -101,7 +102,10 @@ export default function AppLayout({ children }) {
         </div>
       </aside>
 
-      <main className="app-main">{children}</main>
+      <main className="app-main">
+        <EmailVerificationBanner />
+        {children}
+      </main>
     </div>
   );
 }

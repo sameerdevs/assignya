@@ -15,10 +15,18 @@ import {
   loginLockoutSeconds,
   recordLoginFailure,
   clearLoginFailures,
+  verificationEmailLimiter,
 } from "../middleware/rateLimit.js";
+import { requireAuth } from "../middleware/auth.js";
 import { asString } from "../utils/validation.js";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+// Longer than the reset window above on purpose. A reset link is a live
+// credential and should expire fast; a confirmation link only proves the
+// inbox is reachable, and students routinely sign up on a phone and open
+// mail hours later. Too short here just manufactures "expired link" support
+// tickets on day one.
+const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const EMAIL_MAX = 200;
 const NAME_MAX = 120;
 const PASSWORD_MIN = 8;
@@ -41,6 +49,33 @@ function getDummyPasswordHash() {
     dummyPasswordHash = bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 12);
   }
   return dummyPasswordHash;
+}
+
+// Mints a verification token pair: the raw value goes in the emailed link,
+// only the hash is ever stored (same shape as the reset token below).
+function createVerificationToken() {
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
+  return { rawToken, tokenHash, expiresAt };
+}
+
+// Fire-and-forget, matching forgot-password: signup shouldn't block its
+// response on a Resend round-trip. A failed send is recoverable by the user
+// through /resend-verification, so it must not fail the signup itself.
+function sendVerificationEmail({ to, name, rawToken }) {
+  const verifyUrl = `${env.appUrl}/verify-email?token=${rawToken}&email=${encodeURIComponent(to)}`;
+  return sendMail({
+    to,
+    subject: "Confirm your Assignya email address",
+    text: `Hi ${name || "there"},
+
+Welcome to Assignya. Confirm this email address to start generating drafts:
+
+${verifyUrl}
+
+This link expires in 24 hours. If you didn't create an Assignya account, you can safely ignore this email.`,
+  }).catch((err) => console.error("verification: sendMail failed:", err.message));
 }
 
 export const authRouter = Router();
@@ -98,10 +133,13 @@ authRouter.post("/signup", signupLimiter, async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     const defaultPlan = PLANS[DEFAULT_PLAN_ID];
+    const verification = createVerificationToken();
     const userResult = await pool.query(
-      `INSERT INTO users (name, email, password_hash, academic_level, newsletter_opt_in, plan, word_limit)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, name, email, academic_level, created_at, newsletter_opt_in`,
-      [name, email, passwordHash, academicLevel || null, newsletterOptIn === true, defaultPlan.id, defaultPlan.wordLimit]
+      `INSERT INTO users (name, email, password_hash, academic_level, newsletter_opt_in, plan, word_limit,
+                          verification_token, verification_token_expires)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, name, email, academic_level, created_at, newsletter_opt_in`,
+      [name, email, passwordHash, academicLevel || null, newsletterOptIn === true, defaultPlan.id, defaultPlan.wordLimit,
+       verification.tokenHash, verification.expiresAt]
     );
     const user = userResult.rows[0];
 
@@ -128,11 +166,15 @@ authRouter.post("/signup", signupLimiter, async (req, res, next) => {
       [user.id, trimmedAboutYou, JSON.stringify(extractedAttributes)]
     );
 
-    // A brand-new row is always at token_version 0.
+    sendVerificationEmail({ to: user.email, name: user.name, rawToken: verification.rawToken });
+
+    // A brand-new row is always at token_version 0. Still issued despite the
+    // account being unverified — the token gets them into the app shell, and
+    // requireVerifiedEmail is what actually holds the expensive endpoints.
     const token = issueToken(user.id, 0);
     res.status(201).json({
       token,
-      user,
+      user: { ...user, email_verified: false },
       styleExtractionWarning: extractionError,
     });
   } catch (err) {
@@ -162,7 +204,8 @@ authRouter.post("/login", loginLimiter, async (req, res, next) => {
     }
 
     const result = await pool.query(
-      `SELECT id, name, email, password_hash, academic_level, token_version
+      `SELECT id, name, email, password_hash, academic_level, token_version,
+              (email_verified_at IS NOT NULL) AS email_verified
          FROM users WHERE lower(email) = $1 ORDER BY created_at ASC LIMIT 1`,
       [email]
     );
@@ -290,6 +333,91 @@ authRouter.post("/reset-password", passwordResetLimiter, async (req, res, next) 
     await clearLoginFailures(email);
 
     res.json({ message: "Your password has been updated. You can now sign in." });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Redeems the token from the emailed link. Unauthenticated on purpose: the
+// link gets opened in whatever browser the user's mail app hands it to,
+// which very often isn't the one holding their session.
+authRouter.post("/verify-email", passwordResetLimiter, async (req, res, next) => {
+  try {
+    const email = asString(req.body.email, { maxLength: EMAIL_MAX })?.toLowerCase();
+    const token = asString(req.body.token, { maxLength: 200 });
+    if (!email || !token) {
+      return res.status(400).json({ error: "email and token are both required." });
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const result = await pool.query(
+      // ORDER BY / LIMIT mirrors the login lookup: users.email's UNIQUE
+      // constraint is case-sensitive, so two rows differing only in case can
+      // exist, and this has to resolve to the same account login would pick.
+      `SELECT id, email_verified_at, verification_token, verification_token_expires
+       FROM users WHERE lower(email) = $1 ORDER BY created_at ASC LIMIT 1`,
+      [email]
+    );
+    const user = result.rows[0];
+
+    // Idempotent: mail clients prefetch links and users double-click them,
+    // so a second redemption of an already-confirmed address is a success,
+    // not an error. Checked before the token comparison because the token
+    // is wiped on first use and would otherwise fail the match below.
+    if (user?.email_verified_at) {
+      return res.json({ message: "Your email address is already confirmed.", alreadyVerified: true });
+    }
+
+    if (
+      !user ||
+      !user.verification_token ||
+      user.verification_token !== tokenHash ||
+      !user.verification_token_expires ||
+      new Date(user.verification_token_expires) < new Date()
+    ) {
+      return res.status(400).json({ error: "This confirmation link is invalid or has expired." });
+    }
+
+    await pool.query(
+      `UPDATE users SET email_verified_at = now(), verification_token = NULL,
+                        verification_token_expires = NULL
+       WHERE id = $1`,
+      [user.id]
+    );
+
+    res.json({ message: "Your email address is confirmed. You can start generating drafts." });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Authenticated rather than taking an email in the body: the caller is
+// already signed in when the in-app banner offers this, and keying off the
+// session means this endpoint can't be used to probe which addresses are
+// registered or to spray mail at an inbox that never signed up.
+authRouter.post("/resend-verification", requireAuth, verificationEmailLimiter, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT id, name, email, email_verified_at FROM users WHERE id = $1",
+      [req.userId]
+    );
+    const user = result.rows[0];
+    if (!user) return res.status(404).json({ error: "User not found." });
+    if (user.email_verified_at) {
+      return res.json({ message: "Your email address is already confirmed.", alreadyVerified: true });
+    }
+
+    // Fresh token on every resend, which also invalidates the previous
+    // link — otherwise an old email forwarded to someone else stays live.
+    const verification = createVerificationToken();
+    await pool.query(
+      "UPDATE users SET verification_token = $1, verification_token_expires = $2 WHERE id = $3",
+      [verification.tokenHash, verification.expiresAt, user.id]
+    );
+
+    sendVerificationEmail({ to: user.email, name: user.name, rawToken: verification.rawToken });
+
+    res.json({ message: "Confirmation email sent. Check your inbox." });
   } catch (err) {
     next(err);
   }

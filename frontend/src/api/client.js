@@ -94,7 +94,12 @@ async function request(path, { method = "GET", body, isForm = false } = {}) {
   const data = contentType.includes("application/json") ? await res.json() : null;
 
   if (!res.ok) {
-    throw new Error(data?.error || `Request failed (${res.status})`);
+    const err = new Error(data?.error || `Request failed (${res.status})`);
+    // Carried alongside the message so callers can branch on the specific
+    // failure (e.g. EMAIL_NOT_VERIFIED) instead of string-matching copy.
+    err.status = res.status;
+    if (data?.code) err.code = data.code;
+    throw err;
   }
   return data;
 }
@@ -104,6 +109,8 @@ export const api = {
   login: (payload) => request("/auth/login", { method: "POST", body: payload }),
   requestPasswordReset: (email) => request("/auth/forgot-password", { method: "POST", body: { email } }),
   resetPassword: (payload) => request("/auth/reset-password", { method: "POST", body: payload }),
+  verifyEmail: (payload) => request("/auth/verify-email", { method: "POST", body: payload }),
+  resendVerification: () => request("/auth/resend-verification", { method: "POST" }),
 
   me: () => request("/account/me"),
   updateMe: (payload) => request("/account/me", { method: "PUT", body: payload }),

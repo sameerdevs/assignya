@@ -2,7 +2,7 @@ import { Router } from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { pool } from "../db/pool.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
 import { generationQueue } from "../services/queue.js";
 import { generateOutlineOptions } from "../services/generation/outlineOptions.js";
 import { summarizeDraft } from "../services/generation/generate.js";
@@ -19,6 +19,11 @@ import { requireUuidParam } from "../utils/validation.js";
 
 export const generationRouter = Router();
 generationRouter.use(requireAuth);
+// Every route on this router either calls an LLM or queues a job that will.
+// This is the chokepoint where an unconfirmed address stops costing money —
+// it's applied router-wide rather than per-route so a new endpoint added
+// here can't quietly skip the check.
+generationRouter.use(requireVerifiedEmail);
 
 const OUTPUT_DIR = path.resolve("output");
 

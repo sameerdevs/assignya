@@ -135,6 +135,20 @@ export const passwordResetEmailLimiter = rateLimit({
   message: "Too many password reset requests for that email. Please try again later.",
 });
 
+// Resending a verification email is authenticated, so this is keyed on the
+// user rather than the IP: the address is fixed to whatever is on their
+// account, which makes IP-rotation pointless and a shared campus network a
+// non-issue. The cap is per account and exists purely so a stuck user
+// clicking "resend" repeatedly can't run up the Resend bill or get the
+// sending domain flagged.
+export const verificationEmailLimiter = rateLimit({
+  bucket: "verify-email",
+  limit: 5,
+  windowMs: HOUR,
+  key: (req) => (req.userId ? `u:${req.userId}` : "u:unknown"),
+  message: "Too many verification emails requested. Please wait a while before trying again.",
+});
+
 // Public, unauthenticated, writes to the DB and sends mail.
 export const contactLimiter = rateLimit({
   bucket: "contact",

@@ -31,7 +31,8 @@ accountRouter.get("/me", async (req, res, next) => {
   try {
     const result = await pool.query(
       `SELECT id, name, email, academic_level, created_at,
-              default_citation_style, default_output_format, allow_rehumanize_done
+              default_citation_style, default_output_format, allow_rehumanize_done,
+              (email_verified_at IS NOT NULL) AS email_verified
        FROM users WHERE id = $1`,
       [req.userId]
     );
