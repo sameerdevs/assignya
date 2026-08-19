@@ -32,6 +32,17 @@ export function briefSnippet(text, maxLen = 90) {
 export function friendlyGenerationError(rawMessage) {
   const msg = (rawMessage || "").toLowerCase();
 
+  // Checked first, and deliberately not offering Retry: this is the one
+  // failure here that retrying can never clear. The generic fallback at the
+  // bottom would tell the user to click Retry forever.
+  if (msg.includes("confirm your email")) {
+    return {
+      title: "Please confirm your email address before generating drafts.",
+      suggestion:
+        "Check your inbox for the confirmation link. You can send a new one from the banner at the top of the page.",
+    };
+  }
+
   if (msg.includes("overloaded") || msg.includes("high demand") || msg.includes("503") || msg.includes("unavailable")) {
     return {
       title: "Our AI provider was temporarily overloaded while writing this draft.",
