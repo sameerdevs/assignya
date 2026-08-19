@@ -172,8 +172,8 @@ export default function Landing() {
   return (
     <>
       <Seo
-        title="Assignya - AI-Assisted Academic Draft Assistant for Students"
-        description="Turn your assignment brief into a structured, style-matched first draft in minutes. Pick an outline, review every section, then export to Word or PDF."
+        title="Assignya - AI Assignment Maker, Humanized & Undetectable"
+        description="Assignya writes your assignments in minutes. 100% human, every time."
         path="/"
       />
       <PublicLayout>
