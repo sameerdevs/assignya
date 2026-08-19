@@ -172,7 +172,7 @@ export default function Landing() {
   return (
     <>
       <Seo
-        title="Assignya — Turn Deadlines Into Done | AI Assignment Maker"
+        title="Assignya - AI Assignment Maker, Humanized & Undetectable"
         description="Assignya writes your assignments in minutes. 100% human, every time."
         path="/"
       />
