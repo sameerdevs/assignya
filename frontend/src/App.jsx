@@ -20,6 +20,7 @@ import Review from "./pages/Review.jsx";
 import Account from "./pages/Account.jsx";
 import Plans from "./pages/Plans.jsx";
 import AdminUsage from "./pages/AdminUsage.jsx";
+import AppLayout from "./components/AppLayout.jsx";
 
 // Unlike PublicOnlyRoute below, this genuinely has to wait — it can't know
 // whether to show private content until the session check resolves. It shows
@@ -60,6 +61,36 @@ function PublicOnlyRoute({ children }) {
   // redirect, which is a far better failure than a blank screen.
   if (loading) return children;
   if (user && location.hash !== "#pricing") return <Navigate to="/dashboard" replace />;
+  return children;
+}
+
+// The backend enforces this for real (middleware/auth.js's
+// requireVerifiedEmail on the generation router). This exists so an
+// unconfirmed user isn't walked through an entire project brief before the
+// API refuses it — the dashboard banner said to confirm, then "New Project"
+// opened the full form anyway, which reads as the warning being cosmetic.
+//
+// `undefined` is treated as verified: a /me response cached from before this
+// feature shipped has no email_verified field, and a stale session should not
+// be locked out of the product.
+function VerifiedOnlyRoute({ children }) {
+  const { user } = useAuth();
+  if (user && user.email_verified === false) {
+    return (
+      <AppLayout>
+        <div className="card" style={{ maxWidth: 620, margin: "2rem auto" }}>
+          <h2 style={{ marginTop: 0 }}>Confirm your email to start a project</h2>
+          <p>
+            We sent a confirmation link to <strong>{user.email}</strong>. Once you
+            confirm it, you can create projects and generate drafts.
+          </p>
+          <p style={{ marginBottom: 0 }}>
+            Use the “Resend the email” link in the banner above if it hasn't arrived.
+          </p>
+        </div>
+      </AppLayout>
+    );
+  }
   return children;
 }
 
@@ -110,7 +141,9 @@ export default function App() {
           path="/generate"
           element={
             <ProtectedRoute>
-              <Generate />
+              <VerifiedOnlyRoute>
+                <Generate />
+              </VerifiedOnlyRoute>
             </ProtectedRoute>
           }
         />
@@ -118,7 +151,9 @@ export default function App() {
           path="/generate/outline"
           element={
             <ProtectedRoute>
-              <OutlineSelect />
+              <VerifiedOnlyRoute>
+                <OutlineSelect />
+              </VerifiedOnlyRoute>
             </ProtectedRoute>
           }
         />

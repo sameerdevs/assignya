@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import fs from "node:fs";
 import path from "node:path";
 import { pool } from "../db/pool.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
 import { getWordUsage } from "../services/wordUsage.js";
 import { PLANS, getPlan } from "../config/plans.js";
@@ -271,7 +271,14 @@ const EXTRA_WORDS_MAX = 500000;
 // accepted as an arbitrary URL, since this becomes part of a redirect target.
 const CHECKOUT_RETURN_PATHS = ["/account", "/plans"];
 
-accountRouter.post("/checkout", async (req, res, next) => {
+// Verification required before money changes hands. Not about abuse — it's
+// that generation is gated on the same flag, so without this a student could
+// pay for a plan and only then discover they can't generate anything with it.
+// Taking payment for access we're about to refuse is the worse outcome. The
+// billing portal below is deliberately NOT gated: existing subscribers were
+// all backfilled as verified, and locking someone out of managing a
+// subscription they already pay for would be its own bug.
+accountRouter.post("/checkout", requireVerifiedEmail, async (req, res, next) => {
   try {
     const { type } = req.body;
     const returnTo = CHECKOUT_RETURN_PATHS.includes(req.body?.returnTo) ? req.body.returnTo : "/account";
