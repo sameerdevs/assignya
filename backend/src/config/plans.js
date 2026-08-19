@@ -29,6 +29,10 @@ export const PLANS = {
       priorityGeneration: false,
       wordRollover: false,
       dedicatedSupport: false,
+      draftsPerHour: 5,
+      outlinesPerHour: 10,
+      rewritesPerHour: 10,
+      humanizesPerHour: 3,
     },
   },
   starter: {
@@ -50,6 +54,10 @@ export const PLANS = {
       priorityGeneration: false,
       wordRollover: false,
       dedicatedSupport: false,
+      draftsPerHour: 20,
+      outlinesPerHour: 50,
+      rewritesPerHour: 60,
+      humanizesPerHour: 20,
     },
   },
   pro: {
@@ -71,6 +79,10 @@ export const PLANS = {
       priorityGeneration: true,
       wordRollover: false,
       dedicatedSupport: true,
+      draftsPerHour: 40,
+      outlinesPerHour: 100,
+      rewritesPerHour: 120,
+      humanizesPerHour: 40,
     },
   },
   max: {
@@ -92,6 +104,10 @@ export const PLANS = {
       priorityGeneration: true,
       wordRollover: true, // capped
       dedicatedSupport: true,
+      draftsPerHour: 80,
+      outlinesPerHour: 200,
+      rewritesPerHour: 240,
+      humanizesPerHour: 80,
     },
   },
 };

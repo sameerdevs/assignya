@@ -7,7 +7,15 @@ import { env } from "../config/env.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
 import { sendMail } from "../services/email.js";
 import { PLANS, DEFAULT_PLAN_ID } from "../config/plans.js";
-import { loginLimiter, signupLimiter, passwordResetLimiter } from "../middleware/rateLimit.js";
+import {
+  loginLimiter,
+  signupLimiter,
+  passwordResetLimiter,
+  passwordResetEmailLimiter,
+  loginLockoutSeconds,
+  recordLoginFailure,
+  clearLoginFailures,
+} from "../middleware/rateLimit.js";
 import { asString } from "../utils/validation.js";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -140,6 +148,19 @@ authRouter.post("/login", loginLimiter, async (req, res, next) => {
       return res.status(400).json({ error: "email and password are required." });
     }
 
+    // Too many recent wrong passwords for this account. Checked before the
+    // database and before bcrypt, so a locked account also costs an attacker
+    // nothing to keep hitting — and costs us nothing to refuse.
+    const lockedFor = await loginLockoutSeconds(email);
+    if (lockedFor > 0) {
+      return res.status(429).json({
+        error: `Too many failed sign-in attempts for this account. Try again in ${Math.ceil(
+          lockedFor / 60
+        )} minute(s), or reset your password.`,
+        retryAfterSeconds: lockedFor,
+      });
+    }
+
     const result = await pool.query(
       `SELECT id, name, email, password_hash, academic_level, token_version
          FROM users WHERE lower(email) = $1 ORDER BY created_at ASC LIMIT 1`,
@@ -152,13 +173,21 @@ authRouter.post("/login", loginLimiter, async (req, res, next) => {
       // work factor), which is a reliable oracle for enumerating who has an
       // account. Burning the same CPU on both paths removes the signal.
       await bcrypt.compare(password, getDummyPasswordHash());
+      // Counted for unknown emails too, so the lockout can't be used to probe
+      // which addresses are registered.
+      await recordLoginFailure(email);
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
+      await recordLoginFailure(email);
       return res.status(401).json({ error: "Invalid email or password." });
     }
+
+    // A correct password clears the counter immediately, so someone who
+    // simply mistyped a few times isn't left waiting once they get it right.
+    await clearLoginFailures(email);
 
     const token = issueToken(user.id, user.token_version);
     delete user.password_hash;
@@ -169,7 +198,7 @@ authRouter.post("/login", loginLimiter, async (req, res, next) => {
   }
 });
 
-authRouter.post("/forgot-password", passwordResetLimiter, async (req, res, next) => {
+authRouter.post("/forgot-password", passwordResetLimiter, passwordResetEmailLimiter, async (req, res, next) => {
   try {
     const email = asString(req.body.email, { maxLength: EMAIL_MAX })?.toLowerCase();
     if (!email) {
@@ -254,6 +283,11 @@ authRouter.post("/reset-password", passwordResetLimiter, async (req, res, next) 
         WHERE id = $2`,
       [passwordHash, user.id]
     );
+
+    // Clears any failed-login cooldown on this account. The lockout message
+    // tells people to reset their password, so the reset has to actually let
+    // them back in rather than leaving them waiting out the window.
+    await clearLoginFailures(email);
 
     res.json({ message: "Your password has been updated. You can now sign in." });
   } catch (err) {

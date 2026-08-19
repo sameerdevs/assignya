@@ -27,7 +27,12 @@ export async function requireAuth(req, res, next) {
   }
 
   try {
-    const result = await pool.query("SELECT token_version FROM users WHERE id = $1", [payload.sub]);
+    // plan comes along for free in this existing lookup — no extra query —
+    // so downstream rate limiters can scale their caps by tier without
+    // hitting the database again on every request.
+    const result = await pool.query("SELECT token_version, plan FROM users WHERE id = $1", [
+      payload.sub,
+    ]);
     const user = result.rows[0];
     // Deleted account, or a token minted before the user's last "log out
     // everywhere" event (password change / password reset — see
@@ -38,6 +43,7 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: "Your session has expired. Please sign in again." });
     }
     req.userId = payload.sub;
+    req.userPlanId = user.plan;
     next();
   } catch (err) {
     next(err);
