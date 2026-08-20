@@ -21,7 +21,6 @@ import {
   GraduationCapIcon,
   GraduationCapFilledIcon,
   ShieldIcon,
-  SparkleIcon,
   StarIcon,
   TargetIcon,
   UsersIcon,
@@ -181,7 +180,6 @@ export default function Landing() {
         <div className="landing-hero-grid">
           <div>
             <span className="landing-eyebrow">
-              <SparkleIcon />
               <span className="landing-eyebrow-text">Turn deadlines into done.</span>
             </span>
             <h1>
