@@ -211,6 +211,7 @@ export default function Landing() {
                 loop
                 muted
                 playsInline
+                role="img"
                 aria-label="Assignya turning an assignment brief into a formatted first draft"
               />
             </div>
@@ -346,7 +347,7 @@ export default function Landing() {
               <div className="outline-plan-icon">
                 <GraduationCapFilledIcon width={22} height={22} />
               </div>
-              <h4>Humanizing Your Draft</h4>
+              <h3>Humanizing Your Draft</h3>
               <p className="outline-plan-message">
                 Running your draft through Assignya Humanizer&trade; to smooth flow and vocabulary
                 before export.
@@ -377,7 +378,7 @@ export default function Landing() {
             </div>
 
             <div className="card outline-plan-card draft-preview-card">
-              <h4>Live Draft Preview</h4>
+              <h3>Live Draft Preview</h3>
               <div className="draft-preview-sections">
                 <div className="draft-preview-section writing">
                   <div className="draft-preview-heading">

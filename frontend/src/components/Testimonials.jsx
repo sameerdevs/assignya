@@ -52,7 +52,7 @@ const AVERAGE_RATING = 4.8;
 
 function Stars({ count }) {
   return (
-    <div className="testimonial-stars" aria-label={`${count} out of 5 stars`}>
+    <div className="testimonial-stars" role="img" aria-label={`${count} out of 5 stars`}>
       {Array.from({ length: 5 }).map((_, i) => (
         <StarIcon key={i} className={i < count ? "star-filled" : "star-empty"} />
       ))}

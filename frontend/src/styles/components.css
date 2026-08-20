@@ -1716,7 +1716,8 @@ input[type="range"] {
   padding: 20px;
 }
 
-.outline-plan-card h4 {
+.outline-plan-card h4,
+.outline-plan-card h3 {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -4164,7 +4165,9 @@ input[type="range"] {
 }
 
 .draft-quality-card h4,
-.draft-preview-card h4 {
+.draft-preview-card h4,
+.draft-quality-card h3,
+.draft-preview-card h3 {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;

@@ -176,7 +176,7 @@ export default function PublicLayout({ children }) {
         </div>
       </div>
 
-      {children}
+      <main>{children}</main>
 
       <footer className="public-footer">
         <div className="public-footer-inner">
