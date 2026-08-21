@@ -6,12 +6,13 @@ import ThemeToggle from "../components/ThemeToggle.jsx";
 import Seo from "../components/Seo.jsx";
 import { api } from "../api/client.js";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
+import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 const PAID_PLAN_IDS = ["starter", "pro", "max"];
 
 export default function Signup() {
-  const { signup } = useAuth();
+  const { signup, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { theme } = useTheme();
@@ -29,34 +30,54 @@ export default function Signup() {
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
+  // Shared by the password form and the Google button: both land a brand-new
+  // account in the same place, and the checkout hand-off below has to happen
+  // either way. isNewUser is false when Google signed in an existing account,
+  // which shouldn't be shown the first-run writing-sample prompt again.
+  const finishSignup = async ({ isNewUser = true } = {}) => {
+    // Arrived here via a pricing card CTA (?plan=starter/pro/max) — send
+    // the new account straight into Stripe Checkout for that plan instead
+    // of the dashboard, so picking a paid plan on the landing page doesn't
+    // require a second trip to Account Settings afterward.
+    const planParam = searchParams.get("plan");
+    if (PAID_PLAN_IDS.includes(planParam)) {
+      try {
+        const { checkoutUrl } = await api.checkoutPlan(planParam);
+        if (checkoutUrl) {
+          window.location.href = checkoutUrl;
+          return;
+        }
+      } catch {
+        // Checkout couldn't be started — fall through to the dashboard
+        // rather than stranding a successfully-created account on an error.
+      }
+    }
+    // promptWritingSample tells Dashboard.jsx to show WritingSampleModal
+    // once, right after a fresh signup — not on every visit with an empty
+    // style profile, just this first landing.
+    navigate("/dashboard", { state: { promptWritingSample: isNewUser } });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
       await signup(form);
+      await finishSignup({ isNewUser: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-      // Arrived here via a pricing card CTA (?plan=starter/pro/max) — send
-      // the new account straight into Stripe Checkout for that plan instead
-      // of the dashboard, so picking a paid plan on the landing page doesn't
-      // require a second trip to Account Settings afterward.
-      const planParam = searchParams.get("plan");
-      if (PAID_PLAN_IDS.includes(planParam)) {
-        try {
-          const { checkoutUrl } = await api.checkoutPlan(planParam);
-          if (checkoutUrl) {
-            window.location.href = checkoutUrl;
-            return;
-          }
-        } catch {
-          // Checkout couldn't be started — fall through to the dashboard
-          // rather than stranding a successfully-created account on an error.
-        }
-      }
-      // promptWritingSample tells Dashboard.jsx to show WritingSampleModal
-      // once, right after a fresh signup — not on every visit with an empty
-      // style profile, just this first landing.
-      navigate("/dashboard", { state: { promptWritingSample: true } });
+  const handleGoogle = async (credential) => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const { isNewUser } = await loginWithGoogle(credential);
+      await finishSignup({ isNewUser });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -159,6 +180,8 @@ export default function Signup() {
             {submitting ? "Creating account..." : "Create Account"}
           </button>
         </form>
+
+        <GoogleSignInButton onCredential={handleGoogle} text="signup_with" />
 
         <p style={{ textAlign: "center", marginTop: 18, fontSize: "0.85rem" }}>
           Already have an account? <Link to="/login">Sign In</Link>

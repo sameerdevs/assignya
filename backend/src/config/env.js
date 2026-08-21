@@ -109,6 +109,13 @@ export const env = {
   humanizerApiUrl: process.env.HUMANIZER_API_URL || "https://v2-humanizer.rephrasy.ai/api/",
   humanizerApiKey: process.env.HUMANIZER_API_KEY || null,
 
+  // "Sign in with Google" (routes/auth.js's POST /auth/google). Only the
+  // client id is needed: the frontend gets an ID token from Google directly
+  // and we verify its signature against Google's public keys, so there is no
+  // authorization-code exchange and therefore no client secret to keep. Unset
+  // = the feature is simply off, and the button doesn't render.
+  googleClientId: process.env.GOOGLE_CLIENT_ID || null,
+
   // Comma-separated allowlist of user emails permitted to read the
   // /api/admin/token-usage endpoint (see routes/admin.js) — business/cost
   // data, not something every signed-in student should see. Empty means

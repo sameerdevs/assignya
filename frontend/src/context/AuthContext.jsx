@@ -40,13 +40,23 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  // Same endpoint for signup and sign-in: only Google knows whether this
+  // person already has an account, so the server decides and reports back
+  // via isNewUser (used to decide whether to show the writing-sample prompt).
+  const loginWithGoogle = async (credential) => {
+    const data = await api.googleAuth({ credential });
+    setToken(data.token);
+    setUser(data.user);
+    return data;
+  };
+
   const logout = () => {
     setToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser: loadUser }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, loginWithGoogle, logout, refreshUser: loadUser }}>
       {children}
     </AuthContext.Provider>
   );

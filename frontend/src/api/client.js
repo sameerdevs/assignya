@@ -107,6 +107,7 @@ async function request(path, { method = "GET", body, isForm = false } = {}) {
 export const api = {
   signup: (payload) => request("/auth/signup", { method: "POST", body: payload }),
   login: (payload) => request("/auth/login", { method: "POST", body: payload }),
+  googleAuth: (payload) => request("/auth/google", { method: "POST", body: payload }),
   requestPasswordReset: (email) => request("/auth/forgot-password", { method: "POST", body: { email } }),
   resetPassword: (payload) => request("/auth/reset-password", { method: "POST", body: payload }),
   verifyEmail: (payload) => request("/auth/verify-email", { method: "POST", body: payload }),

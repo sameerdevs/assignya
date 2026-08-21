@@ -2,6 +2,7 @@ import { Router } from "express";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { OAuth2Client } from "google-auth-library";
 import { pool } from "../db/pool.js";
 import { env } from "../config/env.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
@@ -16,6 +17,7 @@ import {
   recordLoginFailure,
   clearLoginFailures,
   verificationEmailLimiter,
+  googleAuthLimiter,
 } from "../middleware/rateLimit.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asString } from "../utils/validation.js";
@@ -222,6 +224,16 @@ authRouter.post("/login", loginLimiter, async (req, res, next) => {
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
+    // Google-only accounts have no hash (migration 027), and bcrypt.compare
+    // throws on null rather than returning false. Answered with the same
+    // generic message as a wrong password so this can't be used to probe
+    // which addresses signed up through Google.
+    if (!user.password_hash) {
+      await bcrypt.compare(password, getDummyPasswordHash());
+      await recordLoginFailure(email);
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
       await recordLoginFailure(email);
@@ -236,6 +248,122 @@ authRouter.post("/login", loginLimiter, async (req, res, next) => {
     delete user.password_hash;
     delete user.token_version;
     res.json({ token, user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Sign in with Google
+// ---------------------------------------------------------------------------
+
+// Lazily built so an unset GOOGLE_CLIENT_ID doesn't throw at import time —
+// the feature is optional, and the route below answers 503 when it's off.
+let googleClient = null;
+function getGoogleClient() {
+  if (!googleClient) googleClient = new OAuth2Client(env.googleClientId);
+  return googleClient;
+}
+
+// Handles both signup and login: Google is the one who knows whether this
+// person already exists, so splitting it into two endpoints would just mean
+// the frontend guessing and getting it wrong half the time.
+//
+// Takes an ID token (a JWT Google signed), not an authorization code.
+// verifyIdToken checks the signature against Google's rotating public keys
+// plus the audience and expiry, so a forged or replayed-from-another-app
+// token is rejected here rather than becoming an account.
+authRouter.post("/google", googleAuthLimiter, async (req, res, next) => {
+  try {
+    if (!env.googleClientId) {
+      return res.status(503).json({ error: "Google sign-in is not configured on this server." });
+    }
+    const credential = asString(req.body.credential, { maxLength: 4000 });
+    if (!credential) {
+      return res.status(400).json({ error: "credential is required." });
+    }
+
+    let payload;
+    try {
+      const ticket = await getGoogleClient().verifyIdToken({
+        idToken: credential,
+        audience: env.googleClientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      // Deliberately not echoing the library's message: it distinguishes
+      // expired-vs-wrong-audience-vs-bad-signature, which is more detail than
+      // an unauthenticated caller needs about why their forgery failed.
+      return res.status(401).json({ error: "Could not verify that Google sign-in. Please try again." });
+    }
+
+    // email_verified false means Google itself hasn't confirmed the address.
+    // Trusting it anyway would let someone claim an address they don't own
+    // and, through the linking branch below, walk into an existing account.
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      return res.status(401).json({ error: "Your Google account doesn't have a verified email address." });
+    }
+
+    const googleSub = payload.sub;
+    const email = payload.email.toLowerCase();
+    const name = payload.name?.slice(0, NAME_MAX) || email.split("@")[0];
+
+    // Match on sub first, then fall back to email. The fallback is what links
+    // a Google sign-in to an account that was originally created with a
+    // password — safe only because Google vouched for the address above.
+    const existing = await pool.query(
+      `SELECT id, name, email, academic_level, token_version, google_sub,
+              (email_verified_at IS NOT NULL) AS email_verified
+         FROM users
+        WHERE google_sub = $1 OR lower(email) = $2
+        ORDER BY (google_sub = $1) DESC, created_at ASC
+        LIMIT 1`,
+      [googleSub, email]
+    );
+    const found = existing.rows[0];
+
+    if (found) {
+      // Backfill google_sub on first Google sign-in for a password account,
+      // so subsequent logins match on sub and survive an email rename.
+      // Confirming the address at the same time: reaching this branch means
+      // Google verified it, which is exactly what our own emailed link proves.
+      if (!found.google_sub) {
+        await pool.query(
+          `UPDATE users SET google_sub = $1, email_verified_at = COALESCE(email_verified_at, now())
+            WHERE id = $2`,
+          [googleSub, found.id]
+        );
+      }
+      const token = issueToken(found.id, found.token_version);
+      delete found.token_version;
+      delete found.google_sub;
+      return res.json({ token, user: { ...found, email_verified: true }, isNewUser: false });
+    }
+
+    // New account. password_hash stays NULL (see migration 027) and
+    // academic_level is unset — Google doesn't supply it, and every consumer
+    // already falls back to "not specified" (see generation/generate.js), so
+    // it's collected later in Account settings rather than blocking signup.
+    const defaultPlan = PLANS[DEFAULT_PLAN_ID];
+    const inserted = await pool.query(
+      `INSERT INTO users (name, email, google_sub, plan, word_limit, email_verified_at, newsletter_opt_in)
+       VALUES ($1, $2, $3, $4, $5, now(), $6)
+       RETURNING id, name, email, academic_level, created_at, newsletter_opt_in`,
+      [name, email, googleSub, defaultPlan.id, defaultPlan.wordLimit, req.body.newsletterOptIn === true]
+    );
+    const user = inserted.rows[0];
+
+    // Mirrors the password signup path: the post-signup writing-sample prompt
+    // does an UPDATE, so the row has to exist for it to have something to
+    // update.
+    await pool.query(
+      `INSERT INTO style_profiles (user_id, raw_paragraph, extracted_attributes)
+       VALUES ($1, '', '{}'::jsonb)`,
+      [user.id]
+    );
+
+    const token = issueToken(user.id, 0);
+    res.status(201).json({ token, user: { ...user, email_verified: true }, isNewUser: true });
   } catch (err) {
     next(err);
   }

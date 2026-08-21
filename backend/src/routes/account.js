@@ -32,7 +32,8 @@ accountRouter.get("/me", async (req, res, next) => {
     const result = await pool.query(
       `SELECT id, name, email, academic_level, created_at,
               default_citation_style, default_output_format, allow_rehumanize_done,
-              (email_verified_at IS NOT NULL) AS email_verified
+              (email_verified_at IS NOT NULL) AS email_verified,
+              (password_hash IS NOT NULL) AS has_password
        FROM users WHERE id = $1`,
       [req.userId]
     );
@@ -119,6 +120,18 @@ accountRouter.delete("/me", async (req, res, next) => {
     if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
 
     const { password_hash, stripe_customer_id, stripe_subscription_id } = result.rows[0];
+    // A Google-only account (migration 027) has no hash to compare against,
+    // and bcrypt.compare throws on a null one. Rather than dropping the
+    // confirmation bar for exactly the accounts that can't meet it, send
+    // them through "set a password" first — deletion is irreversible and
+    // cascades, so it should stay the hardest thing in here to do by
+    // accident.
+    if (!password_hash) {
+      return res.status(400).json({
+        error:
+          "This account signs in with Google and has no password yet. Set a password in Account settings first, then delete.",
+      });
+    }
     const matches = await bcrypt.compare(password, password_hash);
     if (!matches) return res.status(401).json({ error: "Incorrect password." });
 
@@ -161,8 +174,8 @@ accountRouter.delete("/me", async (req, res, next) => {
 accountRouter.put("/password", async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: "currentPassword and newPassword are both required." });
+    if (!newPassword) {
+      return res.status(400).json({ error: "newPassword is required." });
     }
     if (newPassword.length < 8) {
       return res.status(400).json({ error: "New password must be at least 8 characters." });
@@ -170,8 +183,19 @@ accountRouter.put("/password", async (req, res, next) => {
     const result = await pool.query("SELECT password_hash FROM users WHERE id = $1", [req.userId]);
     if (!result.rows[0]) return res.status(404).json({ error: "User not found." });
 
-    const matches = await bcrypt.compare(currentPassword, result.rows[0].password_hash);
-    if (!matches) return res.status(401).json({ error: "Current password is incorrect." });
+    // Doubles as "set an initial password" for a Google-only account, which
+    // has no current password to prove (migration 027). Requiring one would
+    // lock those users out of ever having a password, and there's no security
+    // gained: requireAuth already proved they hold a valid session for this
+    // account, which is the same thing currentPassword establishes.
+    const existingHash = result.rows[0].password_hash;
+    if (existingHash) {
+      if (!currentPassword) {
+        return res.status(400).json({ error: "currentPassword and newPassword are both required." });
+      }
+      const matches = await bcrypt.compare(currentPassword, existingHash);
+      if (!matches) return res.status(401).json({ error: "Current password is incorrect." });
+    }
 
     const newHash = await bcrypt.hash(newPassword, 12);
     // Bumping token_version revokes every JWT issued before this moment

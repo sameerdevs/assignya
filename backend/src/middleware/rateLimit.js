@@ -109,6 +109,17 @@ export const signupLimiter = rateLimit({
   message: "Too many accounts created from this network in the last hour. Please try again later.",
 });
 
+// Google sign-in. Verifying an ID token costs a signature check against
+// cached Google keys, so it's cheap — but the endpoint can still create
+// accounts, so it gets the same order of cap as signup rather than an
+// unlimited one. Shared by returning users signing in, hence the headroom.
+export const googleAuthLimiter = rateLimit({
+  bucket: "google-auth",
+  limit: 40,
+  windowMs: HOUR,
+  message: "Too many Google sign-in attempts from this network. Please try again later.",
+});
+
 // Password reset sends real email through Resend, so it's both a bill and a
 // way to get your sending domain flagged for spam. Capped per IP generously,
 // and separately per email address below so one person's inbox can't be

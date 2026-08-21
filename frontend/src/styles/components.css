@@ -4378,3 +4378,31 @@ input[type="range"] {
     text-align: center;
   }
 }
+
+/* "Sign in with Google" — the button itself is markup Google renders, so
+   these rules only handle the divider above it and the centring around it. */
+.google-signin {
+  margin-top: 18px;
+}
+
+.google-signin-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
+}
+
+.google-signin-divider::before,
+.google-signin-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.google-signin-button {
+  display: flex;
+  justify-content: center;
+}

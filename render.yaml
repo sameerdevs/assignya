@@ -67,6 +67,12 @@ services:
         value: "Assignya <noreply@assignya.com>"
       - key: CONTACT_EMAIL_TO
         value: contact@assignya.com
+      # "Sign in with Google" — the OAuth 2.0 Web application client id from
+      # the Google Cloud console. Not a secret (it ships to the browser in
+      # the frontend bundle too), but kept unsynced so it isn't baked into
+      # the blueprint. Unset = the feature is simply off.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       # Stripe billing — see src/services/stripe.js and src/config/env.js.
       # Price IDs come from backend/scripts/createStripeProducts.js output.
       - key: STRIPE_SECRET_KEY

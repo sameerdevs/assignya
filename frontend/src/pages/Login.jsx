@@ -5,9 +5,10 @@ import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import Seo from "../components/Seo.jsx";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
+import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const { theme } = useTheme();
   const wordmarkSrc = theme === "dark" ? "/assignya-wordmark-dark.png" : "/assignya-wordmark.png";
@@ -23,6 +24,19 @@ export default function Login() {
     setSubmitting(true);
     try {
       await login(email, password);
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async (credential) => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await loginWithGoogle(credential);
       navigate("/dashboard");
     } catch (err) {
       setError(err.message);
@@ -86,6 +100,8 @@ export default function Login() {
             {submitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <GoogleSignInButton onCredential={handleGoogle} text="signin_with" />
 
         <p style={{ textAlign: "center", marginTop: 18, fontSize: "0.85rem" }}>
           New here? <Link to="/signup">Create an Account</Link>
