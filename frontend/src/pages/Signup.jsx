@@ -7,6 +7,8 @@ import Seo from "../components/Seo.jsx";
 import { api } from "../api/client.js";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
+import SlowRequestNotice from "../components/SlowRequestNotice.jsx";
+import { useSlowRequestNotice } from "../hooks/useSlowRequestNotice.js";
 
 const ACADEMIC_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Other"];
 const PAID_PLAN_IDS = ["starter", "pro", "max"];
@@ -27,6 +29,8 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  // Covers the Google button too, since handleGoogle sets the same flag.
+  const showSlowNotice = useSlowRequestNotice(submitting);
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -179,6 +183,14 @@ export default function Signup() {
           <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
             {submitting ? "Creating account..." : "Create Account"}
           </button>
+
+          {showSlowNotice && (
+            <SlowRequestNotice>
+              Still working on it. Your details are fine — our server just needs a
+              moment to wake up. You'll be signed in automatically, so there's no
+              need to submit again.
+            </SlowRequestNotice>
+          )}
         </form>
 
         <GoogleSignInButton onCredential={handleGoogle} text="signup_with" />

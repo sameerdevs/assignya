@@ -4406,3 +4406,19 @@ input[type="range"] {
   display: flex;
   justify-content: center;
 }
+
+/* Shown only after a sign-in/signup has run long enough to look stuck —
+   see hooks/useSlowRequestNotice.js. Styled as calm information rather than
+   an error: the red error-banner treatment here would cause exactly the
+   "something's wrong with my details" reaction this is meant to prevent. */
+.auth-slow-notice {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  color: var(--color-ink-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: center;
+}

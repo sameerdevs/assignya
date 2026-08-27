@@ -6,6 +6,8 @@ import ThemeToggle from "../components/ThemeToggle.jsx";
 import Seo from "../components/Seo.jsx";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
+import SlowRequestNotice from "../components/SlowRequestNotice.jsx";
+import { useSlowRequestNotice } from "../hooks/useSlowRequestNotice.js";
 
 export default function Login() {
   const { login, loginWithGoogle } = useAuth();
@@ -17,6 +19,8 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  // Covers the Google button too, since handleGoogle sets the same flag.
+  const showSlowNotice = useSlowRequestNotice(submitting);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -99,6 +103,14 @@ export default function Login() {
           <button className="btn btn-primary btn-block" disabled={submitting} type="submit">
             {submitting ? "Signing in..." : "Sign In"}
           </button>
+
+          {showSlowNotice && (
+            <SlowRequestNotice>
+              Still working on it. Your email and password are fine — our server
+              just needs a moment to wake up. You'll be signed in automatically,
+              so there's no need to try again.
+            </SlowRequestNotice>
+          )}
         </form>
 
         <GoogleSignInButton onCredential={handleGoogle} text="signin_with" />
