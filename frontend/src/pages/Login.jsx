@@ -105,11 +105,7 @@ export default function Login() {
           </button>
 
           {showSlowNotice && (
-            <SlowRequestNotice>
-              Still working on it. Your email and password are fine — our server
-              just needs a moment to wake up. You'll be signed in automatically,
-              so there's no need to try again.
-            </SlowRequestNotice>
+            <SlowRequestNotice>Almost there — you'll be signed in shortly.</SlowRequestNotice>
           )}
         </form>
 

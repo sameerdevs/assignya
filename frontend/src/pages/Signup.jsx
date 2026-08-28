@@ -185,11 +185,7 @@ export default function Signup() {
           </button>
 
           {showSlowNotice && (
-            <SlowRequestNotice>
-              Still working on it. Your details are fine — our server just needs a
-              moment to wake up. You'll be signed in automatically, so there's no
-              need to submit again.
-            </SlowRequestNotice>
+            <SlowRequestNotice>Almost there — setting up your account.</SlowRequestNotice>
           )}
         </form>
 
