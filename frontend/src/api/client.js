@@ -5,6 +5,27 @@ const TOKEN_KEY = "draft_assistant_token";
 // backend, different origins) this points at the deployed API.
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
+// Fired when an auth page mounts, purely for its side effect on the server.
+//
+// The API sleeps after ~15 minutes of no traffic (Render free tier), and the
+// request that wakes it pays ~25s while it boots. Today that cost lands on
+// the submit, so the person sits in front of a frozen button. Waking the
+// server when the page loads instead moves the boot into the time they spend
+// typing their email and password — perhaps 15-20 seconds that was
+// previously doing nothing — so by the time they hit submit the server is
+// usually already up.
+//
+// /health rather than an API route: it touches no database and needs no
+// auth, so it is the cheapest thing that still forces a boot. Failures are
+// swallowed on purpose — nothing on the page depends on this, and a warm-up
+// that errors must never surface to the user.
+let warmUpStarted = false;
+export function warmUpApi() {
+  if (warmUpStarted) return;
+  warmUpStarted = true;
+  fetch(`${API_BASE}/health`, { method: "GET", cache: "no-store" }).catch(() => {});
+}
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }

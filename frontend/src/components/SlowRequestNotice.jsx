@@ -12,8 +12,9 @@
  */
 export default function SlowRequestNotice({ children }) {
   return (
-    <p className="auth-slow-notice" role="status" aria-live="polite">
-      {children}
-    </p>
+    <div className="auth-slow-notice" role="status" aria-live="polite">
+      <span className="auth-slow-notice-spinner" aria-hidden="true" />
+      <span>{children}</span>
+    </div>
   );
 }

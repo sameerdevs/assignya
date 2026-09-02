@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { warmUpApi } from "../api/client.js";
 import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import Seo from "../components/Seo.jsx";
@@ -21,6 +22,11 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   // Covers the Google button too, since handleGoogle sets the same flag.
   const showSlowNotice = useSlowRequestNotice(submitting);
+
+  // Wake the API while the form is being filled in, not when it's submitted.
+  useEffect(() => {
+    warmUpApi();
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

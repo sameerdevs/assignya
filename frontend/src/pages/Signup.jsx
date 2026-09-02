@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import Seo from "../components/Seo.jsx";
-import { api } from "../api/client.js";
+import { api, warmUpApi } from "../api/client.js";
 import { EyeIcon, EyeOffIcon } from "../components/icons.jsx";
 import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
 import SlowRequestNotice from "../components/SlowRequestNotice.jsx";
@@ -31,6 +31,11 @@ export default function Signup() {
   const [submitting, setSubmitting] = useState(false);
   // Covers the Google button too, since handleGoogle sets the same flag.
   const showSlowNotice = useSlowRequestNotice(submitting);
+
+  // Wake the API while the form is being filled in, not when it's submitted.
+  useEffect(() => {
+    warmUpApi();
+  }, []);
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 

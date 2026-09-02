@@ -4408,17 +4408,59 @@ input[type="range"] {
 }
 
 /* Shown only after a sign-in/signup has run long enough to look stuck —
-   see hooks/useSlowRequestNotice.js. Styled as calm information rather than
-   an error: the red error-banner treatment here would cause exactly the
-   "something's wrong with my details" reaction this is meant to prevent. */
+   see hooks/useSlowRequestNotice.js.
+
+   Built on the existing "running" status tokens rather than a one-off colour,
+   so it reads as the same in-progress state the app already uses elsewhere
+   and re-themes for dark mode automatically.
+
+   What made the first version hard to see wasn't the text contrast (that was
+   actually fine at 5.7:1) — it was that the whole box vanished into the card.
+   Its translucent fill sat at 1.10:1 against white and its border at 1.38:1,
+   so there was no edge to catch the eye, and muted grey type on a barely
+   tinted panel reads as de-emphasised: the opposite of what something
+   competing with a frozen-looking button needs. The solid --color-primary
+   border here is 5.55:1 against the card, which is what actually fixes it. */
 .auth-slow-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   margin: 14px 0 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(99, 102, 241, 0.08);
-  border: 1px solid rgba(99, 102, 241, 0.25);
-  color: var(--color-ink-muted);
-  font-size: 0.82rem;
-  line-height: 1.5;
-  text-align: center;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-status-running-bg);
+  border: 1px solid var(--color-primary);
+  color: var(--color-status-running-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+
+/* A moving element is the actual reassurance here — a static box can still
+   look like part of a frozen page, whereas something spinning proves the
+   tab is alive and working. */
+.auth-slow-notice-spinner {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: auth-slow-notice-spin 0.7s linear infinite;
+}
+
+@keyframes auth-slow-notice-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Respect a reduced-motion preference: the notice still needs to be legible,
+   it just stops spinning. */
+@media (prefers-reduced-motion: reduce) {
+  .auth-slow-notice-spinner {
+    animation: none;
+    border-top-color: currentColor;
+    opacity: 0.5;
+  }
 }
