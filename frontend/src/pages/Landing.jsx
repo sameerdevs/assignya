@@ -220,7 +220,6 @@ export default function Landing() {
                   <span className="landing-flow-icon">
                     <step.icon />
                   </span>
-                  <span className="landing-flow-num">{`0${i + 1}`}</span>
                   <h3>{step.title}</h3>
                   <p>{step.body}</p>
                 </Reveal>

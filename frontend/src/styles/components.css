@@ -2210,8 +2210,13 @@ input[type="range"] {
   animation: hero-marquee-scroll 30s linear infinite;
 }
 
-.hero-marquee:hover .hero-marquee-track {
-  animation-play-state: paused;
+/* (hover: hover) excludes touch-only devices — without it, tapping a tile
+   on a phone can "stick" the :hover state (mobile browsers simulate hover
+   on tap) and freeze the scroll until the user taps elsewhere. */
+@media (hover: hover) {
+  .hero-marquee:hover .hero-marquee-track {
+    animation-play-state: paused;
+  }
 }
 
 .hero-marquee-tile {
@@ -2392,24 +2397,6 @@ input[type="range"] {
   transform: translateY(-6px);
   box-shadow: var(--shadow-lg);
   border-color: var(--brand-blue);
-}
-
-.landing-flow-num {
-  position: absolute;
-  top: 20px;
-  right: 22px;
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 500;
-  /* --color-border-strong reads fine as a hairline/border but fails WCAG
-     contrast (~1.6:1 on white) as real text — swapped for --color-ink-muted
-     (~6.25:1), which still reads as subtle/secondary next to the heading. */
-  color: var(--color-ink-muted);
-  transition: color 0.25s ease;
-}
-
-.landing-flow-step:hover .landing-flow-num {
-  color: var(--brand-blue);
 }
 
 .landing-flow-icon {
