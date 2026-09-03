@@ -2,12 +2,16 @@ import { Worker } from "bullmq";
 import { pathToFileURL } from "node:url";
 import { connection, billingQueue, BILLING_QUEUE_NAME } from "../services/queue.js";
 import { applyMonthlyRollover } from "../services/wordRollover.js";
+import { expirePastDeadlineReferrals } from "../services/referrals.js";
 
 const MONTHLY_ROLLOVER_JOB = "monthly-rollover";
+const REFERRAL_EXPIRY_SWEEP_JOB = "referral-expiry-sweep";
 
 async function processJob(job) {
   if (job.name === MONTHLY_ROLLOVER_JOB) {
     await applyMonthlyRollover();
+  } else if (job.name === REFERRAL_EXPIRY_SWEEP_JOB) {
+    await expirePastDeadlineReferrals();
   }
 }
 
@@ -21,6 +25,17 @@ export function scheduleMonthlyRollover() {
     MONTHLY_ROLLOVER_JOB,
     {},
     { repeat: { pattern: "0 0 1 * *" }, jobId: MONTHLY_ROLLOVER_JOB }
+  );
+}
+
+// Runs daily at 03:00 — a friend who hasn't bought a paid plan within 30
+// days of signing up stops being eligible to convert (see
+// services/referrals.js's expirePastDeadlineReferrals).
+export function scheduleReferralExpirySweep() {
+  return billingQueue.add(
+    REFERRAL_EXPIRY_SWEEP_JOB,
+    {},
+    { repeat: { pattern: "0 3 * * *" }, jobId: REFERRAL_EXPIRY_SWEEP_JOB }
   );
 }
 
@@ -38,4 +53,5 @@ const isMainModule = process.argv[1] && import.meta.url === pathToFileURL(proces
 if (isMainModule) {
   startBillingWorker();
   scheduleMonthlyRollover();
+  scheduleReferralExpirySweep();
 }

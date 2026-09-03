@@ -2,6 +2,9 @@ import { Router } from "express";
 import { pool } from "../db/pool.js";
 import { env } from "../config/env.js";
 import { getStripe, applySubscriptionToUser, revertUserToFree } from "../services/stripe.js";
+import { handleReferralConversion } from "../services/referrals.js";
+
+const REFERRAL_REWARD_CAP_PCT = 100;
 
 export const stripeWebhookRouter = Router();
 
@@ -47,6 +50,18 @@ stripeWebhookRouter.post("/", async (req, res) => {
         if (session.mode === "subscription") {
           const subscription = await getStripe().subscriptions.retrieve(session.subscription);
           await applySubscriptionToUser(subscription);
+
+          // A referred friend's first paid subscription is the conversion
+          // event (see services/referrals.js) — resolve them by customer id
+          // rather than session.metadata, since that's already the single
+          // source of truth applySubscriptionToUser itself just wrote from.
+          const refereeResult = await pool.query("SELECT id FROM users WHERE stripe_customer_id = $1", [
+            subscription.customer,
+          ]);
+          const refereeUserId = refereeResult.rows[0]?.id;
+          if (refereeUserId) {
+            await handleReferralConversion(refereeUserId);
+          }
         } else if (session.mode === "payment") {
           const userId = session.metadata?.userId;
           const quantity = Number(session.metadata?.quantity);
@@ -68,6 +83,80 @@ stripeWebhookRouter.post("/", async (req, res) => {
         await revertUserToFree(event.data.object);
         break;
 
+      // Draft renewal invoices only — fired before Stripe finalizes the
+      // invoice (typically ~1 hour later), which is the only window a
+      // discount can still be attached in. One-time "extra words" invoices
+      // have no `subscription`, so they're untouched here.
+      case "invoice.created": {
+        const invoice = event.data.object;
+        if (!invoice.subscription || invoice.status !== "draft" || !invoice.customer) break;
+
+        const userResult = await pool.query(
+          "SELECT id, paid_invoice_count, referral_discount_balance_pct FROM users WHERE stripe_customer_id = $1",
+          [invoice.customer]
+        );
+        const user = userResult.rows[0];
+        // paid_invoice_count >= 1 means this invoice is at least the user's
+        // 2nd ever — the "second month" the referral reward targets.
+        if (!user || user.paid_invoice_count < 1 || user.referral_discount_balance_pct <= 0) break;
+
+        const pctApplied = Math.min(REFERRAL_REWARD_CAP_PCT, user.referral_discount_balance_pct);
+        const stripe = getStripe();
+        const coupon = await stripe.coupons.create({
+          percent_off: pctApplied,
+          duration: "once",
+          name: "Referral reward",
+          metadata: { userId: String(user.id), kind: "referral" },
+        });
+        await stripe.invoices.update(invoice.id, { discounts: [{ coupon: coupon.id }] });
+
+        await pool.query(
+          `INSERT INTO referral_invoice_applications (user_id, stripe_invoice_id, coupon_id, pct_applied)
+           VALUES ($1, $2, $3, $4)`,
+          [user.id, invoice.id, coupon.id, pctApplied]
+        );
+        break;
+      }
+
+      // No invoice.payment_succeeded/paid handling existed before this —
+      // paid_invoice_count (the anti-farm counter) is written here, and the
+      // referral discount balance is only ever spent once Stripe actually
+      // collected payment, not merely when the coupon was attached above.
+      case "invoice.paid": {
+        const invoice = event.data.object;
+        if (!invoice.subscription || !invoice.customer) break;
+
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(
+            "UPDATE users SET paid_invoice_count = paid_invoice_count + 1 WHERE stripe_customer_id = $1",
+            [invoice.customer]
+          );
+          const applicationResult = await client.query(
+            "SELECT id, user_id, pct_applied FROM referral_invoice_applications WHERE stripe_invoice_id = $1 AND status = 'applied'",
+            [invoice.id]
+          );
+          const application = applicationResult.rows[0];
+          if (application) {
+            await client.query(
+              "UPDATE users SET referral_discount_balance_pct = referral_discount_balance_pct - $1 WHERE id = $2",
+              [application.pct_applied, application.user_id]
+            );
+            await client.query("UPDATE referral_invoice_applications SET status = 'confirmed' WHERE id = $1", [
+              application.id,
+            ]);
+          }
+          await client.query("COMMIT");
+        } catch (err) {
+          await client.query("ROLLBACK");
+          throw err;
+        } finally {
+          client.release();
+        }
+        break;
+      }
+
       case "invoice.payment_failed": {
         const invoice = event.data.object;
         if (invoice.customer) {
@@ -75,6 +164,13 @@ stripeWebhookRouter.post("/", async (req, res) => {
             invoice.customer,
           ]);
         }
+        // The balance was never decremented for a merely-"applied" ledger
+        // row (that only happens in invoice.paid above), so there's nothing
+        // to refund — just close the row out so it isn't left dangling.
+        await pool.query(
+          "UPDATE referral_invoice_applications SET status = 'reversed' WHERE stripe_invoice_id = $1 AND status = 'applied'",
+          [invoice.id]
+        );
         break;
       }
 

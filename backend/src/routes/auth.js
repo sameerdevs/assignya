@@ -7,6 +7,7 @@ import { pool } from "../db/pool.js";
 import { env } from "../config/env.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
 import { sendMail } from "../services/email.js";
+import { resolveReferrerForSignup, createPendingReferral } from "../services/referrals.js";
 import { PLANS, DEFAULT_PLAN_ID } from "../config/plans.js";
 import {
   loginLimiter,
@@ -102,6 +103,7 @@ authRouter.post("/signup", signupLimiter, async (req, res, next) => {
     const password = typeof req.body.password === "string" ? req.body.password : null;
     const academicLevel = asString(req.body.academicLevel, { maxLength: 100 });
     const aboutYou = asString(req.body.aboutYou, { maxLength: 5000 });
+    const referralCode = asString(req.body.referralCode, { maxLength: 20 });
 
     if (!name || !email || !password || !academicLevel) {
       return res.status(400).json({
@@ -144,6 +146,23 @@ authRouter.post("/signup", signupLimiter, async (req, res, next) => {
        verification.tokenHash, verification.expiresAt]
     );
     const user = userResult.rows[0];
+
+    // Best-effort referral capture: an unknown/foreign/self code must never
+    // fail the signup itself — it just means the account isn't referred.
+    if (referralCode) {
+      try {
+        const referrerUserId = await resolveReferrerForSignup(referralCode, email);
+        if (referrerUserId) {
+          await createPendingReferral({ referrerUserId, refereeUserId: user.id, code: referralCode });
+          await pool.query("UPDATE users SET referred_by_user_id = $1 WHERE id = $2", [
+            referrerUserId,
+            user.id,
+          ]);
+        }
+      } catch (err) {
+        console.error("signup: referral capture failed:", err.message);
+      }
+    }
 
     // Best-effort style extraction: signup should not hard-fail if the LLM
     // call errors (e.g. no API key configured in a dev environment). The
@@ -352,6 +371,25 @@ authRouter.post("/google", googleAuthLimiter, async (req, res, next) => {
       [name, email, googleSub, defaultPlan.id, defaultPlan.wordLimit, req.body.newsletterOptIn === true]
     );
     const user = inserted.rows[0];
+
+    // Mirrors the password signup path's best-effort referral capture (see
+    // POST /signup above) — a Google-signup friend should convert a referral
+    // too, not just a password one.
+    const referralCode = asString(req.body.referralCode, { maxLength: 20 });
+    if (referralCode) {
+      try {
+        const referrerUserId = await resolveReferrerForSignup(referralCode, email);
+        if (referrerUserId) {
+          await createPendingReferral({ referrerUserId, refereeUserId: user.id, code: referralCode });
+          await pool.query("UPDATE users SET referred_by_user_id = $1 WHERE id = $2", [
+            referrerUserId,
+            user.id,
+          ]);
+        }
+      } catch (err) {
+        console.error("google signup: referral capture failed:", err.message);
+      }
+    }
 
     // Mirrors the password signup path: the post-signup writing-sample prompt
     // does an UPDATE, so the row has to exist for it to have something to

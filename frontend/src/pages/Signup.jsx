@@ -72,7 +72,8 @@ export default function Signup() {
     setError(null);
     setSubmitting(true);
     try {
-      await signup(form);
+      const referralCode = searchParams.get("ref");
+      await signup(referralCode ? { ...form, referralCode } : form);
       await finishSignup({ isNewUser: true });
     } catch (err) {
       setError(err.message);
@@ -85,7 +86,8 @@ export default function Signup() {
     setError(null);
     setSubmitting(true);
     try {
-      const { isNewUser } = await loginWithGoogle(credential);
+      const referralCode = searchParams.get("ref");
+      const { isNewUser } = await loginWithGoogle(credential, referralCode ? { referralCode } : {});
       await finishSignup({ isNewUser });
     } catch (err) {
       setError(err.message);

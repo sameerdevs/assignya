@@ -43,8 +43,8 @@ export function AuthProvider({ children }) {
   // Same endpoint for signup and sign-in: only Google knows whether this
   // person already has an account, so the server decides and reports back
   // via isNewUser (used to decide whether to show the writing-sample prompt).
-  const loginWithGoogle = async (credential) => {
-    const data = await api.googleAuth({ credential });
+  const loginWithGoogle = async (credential, extra = {}) => {
+    const data = await api.googleAuth({ credential, ...extra });
     setToken(data.token);
     setUser(data.user);
     return data;

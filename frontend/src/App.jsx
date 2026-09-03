@@ -19,6 +19,7 @@ import HumanizeStatus from "./pages/HumanizeStatus.jsx";
 import Review from "./pages/Review.jsx";
 import Account from "./pages/Account.jsx";
 import Plans from "./pages/Plans.jsx";
+import ReferralRedirect from "./pages/ReferralRedirect.jsx";
 import AdminUsage from "./pages/AdminUsage.jsx";
 import AppLayout from "./components/AppLayout.jsx";
 import { ShieldIcon } from "./components/icons.jsx";
@@ -213,6 +214,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/r/:code" element={<ReferralRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </SiteLock>

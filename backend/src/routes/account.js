@@ -7,6 +7,7 @@ import { pool } from "../db/pool.js";
 import { requireAuth, requireVerifiedEmail } from "../middleware/auth.js";
 import { extractStyleAttributes } from "../services/styleExtraction.js";
 import { getWordUsage } from "../services/wordUsage.js";
+import { getReferralSummary, ReferralIneligibleError } from "../services/referrals.js";
 import { PLANS, getPlan } from "../config/plans.js";
 import { env } from "../config/env.js";
 import { getStripe, getOrCreateStripeCustomer, priceIdForPlan } from "../services/stripe.js";
@@ -232,6 +233,21 @@ accountRouter.get("/usage", async (req, res, next) => {
 
 accountRouter.get("/plans", (req, res) => {
   res.json({ plans: Object.values(PLANS) });
+});
+
+// Auto-creates the caller's referral code on first request (paid plans
+// only — see getOrCreateReferralCode). 402 lets the frontend render an
+// upsell state instead of a broken referral panel.
+accountRouter.get("/referrals", async (req, res, next) => {
+  try {
+    const summary = await getReferralSummary(req.userId, env.appUrl);
+    res.json(summary);
+  } catch (err) {
+    if (err instanceof ReferralIneligibleError) {
+      return res.status(402).json({ error: err.message });
+    }
+    next(err);
+  }
 });
 
 // Downgrading to Free is the one plan change that isn't a Stripe checkout —

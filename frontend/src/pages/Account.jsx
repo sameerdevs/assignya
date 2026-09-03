@@ -542,7 +542,7 @@ export default function Account() {
         <div className="card card-padded" style={{ marginBottom: 20 }}>
           <SectionHeader
             title="Billing"
-            description="Manage your plan, usage, and buying extra words from a dedicated page."
+            description="Manage your plan, usage, buying extra words, and your referral link from a dedicated page."
           />
           <div className="two-col" style={{ marginBottom: 16 }}>
             <div className="field">

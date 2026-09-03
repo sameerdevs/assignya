@@ -58,6 +58,11 @@ export function planIdForPriceId(priceId) {
 // actually confirmed something — a route calling stripe.subscriptions.update
 // just triggers the API call; this function (via the resulting
 // customer.subscription.updated webhook) is what actually applies it.
+// NOTE: neither this function nor revertUserToFree below may ever touch
+// paid_invoice_count. That column is the referral program's anti-farming
+// guard (see services/referrals.js) — it must climb monotonically for the
+// life of the account, cancel-and-resubscribe included, or a "second month"
+// discount could be re-earned by simply churning and rejoining.
 export async function applySubscriptionToUser(subscription) {
   const priceId = subscription.items.data[0]?.price?.id;
   const planId = planIdForPriceId(priceId);
@@ -83,6 +88,8 @@ export async function applySubscriptionToUser(subscription) {
 // it's now gone (cancellation, or Stripe gave up after failed-payment
 // retries). Revert to Free rather than leaving a stale paid word_limit
 // with no active billing behind it.
+// See the note on applySubscriptionToUser above — paid_invoice_count is
+// deliberately untouched here.
 export async function revertUserToFree(subscription) {
   const { PLANS } = await import("../config/plans.js");
   const free = PLANS.free;

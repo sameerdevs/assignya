@@ -141,6 +141,7 @@ export const api = {
   exportAccountData: () => request("/account/export"),
   getUsage: () => request("/account/usage"),
   getPlans: () => request("/account/plans"),
+  getReferrals: () => request("/account/referrals"),
   // Downgrading to Free is the only direct plan change (nothing to pay for)
   // — switching to a paid tier goes through checkoutPlan below instead.
   setFreePlan: () => request("/account/plan", { method: "PUT", body: { planId: "free" } }),

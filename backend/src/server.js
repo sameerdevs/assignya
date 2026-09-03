@@ -16,7 +16,7 @@ import { securityHeaders } from "./middleware/securityHeaders.js";
 import { globalApiLimiter } from "./middleware/rateLimit.js";
 import { startGenerationWorker } from "./workers/generationWorker.js";
 import { startHumanizeWorker } from "./workers/humanizeWorker.js";
-import { startBillingWorker, scheduleMonthlyRollover } from "./workers/billingWorker.js";
+import { startBillingWorker, scheduleMonthlyRollover, scheduleReferralExpirySweep } from "./workers/billingWorker.js";
 
 const app = express();
 
@@ -81,4 +81,5 @@ if (env.runWorkerInline) {
   startHumanizeWorker();
   startBillingWorker();
   scheduleMonthlyRollover();
+  scheduleReferralExpirySweep();
 }
