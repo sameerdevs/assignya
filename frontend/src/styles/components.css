@@ -2069,14 +2069,14 @@ input[type="range"] {
   isolation: isolate;
 }
 
-.landing-hero-grid {
+.landing-hero-content {
   position: relative;
-  max-width: 1240px;
+  max-width: 720px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: 0.72fr 1.28fr;
-  gap: 56px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
 }
 
 .landing-eyebrow {
@@ -2145,6 +2145,7 @@ input[type="range"] {
   gap: 14px;
   margin-bottom: 28px;
   flex-wrap: wrap;
+  justify-content: center;
 }
 
 .landing-hero .btn-ghost {
@@ -2157,15 +2158,20 @@ input[type="range"] {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* Abstract "your draft, ready" mockup card — not a literal app screenshot
-   (which would need to be kept pixel-in-sync with the real UI forever),
-   just an evocative stand-in: a document with skeleton text lines and two
-   floating status badges, tilted for depth. */
+/* Full-width strip below the centered hero text, holding the screenshot
+   marquee (see HeroCarousel.jsx). min-width: 0 matters here — the marquee
+   inside contains a `width: max-content` flex track, whose huge intrinsic
+   content width would otherwise become this element's automatic minimum
+   size and blow the section out to that width. */
 .hero-mockup-wrap {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
+  width: 100%;
+  max-width: 1360px;
+  margin: 48px auto 0;
 }
 
 .hero-mockup {
@@ -2179,23 +2185,62 @@ input[type="range"] {
   animation: hero-mockup-float 6s ease-in-out infinite;
 }
 
-.hero-demo-gif {
-  width: 100%;
-  max-width: 860px;
-  border-radius: 16px;
-  border: 1px solid rgba(183, 162, 255, 0.35);
-  box-shadow: 0 30px 70px -20px rgba(10, 14, 31, 0.6);
+/* Replaces the old looping video with a continuously scrolling filmstrip
+   of real product screenshots (right to left), not a slideshow — see
+   HeroCarousel.jsx. The track is the slide list twice back to back,
+   animated from 0 to -50% so the loop point is seamless. Pausing on hover
+   is pure CSS, no JS state involved. */
+.hero-marquee {
   overflow: hidden;
+  width: 100%;
 }
 
-.hero-demo-video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Crops out the recorded browser's scrollbar strip along the right edge
-     (and evenly on the other sides, so the crop doesn't look one-sided). */
-  transform: scale(1.06);
+.hero-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: max-content;
+  /* Scaled down from 50s (which was tuned for 10 slides) — the -50%
+     keyframe below is relative to the track's own width, so with only 4
+     slides now, the same 50s would spread far less motion much thinner,
+     making it crawl instead of flow. */
+  animation: hero-marquee-scroll 30s linear infinite;
+}
+
+.hero-marquee:hover .hero-marquee-track {
+  animation-play-state: paused;
+}
+
+.hero-marquee-tile {
+  flex-shrink: 0;
+  height: 420px;
+  width: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(183, 162, 255, 0.35);
+  box-shadow: 0 20px 45px -18px rgba(10, 14, 31, 0.65);
+}
+
+@keyframes hero-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    /* The track is the slide list duplicated, so -50% is exactly one full
+       original-length traversal — the wrap is invisible. */
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 900px) {
+  .hero-marquee-tile {
+    height: 240px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-marquee-tile {
+    height: 150px;
+  }
 }
 
 @keyframes hero-mockup-float {
@@ -3577,9 +3622,6 @@ input[type="range"] {
 }
 
 @media (max-width: 900px) {
-  .landing-hero-grid {
-    grid-template-columns: 1fr;
-  }
   .hero-mockup-wrap {
     margin-top: 24px;
   }

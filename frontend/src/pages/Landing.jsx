@@ -6,6 +6,7 @@ import Reveal from "../components/Reveal.jsx";
 import ContactForm from "../components/ContactForm.jsx";
 import NewsletterForm from "../components/NewsletterForm.jsx";
 import Testimonials from "../components/Testimonials.jsx";
+import HeroCarousel from "../components/HeroCarousel.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { api } from "../api/client.js";
 import {
@@ -177,43 +178,30 @@ export default function Landing() {
       />
       <PublicLayout>
       <section className="landing-hero">
-        <div className="landing-hero-grid">
-          <div>
-            <span className="landing-eyebrow">
-              <span className="landing-eyebrow-text">Turn deadlines into done.</span>
-            </span>
-            <h1>
-              A first draft that already sounds like <em>you</em> wrote it.
-            </h1>
-            <p className="landing-hero-lede">
-              Assignya turns your assignment brief into a structured, formatted first draft in
-              minutes, matched to your own writing style, built from an outline you
-              approve, and always reviewed by you before anything gets exported.
-            </p>
-            <div className="landing-hero-actions">
-              <Link to="/signup" className="btn btn-primary btn-lg">
-                Get Started
-              </Link>
-              <a href="#how-it-works" className="btn btn-ghost btn-lg">
-                See How It Works
-              </a>
-            </div>
+        <div className="landing-hero-content">
+          <span className="landing-eyebrow">
+            <span className="landing-eyebrow-text">Turn deadlines into done.</span>
+          </span>
+          <h1>
+            A first draft that already sounds like <em>you</em> wrote it.
+          </h1>
+          <p className="landing-hero-lede">
+            Assignya turns your assignment brief into a structured, formatted first draft in
+            minutes, matched to your own writing style, built from an outline you
+            approve, and always reviewed by you before anything gets exported.
+          </p>
+          <div className="landing-hero-actions">
+            <Link to="/signup" className="btn btn-primary btn-lg">
+              Get Started
+            </Link>
+            <a href="#how-it-works" className="btn btn-ghost btn-lg">
+              See How It Works
+            </a>
           </div>
+        </div>
 
-          <div className="hero-mockup-wrap">
-            <div className="hero-demo-gif">
-              <video
-                src="/assignya-demo.mp4"
-                className="hero-demo-video"
-                autoPlay
-                loop
-                muted
-                playsInline
-                role="img"
-                aria-label="Assignya turning an assignment brief into a formatted first draft"
-              />
-            </div>
-          </div>
+        <div className="hero-mockup-wrap">
+          <HeroCarousel />
         </div>
       </section>
 
