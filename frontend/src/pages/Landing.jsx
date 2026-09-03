@@ -179,17 +179,19 @@ export default function Landing() {
       <PublicLayout>
       <section className="landing-hero">
         <div className="landing-hero-content">
-          <span className="landing-eyebrow">
-            <span className="landing-eyebrow-text">Turn deadlines into done.</span>
+          <span className="landing-eyebrow-text">
+            Turn deadlines into <span className="landing-eyebrow-highlight">done</span>.
           </span>
           <h1>
             A first draft that already sounds like <em>you</em> wrote it.
           </h1>
           <p className="landing-hero-lede">
-            Assignya turns your assignment brief into a structured, formatted first draft in
-            minutes, matched to your own writing style, built from an outline you
-            approve, and always reviewed by you before anything gets exported.
+            Assignya turns your assignment brief into a structured, formatted, ready to submit
+            draft in minutes, built from an outline you approve, polished by our Humanizer so it
+            reads naturally and clears AI-detection tools, and always reviewed by you before
+            anything gets exported.
           </p>
+          <p className="landing-hero-badge-line">Undetectable. 100% Human.</p>
           <div className="landing-hero-actions">
             <Link to="/signup" className="btn btn-primary btn-lg">
               Get Started
