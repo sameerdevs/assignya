@@ -99,7 +99,7 @@ const BENEFITS = [
 const CONTACT_BENEFITS = [
   { icon: ClockIcon, title: "Quick Responses", body: "Most emails receive a reply within one business day." },
   { icon: UsersIcon, title: "Talk to the Team", body: "Every message is read by someone from the Assignya team." },
-  { icon: ShieldIcon, title: "Email Us Directly", body: "Reach us anytime at info@assignya.com." },
+  { icon: ShieldIcon, title: "Email Us Directly", body: "Reach us anytime at contact@assignya.com." },
 ];
 
 export default function Landing() {

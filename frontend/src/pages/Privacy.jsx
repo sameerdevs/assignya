@@ -15,7 +15,7 @@ export default function Privacy() {
         <div className="page-header">
           <div>
             <h1>Privacy Policy</h1>
-            <p>Last updated: August 6, 2026</p>
+            <p>Last updated: September 3, 2026</p>
           </div>
         </div>
 
@@ -35,6 +35,7 @@ export default function Privacy() {
             <li><strong>Payment information:</strong> processed directly by our payment provider (Stripe). We do not store your card details on our own servers.</li>
             <li><strong>Usage data:</strong> basic technical logs (IP address, browser type, timestamps) for security and abuse prevention.</li>
             <li><strong>Contact form submissions:</strong> your name, email, and message if you contact us.</li>
+            <li><strong>Referral program data:</strong> if you sign up using someone's referral link, we record that relationship. The person who referred you can see limited details about your account in their dashboard (your first name and a partially masked email address), along with whether your referral converted.</li>
           </ul>
 
           <h2>2. Why we process this data (legal basis)</h2>
@@ -73,7 +74,7 @@ export default function Privacy() {
           </ul>
           <p>
             To exercise any of these rights, contact us at{" "}
-            <a href="mailto:info@assignya.com">info@assignya.com</a>.
+            <a href="mailto:contact@assignya.com">contact@assignya.com</a>.
           </p>
 
           <h2>6. Cookies</h2>
@@ -112,7 +113,7 @@ export default function Privacy() {
 
           <h2>11. Contact</h2>
           <p>
-            Questions about this policy or your data: <a href="mailto:info@assignya.com">info@assignya.com</a>
+            Questions about this policy or your data: <a href="mailto:contact@assignya.com">contact@assignya.com</a>
           </p>
         </div>
       </div>

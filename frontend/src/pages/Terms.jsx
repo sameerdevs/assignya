@@ -13,7 +13,7 @@ export default function Terms() {
         <div className="page-header">
           <div>
             <h1>Terms &amp; Conditions</h1>
-            <p>Last updated: August 6, 2026</p>
+            <p>Last updated: September 3, 2026</p>
           </div>
         </div>
 
@@ -51,6 +51,7 @@ export default function Terms() {
             <li>All payments are processed by Stripe; we do not store your full card details on our own servers.</li>
             <li>You can cancel your subscription at any time from your account's billing settings to stop future renewals. Cancelling does not refund the current billing period.</li>
             <li>All payments, including subscription renewals and extra-word purchases, are final and non-refundable.</li>
+            <li>Referral rewards (percentage discounts earned through the referral program) have no cash value, cannot be exchanged for cash or credit, and are non-transferable between accounts. We may revoke or reverse any referral reward obtained through fraud, fake accounts, or abuse of the program, and may modify or discontinue the referral program at any time.</li>
           </ul>
 
           <h2>4. Acceptable use</h2>
@@ -61,6 +62,7 @@ export default function Terms() {
             <li>Submit another person's personal or confidential information without authorization</li>
             <li>Use the Service in a way that violates your institution's academic integrity policy</li>
             <li>Resell or provide commercial access to the Service without our written permission</li>
+            <li>Create multiple, fake, or duplicate accounts to refer yourself or otherwise game the referral program</li>
           </ul>
           <p>We may suspend or terminate accounts that violate this section.</p>
 
@@ -110,7 +112,7 @@ export default function Terms() {
 
           <h2>11. Contact</h2>
           <p>
-            <a href="mailto:info@assignya.com">info@assignya.com</a>
+            <a href="mailto:contact@assignya.com">contact@assignya.com</a>
           </p>
         </div>
       </div>
